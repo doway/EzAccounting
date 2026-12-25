@@ -1,1 +1,2 @@
-稅務模組（營業稅計算與申報檔）。從 issue #6 開始加入內容；格式見 `docs/vat-filing/README.md`。
+稅務模組：營業稅規則、進銷項憑證的檢查與分錄、官方檔案的格式。不接觸資料庫與檔案系統。
+官方格式與實測結果見 `docs/vat-filing/README.md`，規則出處見 `specs/003-vat-documents/research.md`。

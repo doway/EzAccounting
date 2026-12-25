@@ -35,6 +35,11 @@ public sealed class UserErrorException(string message, Exception? inner = null) 
         StorageError.AccessDenied => "無法寫入資料庫，資料沒有儲存。請確認資料夾可以寫入。",
         StorageError.Corrupt => "資料庫檔案可能已損毀。請停止使用並保留檔案，改用備份還原。",
         StorageError.BackupFailed => "無法建立備份，因此沒有進行這個操作。請確認磁碟空間足夠、資料夾可以寫入。",
+        StorageError.AttachmentMissing => "找不到附件檔案，可能已被移走或刪除。請從備份找回，或重新附上檔案。",
+        StorageError.AttachmentChanged => "附件的內容和登錄時不同，可能已被修改。請重新附上原始檔案。",
+        StorageError.AttachmentTypeNotAllowed => "只能附加 PDF、JPEG、PNG 或 HEIC 檔案。",
+        StorageError.AttachmentSizeNotAllowed => "附件不能是空檔案，也不能超過 50 MB。",
+        StorageError.AttachmentFailed => "無法讀取或儲存附件。請確認磁碟空間足夠，而且檔案可以讀取。",
         StorageError.Unexpected => "資料庫發生未預期的錯誤，資料沒有儲存。",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
@@ -69,6 +74,12 @@ public sealed class UserErrorException(string message, Exception? inner = null) 
         AccountingError.ReversalMismatch => "沖銷傳票的內容和原傳票不相符。",
         AccountingError.LineAmountInvalid => $"第 {detail} 筆分錄的金額不正確：借方或貸方只能填一邊，必須大於 0，最多兩位小數。",
         AccountingError.LineLocked => "這筆分錄不能變更。",
+        AccountingError.VoucherFromDocument => "這張傳票是由憑證產生的，請到憑證頁修改。",
+        AccountingError.DocumentExists => "這張發票已經登錄過了。",
+        AccountingError.DocumentLocked => "憑證不能刪除，移除登錄後也不能再修改。",
+        AccountingError.DocumentMissing => "找不到這張憑證，請重新整理。",
+        AccountingError.DocumentPosted => "這張憑證的傳票已經過帳，不能修改金額、種類或分類，也不能移除。請先用「沖銷後更正」。",
+        AccountingError.AttachmentLocked => "附件紀錄不能修改或刪除。",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }

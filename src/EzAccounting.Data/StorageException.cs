@@ -7,6 +7,11 @@ public enum StorageError
     AccessDenied,
     Corrupt,
     BackupFailed,
+    AttachmentMissing,
+    AttachmentChanged,
+    AttachmentTypeNotAllowed,
+    AttachmentSizeNotAllowed,
+    AttachmentFailed,
     Unexpected,
 }
 

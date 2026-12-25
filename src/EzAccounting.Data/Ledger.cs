@@ -10,6 +10,8 @@ public sealed class Ledger
         Accounts = new AccountStore(database);
         Periods = new PeriodStore(database);
         Vouchers = new VoucherStore(database);
+        Documents = new DocumentStore(database);
+        Attachments = new AttachmentStore(database);
     }
 
     public CompanyStore Company { get; }
@@ -19,4 +21,8 @@ public sealed class Ledger
     public PeriodStore Periods { get; }
 
     public VoucherStore Vouchers { get; }
+
+    public DocumentStore Documents { get; }
+
+    public AttachmentStore Attachments { get; }
 }

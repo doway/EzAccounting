@@ -42,6 +42,11 @@ public sealed class VoucherStore
     /// <summary>以新的內容取代整張草稿。</summary>
     public void UpdateDraft(Ulid id, VoucherContent content) => _database.Write(connection =>
     {
+        if (connection.Query("SELECT 1 FROM document_voucher WHERE voucher_id = $id", reader => reader.GetInt32(0), ("$id", id)).Count > 0)
+        {
+            throw new AccountingException(AccountingError.VoucherFromDocument);
+        }
+
         EnsureAccountsActive(connection, content.Lines);
         JournalRules.EnsureLinesValid(content.Lines);
         PrepareDate(connection, _database.TimeProvider, content.Date);
@@ -52,11 +57,13 @@ public sealed class VoucherStore
         InsertLines(connection, id, content.Lines);
     });
 
-    public void DeleteDraft(Ulid id) => _database.Write(connection =>
+    public void DeleteDraft(Ulid id) => _database.Write(connection => DeleteDraft(connection, id));
+
+    internal static void DeleteDraft(SqliteConnection connection, Ulid id)
     {
         connection.Execute("DELETE FROM voucher_line WHERE voucher_id = $id", ("$id", id));
         EnsureFound(connection.Execute("DELETE FROM voucher WHERE id = $id", ("$id", id)));
-    });
+    }
 
     /// <summary>科目可能在存成草稿之後才停用，因此過帳時再檢查一次。</summary>
     public VoucherNumber Post(Ulid id) => _database.Write(connection =>
@@ -66,7 +73,10 @@ public sealed class VoucherStore
     });
 
     /// <summary>新增借貸相反的傳票並過帳，原傳票不會有任何改變。</summary>
-    public Ulid Reverse(Ulid id, DateOnly date, string description) => _database.Write(connection =>
+    public Ulid Reverse(Ulid id, DateOnly date, string description) =>
+        _database.Write(connection => Reverse(connection, _database.TimeProvider, id, date, description));
+
+    internal static Ulid Reverse(SqliteConnection connection, TimeProvider timeProvider, Ulid id, DateOnly date, string description)
     {
         var original = Get(connection, id);
         if (!original.IsPosted || original.ReversesId is not null)
@@ -76,10 +86,10 @@ public sealed class VoucherStore
 
         var content = new VoucherContent(
             VoucherKind.Reversal, date, description, [.. original.Content.Lines.Select(line => line.Reversed())]);
-        var reversal = InsertDraft(connection, _database.TimeProvider, content, reversesId: id);
-        Post(connection, _database.TimeProvider, reversal);
+        var reversal = InsertDraft(connection, timeProvider, content, reversesId: id);
+        Post(connection, timeProvider, reversal);
         return reversal;
-    });
+    }
 
     internal static Ulid InsertDraft(SqliteConnection connection, TimeProvider timeProvider, VoucherContent content, Ulid? reversesId)
     {
