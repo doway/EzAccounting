@@ -77,7 +77,7 @@ gh api graphql -f query='mutation($p:ID!,$i:ID!){updateProjectV2ItemPosition(inp
 2. 升版另開一個獨立 commit。四段版號：新功能升第 2 段、修正升第 3 段，其後各段歸零；第 1 段只由使用者決定。測試專案不升，只改文件也不升。
 3. 一次 push 全部 commit 並建立 PR。程式、測試與升版都要在此之前到齊；PR 建好後只補推文件（例如在 `handoff.md` 填上 PR 編號）。
 4. PR 說明要有：`Closes #N`、變更摘要、clarify 自動採用的決策與紀錄位置、各專案新舊版本號、實際做過的驗證、合併前檢查清單。沒跑的測試要照實寫沒跑。
-5. PR 指派給使用者、加入看板，Status 設為 Done。
+5. PR 指派給使用者、加入看板，Status 設為 In review；合併後才是 Done。
 6. approve 與 merge 只由使用者做。使用者要求合併時才合併，成功後刪除遠端與本機的功能分支。
 
 例外：已合併功能的小型後續修正，可直接在 `main` commit 並 push，不開 PR。不確定算不算小，就走分支和 PR。
