@@ -11,6 +11,9 @@ public static class VoucherKind
     public const string General = "general";
     public const string Opening = "opening";
     public const string Reversal = "reversal";
+
+    /// <summary>由進銷項憑證產生，只能從憑證修改。</summary>
+    public const string Document = "document";
 }
 
 /// <summary>過帳後的傳票號碼，每年度從 1 開始。</summary>

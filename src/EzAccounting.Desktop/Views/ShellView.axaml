@@ -5,6 +5,7 @@
              x:DataType="local:ShellViewModel">
   <UserControl.DataTemplates>
     <DataTemplate DataType="local:VouchersViewModel"><local:VouchersView /></DataTemplate>
+    <DataTemplate DataType="local:DocumentsViewModel"><local:DocumentsView /></DataTemplate>
     <DataTemplate DataType="local:AccountsViewModel"><local:AccountsView /></DataTemplate>
     <DataTemplate DataType="local:PeriodsViewModel"><local:PeriodsView /></DataTemplate>
     <DataTemplate DataType="local:CompanyViewModel"><local:CompanyView /></DataTemplate>

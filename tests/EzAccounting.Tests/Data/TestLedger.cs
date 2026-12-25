@@ -64,7 +64,10 @@ public sealed class TestLedger : IDisposable
     public string Dump()
     {
         using var connection = OpenRaw();
-        return string.Join('\n', new[] { "company", "account", "accounting_period", "voucher", "voucher_line" }.SelectMany(table =>
+        return string.Join('\n', new[]
+        {
+            "company", "account", "accounting_period", "voucher", "voucher_line", "tax_document", "document_voucher", "attachment",
+        }.SelectMany(table =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = $"SELECT * FROM {table} ORDER BY id";

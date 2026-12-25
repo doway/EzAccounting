@@ -38,7 +38,7 @@
         <TextBlock Classes="label" Text="會產生這些分錄" />
         <local:LinesView Name="PreviewList" Lines="{Binding Preview}" />
       </StackPanel>
-      <TextBlock Classes="label" TextWrapping="Wrap" Text="這裡不會拆出營業稅。有發票的交易請等憑證功能加入後再輸入。" />
+      <TextBlock Classes="label" TextWrapping="Wrap" Text="這裡不會拆出營業稅。有發票或收據的交易請到「憑證」頁輸入。" />
     </StackPanel>
 
     <StackPanel Name="ManualView" Spacing="8" IsVisible="{Binding IsManual}">

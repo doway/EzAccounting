@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.DocumentEditorView"
+             x:DataType="local:DocumentEditorViewModel">
+  <StackPanel Spacing="10">
+    <TextBlock Classes="title" Text="{Binding Title}" />
+    <TextBlock Name="LockedText" Classes="label" TextWrapping="Wrap" IsVisible="{Binding IsLocked}"
+               Text="傳票已過帳，這裡只能改名稱、申報期別與說明。要改金額或分類，請取消後按「沖銷後更正」。" />
+
+    <StackPanel Spacing="10" IsEnabled="{Binding CanEditAll}">
+      <StackPanel Classes="field">
+        <TextBlock Text="種類" />
+        <ComboBox Name="TypeBox" ItemsSource="{x:Static local:DocumentEditorViewModel.Types}" SelectedItem="{Binding SelectedType}" DisplayMemberBinding="{Binding Display}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <StackPanel Classes="field">
+          <TextBlock Text="{Binding NumberLabel}" TextWrapping="Wrap" />
+          <TextBox Name="NumberBox" Text="{Binding Number}" PlaceholderText="AB12345678" MaxLength="40" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Classes="field" IsVisible="{Binding HasRange}">
+          <TextBlock Text="連續發票的訖號" TextWrapping="Wrap" />
+          <TextBox Name="NumberEndBox" Text="{Binding NumberEnd}" PlaceholderText="只有一張留空" MaxLength="8" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Classes="field">
+        <TextBlock Text="{Binding DateLabel}" TextWrapping="Wrap" />
+        <CalendarDatePicker Name="DocumentDateBox" SelectedDate="{Binding Date}" />
+      </StackPanel>
+      <StackPanel Classes="field" IsVisible="{Binding HasTaxId}">
+        <TextBlock Text="{Binding TaxIdLabel}" TextWrapping="Wrap" />
+        <TextBox Name="CounterpartTaxIdBox" Text="{Binding CounterpartTaxId}" MaxLength="8" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Classes="field">
+      <TextBlock Text="{Binding CounterpartLabel}" />
+      <TextBox Name="CounterpartNameBox" Text="{Binding CounterpartName}" />
+    </StackPanel>
+
+    <StackPanel Spacing="10" IsEnabled="{Binding CanEditAll}">
+      <StackPanel Classes="field" IsVisible="{Binding HasTreatment}">
+        <TextBlock Text="課稅別" />
+        <ComboBox Name="TreatmentBox" ItemsSource="{Binding TreatmentChoices}" SelectedItem="{Binding Treatment}" DisplayMemberBinding="{Binding Name}" />
+      </StackPanel>
+      <StackPanel Classes="field" IsVisible="{Binding HasCustoms}">
+        <TextBlock Text="通關方式" />
+        <ComboBox Name="CustomsBox" ItemsSource="{x:Static local:DocumentEditorViewModel.CustomsChoices}" SelectedItem="{Binding Customs}" DisplayMemberBinding="{Binding Name}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding HasAmount}">
+        <StackPanel Classes="field">
+          <TextBlock Text="{Binding AmountLabel}" />
+          <TextBox Name="DocumentAmountBox" Text="{Binding Amount}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Classes="field" IsVisible="{Binding HasTaxBox}">
+          <TextBlock Text="稅額（自動計算，可修改）" TextWrapping="Wrap" />
+          <TextBox Name="TaxBox" Text="{Binding Tax}" />
+        </StackPanel>
+      </Grid>
+      <StackPanel Spacing="10" IsVisible="{Binding HasDeduction}">
+        <StackPanel Classes="field">
+          <TextBlock Text="可否扣抵" />
+          <ComboBox Name="DeductionBox" ItemsSource="{x:Static local:DocumentEditorViewModel.NonDeductibleChoices}" SelectedItem="{Binding NonDeductible}" DisplayMemberBinding="{Binding Name}" />
+        </StackPanel>
+        <CheckBox IsChecked="{Binding IsFixedAsset}">
+          <TextBlock TextWrapping="Wrap" Text="這是固定資產，例如電腦、辦公設備" />
+        </CheckBox>
+      </StackPanel>
+      <StackPanel Spacing="10" IsVisible="{Binding HasAmount}">
+        <StackPanel Classes="field">
+          <TextBlock Text="{Binding PurposeLabel}" />
+          <ComboBox Name="PurposeBox" ItemsSource="{Binding PurposeChoices}" SelectedItem="{Binding Purpose}" DisplayMemberBinding="{Binding Display}" PlaceholderText="待分類" />
+        </StackPanel>
+        <StackPanel Classes="field">
+          <TextBlock Text="{Binding SettlementLabel}" TextWrapping="Wrap" />
+          <ComboBox Name="SettlementBox" ItemsSource="{Binding SettlementChoices}" SelectedItem="{Binding Settlement}" DisplayMemberBinding="{Binding Display}" PlaceholderText="待分類" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Classes="field" IsVisible="{Binding HasPeriodChoice}">
+      <TextBlock Text="申報期別" />
+      <ComboBox Name="FilingPeriodBox" ItemsSource="{Binding PeriodChoices}" SelectedItem="{Binding FilingPeriod}" DisplayMemberBinding="{Binding Name}" />
+    </StackPanel>
+    <StackPanel Classes="field">
+      <TextBlock Text="說明" />
+      <TextBox Name="DocumentDescriptionBox" Text="{Binding Description}" />
+    </StackPanel>
+    <StackPanel IsVisible="{Binding Preview.Count}">
+      <TextBlock Classes="label" Text="會產生這些分錄" />
+      <local:LinesView Name="DocumentPreviewList" Lines="{Binding Preview}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

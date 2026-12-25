@@ -13,7 +13,9 @@ public readonly record struct AccountingMonth(int Year, int Month) : IComparable
 
     public static AccountingMonth Parse(string text) => Of(DateOnly.ParseExact(text + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture));
 
-    public AccountingMonth Next() => Of(FirstDay.AddMonths(1));
+    public AccountingMonth Next() => AddMonths(1);
+
+    public AccountingMonth AddMonths(int months) => Of(FirstDay.AddMonths(months));
 
     public int CompareTo(AccountingMonth other) => FirstDay.CompareTo(other.FirstDay);
 

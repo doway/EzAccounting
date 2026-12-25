@@ -20,9 +20,7 @@ public class SourceRulesTests
     [Fact]
     public void 掃描範圍涵蓋所有專案()
     {
-        // 稅務模組目前沒有程式碼；開始加入內容後請把它移到下面的清單
-        Assert.Empty(RepositoryFiles.Sources("Tax", "*.cs"));
-        Assert.All(["Core", "Data", "Application", "Desktop"], project => Assert.NotEmpty(RepositoryFiles.Sources(project, "*.cs")));
+        Assert.All(["Core", "Tax", "Data", "Application", "Desktop"], project => Assert.NotEmpty(RepositoryFiles.Sources(project, "*.cs")));
         Assert.Contains(RepositoryFiles.Sources("Core", "*.cs"), path => path.EndsWith("/Ulid.cs", StringComparison.Ordinal));
 
         var projects = Directory.GetDirectories(Path.Combine(RepositoryFiles.Root, "src")).Select(Path.GetFileName);

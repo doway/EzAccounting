@@ -31,6 +31,12 @@ public enum AccountingError
     ReversalMismatch,
     LineAmountInvalid,
     LineLocked,
+    VoucherFromDocument,
+    DocumentExists,
+    DocumentLocked,
+    DocumentMissing,
+    DocumentPosted,
+    AttachmentLocked,
 }
 
 /// <param name="detail">補充資訊，例如借貸差額；沒有時為空字串。</param>

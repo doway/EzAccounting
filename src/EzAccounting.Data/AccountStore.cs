@@ -29,7 +29,9 @@ public sealed class AccountStore
 
     public IReadOnlyList<AccountUsage> List() => _database.Read(connection => connection.Query(
         """
-        SELECT id, code, name, type, role, is_active, EXISTS (SELECT 1 FROM voucher_line WHERE account_id = account.id)
+        SELECT id, code, name, type, role, is_active,
+               EXISTS (SELECT 1 FROM voucher_line WHERE account_id = account.id)
+               OR EXISTS (SELECT 1 FROM tax_document WHERE account_id = account.id OR settlement_account_id = account.id)
         FROM account ORDER BY code
         """,
         reader => new AccountUsage(Read(reader), reader.GetBoolean(6))));
