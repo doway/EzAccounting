@@ -66,6 +66,15 @@ public sealed class TaskService
     private const int DueSoonDays = 10;
     private const string Done = "done";
     private const string Elsewhere = "elsewhere";
+    private const string Pay = "pay";
+
+    /// <summary>實測過的官方軟體版本，見 docs/vat-filing/README.md。</summary>
+    private const string TestedVersion = "11600.00";
+
+    private const string NotTested = "這一步依官方說明整理，還沒有實際操作驗證過，請以官方軟體的畫面為準。";
+
+    private const string TooEarlyNote =
+        "已經用本程式申報過更晚的期別，這一期不能再用本程式產生申報檔。還沒申報時，請直接在官方軟體補報；申報完成後，按「已用其他方式申報」。";
 
     private static readonly IReadOnlyDictionary<TaxTask, string> Codes = new Dictionary<TaxTask, string>
     {
@@ -104,8 +113,8 @@ public sealed class TaskService
         var deadline = state.Deadline;
         var isPending = state.Item.Urgency is not (TaskUrgency.Done or TaskUrgency.Finishing);
         return new TaskDetail(
-            state.Item, DueText(deadline), isPending ? Alert(deadline) : null, Notes(deadline.Task),
-            deadline.Task == TaxTask.Vat && !state.IsMarked ? Steps(AccountingMonth.Parse(deadline.Period)) : [],
+            state.Item, DueText(deadline), isPending ? Alert(deadline) : null, [.. Notes(deadline.Task), .. isPending && state.IsTooEarly ? [TooEarlyNote] : Array.Empty<string>()],
+            deadline.Task == TaxTask.Vat && !state.IsMarked && !state.IsTooEarly ? Steps(AccountingMonth.Parse(deadline.Period)) : [],
             !isPending ? null : deadline.Task == TaxTask.Vat ? "已用其他方式申報" : "標示完成", state.IsMarked,
             deadline.Task == TaxTask.Vat ? Receipts(AccountingMonth.Parse(deadline.Period)) : []);
     });
@@ -128,14 +137,19 @@ public sealed class TaskService
     public void MarkStep(string id, string step) => UserErrorException.Translate(() =>
     {
         var (task, period) = Parse(id);
-        _ledger.TaskSteps.Complete(task, period, step);
+        _ledger.TaskSteps.Complete(task, period, StepKey(period, step));
     });
 
     public void UnmarkStep(string id, string step) => UserErrorException.Translate(() =>
     {
         var (task, period) = Parse(id);
-        _ledger.TaskSteps.Clear(task, period, step);
+        _ledger.TaskSteps.Clear(task, period, StepKey(period, step));
     });
+
+    /// <summary>繳稅要連同金額一起記錄，應繳金額改變後才會變回未完成。</summary>
+    private string StepKey(string period, string step) => step == Pay ? PayKey(_vatReturns.Get(period).Payable) : step;
+
+    private static string PayKey(decimal payable) => string.Create(CultureInfo.InvariantCulture, $"{Pay}:{payable:0}");
 
     /// <summary>附上收執聯或繳款證明。</summary>
     public void AddReceipt(string id, string path) =>
@@ -147,7 +161,8 @@ public sealed class TaskService
         _timeProvider.GetLocalNow().DateTime));
 
     /// <param name="IsMarked">使用者標示過整件工作完成。</param>
-    private sealed record TaskState(TaxDeadline Deadline, TaskItem Item, bool IsMarked);
+    /// <param name="IsTooEarly">早於第一次用本程式申報的期別，不能再用本程式申報。</param>
+    private sealed record TaskState(TaxDeadline Deadline, TaskItem Item, bool IsMarked, bool IsTooEarly);
 
     private static (string Task, string Period) Parse(string id) => id.Split(':') is [var task, var period] && Codes.Values.Contains(task)
         ? (task, period)
@@ -169,11 +184,14 @@ public sealed class TaskService
             .. TaxCalendar.List(company.OpenedOn, company.EstablishedOn, Today.AddYears(1)).Select(deadline =>
             {
                 var isMarked = marked.Contains((Codes[deadline.Task], deadline.Period));
+
+                // 申報過較晚的期別後，本程式不能再產生更早的申報檔。可能是漏報，所以逾期警示要保留到使用者標示為止
+                var isTooEarly = deadline.Task == TaxTask.Vat && filed.Count > 0 && AccountingMonth.Parse(deadline.Period) < filed.Min();
                 var (status, urgency) = isMarked ? (deadline.Task == TaxTask.Vat ? "已用其他方式申報" : "已完成", TaskUrgency.Done)
                     : deadline.Task == TaxTask.Vat ? VatStatus(AccountingMonth.Parse(deadline.Period), deadline)
                     : PendingStatus(deadline);
                 return new TaskState(deadline, new TaskItem(
-                    $"{Codes[deadline.Task]}:{deadline.Period}", deadline.Period, Name(deadline), $"{deadline.DueOn:yyyy-MM-dd}", status, urgency, deadline.Task == TaxTask.Vat), isMarked);
+                    $"{Codes[deadline.Task]}:{deadline.Period}", deadline.Period, Name(deadline), $"{deadline.DueOn:yyyy-MM-dd}", status, urgency, deadline.Task == TaxTask.Vat), isMarked, isTooEarly);
             }),
         ];
 
@@ -187,12 +205,6 @@ public sealed class TaskService
                     .. MonthsOf(period, company.OpenedOn).All(closed.Contains) ? Array.Empty<string>() : ["關帳"],
                 ];
                 return missing.Length == 0 ? ("已申報", TaskUrgency.Done) : ($"已申報，還差：{string.Join('、', missing)}", TaskUrgency.Finishing);
-            }
-
-            // 開始使用本程式申報之前的期別，不能再用本程式申報
-            if (filed.Count > 0 && period < filed.Min())
-            {
-                return ("早於第一次用本程式申報的期別", TaskUrgency.Done);
             }
 
             var (status, urgency) = PendingStatus(deadline);
@@ -294,14 +306,17 @@ public sealed class TaskService
 
         // 審核的是舊檔案時要重做
         var isReviewed = marked.TryGetValue("review", out var reviewedAt) && isGenerated && reviewedAt >= sources.Current!.GeneratedAt;
+        var isPaid = marked.ContainsKey(PayKey(view.Payable));
+        var wasPaid = marked.Keys.Any(step => step.StartsWith($"{Pay}:", StringComparison.Ordinal));
         (string Code, string Name, bool IsDone, string Status, bool IsManual, GuidePage Page, string[] Instructions)[] steps =
         [
             ("collect", "收集發票", isFiled || marked.ContainsKey("collect"), $"這一期已登錄 {sources.Documents.Count} 張憑證", !isFiled, GuidePage.Documents,
             [
-                "登入財政部「電子發票整合服務平台」（www.einvoice.nat.gov.tw）的營業人功能，下載這一期進項與銷項的媒體申報檔（.TXT）。申報期間產製檔案可能要 2 到 3 天，請提早下載。",
+                "登入財政部「電子發票整合服務平台」（www.einvoice.nat.gov.tw）的營業人功能，下載這一期進項與銷項的媒體申報檔（.TXT）。申報期間要等平台產生檔案，估計 2 到 3 天，請提早下載。",
                 "在「憑證」頁按「匯入…」，選擇下載的檔案。",
                 "平台上沒有的憑證，例如紙本發票、水電費單據、購買國外勞務，在「憑證」頁按「新增」輸入。",
                 "這一期完全沒有憑證時，直接標示完成。",
+                "平台的操作畫面與等候時間還沒有實際驗證過，請以平台的說明為準。",
             ]),
             ("check", "檢查憑證", isFiled || (view.Problems.Count == 0 && unposted == 0),
                 isFiled ? "" : string.Join('\n', [.. view.Problems, .. view.Warnings]), false, unposted > 0 ? GuidePage.Documents : GuidePage.VatReturn,
@@ -321,13 +336,16 @@ public sealed class TaskService
                 $"開啟桌面的「營業稅離線審核程式(UTF8)」，所屬年月輸入 {period.Year - 1911}/{period.Month:00}。",
                 "依序執行步驟一（進銷項審核）、步驟二（統計表）、步驟三（申報書審核）、步驟四（勾稽審核），每一步都要先勾選統一編號。",
                 "出現錯誤時，請回到本程式更正並重新產生，不要直接在官方軟體修改，帳上的金額才會一致。",
+                $"以上步驟以申報軟體 {TestedVersion} 版實測過，改版後畫面可能不同。",
             ]),
-            ("pay", "繳稅", view.Payable == 0 || marked.ContainsKey("pay"),
-                view.Payable == 0 ? "這一期不用繳稅" : string.Create(CultureInfo.InvariantCulture, $"應繳 {view.Payable:#,0} 元"), view.Payable != 0, GuidePage.None,
+            (Pay, "繳稅", view.Payable == 0 || isPaid,
+                view.Payable == 0 ? "這一期不用繳稅"
+                    : string.Create(CultureInfo.InvariantCulture, $"應繳 {view.Payable:#,0} 元{(!isPaid && wasPaid ? "，和之前標示繳稅時的金額不同，請確認差額" : "")}"),
+                view.Payable != 0, GuidePage.None,
             [
                 "在官方軟體的步驟五（繳稅方式登錄）選擇方式，預設是網際網路繳稅。已經先到銀行或超商繳納時，選「已赴代收稅款機構繳納」。",
-                "繳稅後，在「傳票」頁新增支出，科目選「2194 應付營業稅」。",
-                "這一步依官方說明整理，還沒有實際操作驗證過，請以官方軟體的畫面為準。",
+                "標示已申報後，在「傳票」頁新增「轉帳」：從銀行存款轉到「2194 應付營業稅」，記下這筆繳款。",
+                NotTested,
             ]),
             ("file", "上傳並標示已申報", isFiled, isFiled ? view.StatusName : "", false, GuidePage.VatReturn,
             [
@@ -335,11 +353,12 @@ public sealed class TaskService
                 "審核和上傳要在同一次開啟內完成。關閉過官方軟體時，要重新審核才能上傳。",
                 .. view.Refund > 0 ? ["這一期有固定資產退稅，要另外登錄退稅清單，並在申報期限內上傳證明文件的 PDF。清單內容列在「營業稅」頁。"] : Array.Empty<string>(),
                 "上傳成功後，回到「營業稅」頁按「標示已申報」。",
-                "這一步依官方說明整理，還沒有實際操作驗證過，請以官方軟體的畫面為準。",
+                NotTested,
             ]),
             ("receipt", "保存收執聯", hasReceipts, "", false, GuidePage.None,
             [
                 "在官方軟體列印申報書（上面有收件編號），存成 PDF，和繳款證明一起附在下方。",
+                NotTested,
             ]),
             ("close", "關帳", openMonths.Count == 0, openMonths.Count == 0 ? "" : $"還沒關帳：{string.Join('、', openMonths)}", false, GuidePage.Periods,
             [

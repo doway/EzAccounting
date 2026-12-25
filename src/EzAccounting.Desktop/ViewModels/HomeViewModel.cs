@@ -119,7 +119,7 @@ public sealed partial class HomeViewModel(Workspace workspace, ReminderViewModel
         }
 
         Ask(
-            $"{detail.Item.Name}確定已經用其他方式申報了嗎？標示後不再提醒這一期。", "已經申報",
+            $"{detail.Item.Name}確定已經用其他方式申報了嗎？標示後不再提醒這一期，本程式也不會有這一期的留抵稅額。", "已經申報",
             () => Apply(() => workspace.Tasks.Mark(detail.Item.Id), $"{detail.Item.Name}已標示為用其他方式申報。"));
     }
 

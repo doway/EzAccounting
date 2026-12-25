@@ -25,7 +25,8 @@ public sealed partial class ReminderViewModel(Workspace workspace, IReminderSche
 
     private async Task RunAsync(Task previous, bool ask)
     {
-        await previous;
+        // 前一次失敗時也要繼續，否則之後都不會再安排
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         if (isTestData)
         {
             StatusText = "目前使用測試資料，不會安排提醒。";
@@ -40,13 +41,19 @@ public sealed partial class ReminderViewModel(Workspace workspace, IReminderSche
             {
                 ReminderAccess.Allowed => await ScheduleAsync(),
                 ReminderAccess.Denied => "提醒已關閉。要開啟時，請到「系統設定 › 通知 › EzAccounting」允許通知，再重新開啟本程式。",
-                ReminderAccess.NotAsked => "",
+                ReminderAccess.NotAsked => ask ? "系統沒有完成詢問。請再按一次「開啟提醒」，或到「系統設定 › 通知」允許 EzAccounting。" : "",
                 _ => "這個執行方式不能使用系統通知。請用打包後的 EzAccounting.app 開啟。",
             };
         }
         catch (UserErrorException exception)
         {
             StatusText = $"沒有安排提醒：{exception.Message}";
+        }
+        catch (Exception)
+        {
+            // 在背景執行，沒有其他地方會顯示這個錯誤
+            StatusText = "提醒安排失敗，請自行留意期限，並重新開啟本程式再試。";
+            throw;
         }
     }
 

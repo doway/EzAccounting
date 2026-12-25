@@ -9,7 +9,7 @@
 | `id` | BLOB PK | ULID |
 | `task` | TEXT | `vat`、`shareholder_first`、`shareholder`、`withholding`、`income_tax`、`provisional_tax` |
 | `period` | TEXT | 營業稅為期別（`2026-10`），其餘為申報的年度（`2026`） |
-| `step` | TEXT | 營業稅：`collect`、`review`、`pay`、`elsewhere`；其餘：`done` |
+| `step` | TEXT | 營業稅：`collect`、`review`、`pay:<應繳金額>`、`elsewhere`；其餘：`done` |
 | `completed_at_utc` | TEXT | 標示時間；`review` 早於申報檔產生時間時視為未完成 |
 
 - `task`、`period`、`step` 的組合不可重複。取消標示時刪除該列：這是使用者的備忘，不是帳務資料。
@@ -29,7 +29,7 @@
 | 檢查憑證 | 沒有必須修正的問題，而且全部過帳；或已申報 |
 | 產生申報檔 | 最後產生的檔案和目前資料相同；或已申報 |
 | 在官方軟體審核 | 使用者在產生檔案之後標示；或已申報 |
-| 繳稅 | 應繳為 0，或使用者標示 |
+| 繳稅 | 應繳為 0，或使用者標示過，而且標示時的應繳金額相同 |
 | 上傳並標示已申報 | 有有效的申報紀錄 |
 | 保存收執聯 | 至少一個附件 |
 | 關帳 | 這一期帳務開始後的月份都已關帳 |

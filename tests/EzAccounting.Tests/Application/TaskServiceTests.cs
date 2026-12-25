@@ -180,14 +180,66 @@ public sealed class TaskServiceTests : IDisposable
     }
 
     [Fact]
-    public void 早於第一次申報的期別視為已處理()
+    public void 應繳金額改變後要重新確認繳稅()
+    {
+        ImportCase();
+        PostAll();
+        Generate();
+        foreach (var step in new[] { "collect", "review", "pay" })
+        {
+            Service.MarkStep(Vat, step);
+        }
+
+        AssertCurrent("file");
+        _workspace.Documents.Save(null, new DocumentInput
+        {
+            Type = "25", Number = "ZZ10000001", IssuedOn = new DateOnly(2026, 10, 20), Amount = 1_000, Tax = 50, CounterpartTaxId = Documents.Other,
+            AccountId = AccountId("6113"), SettlementAccountId = AccountId("1113"),
+        });
+        PostAll();
+        _clock.Now = _clock.Now.AddMinutes(1);
+        Generate();
+        Service.MarkStep(Vat, "review");
+
+        AssertCurrent("pay");
+        Assert.Equal("應繳 13,050 元，和之前標示繳稅時的金額不同，請確認差額", Step("pay").Status);
+        Service.MarkStep(Vat, "pay");
+        AssertCurrent("file");
+        Service.UnmarkStep(Vat, "pay");
+        AssertCurrent("pay");
+    }
+
+    /// <summary>先申報了下一期，不代表這一期已經處理：可能是漏報。</summary>
+    [Fact]
+    public void 漏報的期別在標示之前一直警示()
     {
         SetNow("2027-01-10 10:00");
         Generate("2026-12");
         _workspace.VatReturns.MarkFiled("2026-12", new DateOnly(2027, 1, 10));
 
+        Assert.Equal((Vat, TaskUrgency.Overdue), (Service.List()[0].Id, Service.List()[0].Urgency));
+        var detail = Service.Get(Vat);
+        Assert.Contains("營業稅法第 49、50 條", detail.Alert);
+        Assert.Contains("請直接在官方軟體補報", detail.Notes[^1]);
+        Assert.Empty(detail.Steps);
+
+        Service.Mark(Vat);
         Assert.Equal(TaskUrgency.Done, Find(Vat).Urgency);
-        Assert.DoesNotContain(Service.Reminders(), reminder => reminder.Id.StartsWith("vat:2026", StringComparison.Ordinal));
+        Assert.Null(Service.Get(Vat).Alert);
+        Service.Unmark(Vat);
+        Assert.Equal(TaskUrgency.Overdue, Find(Vat).Urgency);
+    }
+
+    /// <summary>規格 FR-010。</summary>
+    [Fact]
+    public void 沒有實測過的步驟都有標示()
+    {
+        var steps = Service.Get(Vat).Steps;
+
+        Assert.Equal(
+            ["collect", "pay", "file", "receipt"],
+            steps.Where(step => step.Instructions.Any(text => text.Contains("還沒有實際", StringComparison.Ordinal))).Select(step => step.Code));
+        Assert.Contains(Step("review").Instructions, text => text.Contains("11600.00", StringComparison.Ordinal));
     }
 
     // 收執聯

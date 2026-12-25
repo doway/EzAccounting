@@ -103,6 +103,25 @@ public sealed class HomeViewTests() : WindowTest("2026-11-05 10:00")
         Assert.Equal((Vat, TaskUrgency.Done), (home.Selected!.Item.Id, home.Selected.Item.Urgency));
     }
 
+    /// <summary>引導裡寫的輸入方式要真的做得到。</summary>
+    [AvaloniaFact]
+    public async Task 繳稅可以用轉帳記錄()
+    {
+        var window = await OpenAsync(company: Company);
+        Click(window, "NewButton");
+        var vouchers = Page<VouchersViewModel>(window);
+        vouchers.Editor!.SelectedMode = VoucherEditorViewModel.Modes.Single(option => option.Name == "轉帳");
+        Settle(window);
+        Type(window, "DescriptionBox", "繳納營業稅");
+        Type(window, "AmountBox", "13100");
+        Choose(window, "FromBox", "1113 銀行存款");
+        Choose(window, "ToBox", "2194 應付營業稅");
+        Click(window, "SaveAndPostButton");
+
+        Assert.StartsWith("已過帳", Find<SelectableTextBlock>(window, "NoticeText").Text);
+        Assert.Contains(OpenWorkspace().Tasks.Get(Vat).Steps.Single(step => step.Code == "pay").Instructions, text => text.Contains("「轉帳」：從銀行存款轉到「2194 應付營業稅」", StringComparison.Ordinal));
+    }
+
     // 提醒
 
     [AvaloniaFact]
@@ -145,6 +164,7 @@ public sealed class HomeViewTests() : WindowTest("2026-11-05 10:00")
     [AvaloniaTheory]
     [InlineData(ReminderAccess.Denied, "系統設定 › 通知")]
     [InlineData(ReminderAccess.Unavailable, "不能使用系統通知")]
+    [InlineData(ReminderAccess.NotAsked, "系統沒有完成詢問")]
     public async Task 不能通知時說明原因(ReminderAccess answer, string text)
     {
         Scheduler.Answer = answer;
@@ -156,6 +176,19 @@ public sealed class HomeViewTests() : WindowTest("2026-11-05 10:00")
         Assert.Null(Scheduler.Scheduled);
         Click(window, "MarkStepButton");
         AssertCurrent(window, "產生申報檔");
+    }
+
+    [AvaloniaFact]
+    public async Task 一次失敗不影響之後的安排()
+    {
+        (Scheduler.Access, Scheduler.Failure) = (ReminderAccess.Allowed, new InvalidOperationException("測試"));
+        var window = await OpenAsync(company: Company, startOnHome: true, isTestData: false);
+        Assert.Contains("提醒安排失敗", Find<TextBlock>(window, "ReminderStatus").Text);
+        Assert.Null(Scheduler.Scheduled);
+
+        await Page<HomeViewModel>(window).Reminders.UpdateAsync();
+
+        Assert.Equal(OpenWorkspace().Tasks.Reminders(), Scheduler.Scheduled);
     }
 
     /// <summary>規格 FR-016：測試資料的提醒會取代正式資料的，所以完全不可接觸系統。</summary>

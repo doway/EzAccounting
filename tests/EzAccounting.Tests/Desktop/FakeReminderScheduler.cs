@@ -10,6 +10,9 @@ public sealed class FakeReminderScheduler : IReminderScheduler
     /// <summary>使用者在系統詢問時的回答。</summary>
     public ReminderAccess Answer { get; set; } = ReminderAccess.Allowed;
 
+    /// <summary>不是 null 時，下一次查詢狀態會失敗。</summary>
+    public Exception? Failure { get; set; }
+
     public int RequestCount { get; private set; }
 
     /// <summary>任何一種呼叫的次數。</summary>
@@ -20,6 +23,12 @@ public sealed class FakeReminderScheduler : IReminderScheduler
     public Task<ReminderAccess> GetAccessAsync()
     {
         CallCount++;
+        if (Failure is { } failure)
+        {
+            Failure = null;
+            return Task.FromException<ReminderAccess>(failure);
+        }
+
         return Task.FromResult(Access);
     }
 
