@@ -24,6 +24,13 @@ public abstract partial class PageViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial Confirmation? Pending { get; private set; }
 
+    /// <summary>正在背景執行，期間不能再按其他按鈕。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReady))]
+    public partial bool IsBusy { get; private set; }
+
+    public bool IsReady => !IsBusy;
+
     public bool HasMessage => Error is not null || Notice is not null || Pending is not null;
 
     /// <summary>切換到這個頁面時重新讀取資料。</summary>
@@ -50,6 +57,33 @@ public abstract partial class PageViewModel : ObservableObject
         // 動作本身可能已經設定更明確的訊息
         Notice ??= notice;
         return true;
+    }
+
+    /// <summary>和 <see cref="Try"/> 相同，但在背景執行，畫面不會停住。</summary>
+    /// <returns>失敗時為 false；同一頁還有工作沒完成時不執行，也回傳 false。</returns>
+    protected async Task<bool> TryInBackgroundAsync(Action action)
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        ClearMessages();
+        IsBusy = true;
+        try
+        {
+            await Task.Run(action);
+            return true;
+        }
+        catch (UserErrorException exception)
+        {
+            Error = exception.Message;
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     protected void Ask(string message, string confirmText, Action action)

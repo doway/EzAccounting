@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.RestoreView"
+             x:DataType="local:RestoreViewModel">
+  <StackPanel Spacing="10">
+    <Button Name="PickBackupButton" Content="從備份還原…" Click="OnPickClick" IsEnabled="{Binding IsReady}" />
+    <TextBlock Name="RestoreFileName" TextWrapping="Wrap" Text="{Binding FileName}"
+               IsVisible="{Binding FileName, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <StackPanel Spacing="4" IsVisible="{Binding IsBusy}">
+      <TextBlock Classes="label" Text="正在檢查備份…" />
+      <ProgressBar IsIndeterminate="True" />
+    </StackPanel>
+    <local:MessageBar IsVisible="{Binding HasMessage}" />
+
+    <StackPanel Classes="field" IsVisible="{Binding NeedsPassword}">
+      <TextBlock TextWrapping="Wrap" Text="這份備份有加密，請輸入備份時設定的密碼" />
+      <TextBox Name="RestorePasswordBox" PasswordChar="•" Text="{Binding Password}" />
+      <Button Name="CheckBackupButton" Classes="accent" Content="檢查備份" Command="{Binding CheckCommand}" IsEnabled="{Binding IsReady}" />
+    </StackPanel>
+
+    <StackPanel Name="PreviewPanel" Spacing="10" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel>
+        <Grid ColumnDefinitions="88,*,*" ColumnSpacing="8">
+          <TextBlock Grid.Column="1" Classes="label" Text="備份" />
+          <TextBlock Grid.Column="2" Classes="label" Text="目前" IsVisible="{Binding Preview.HasCurrent, FallbackValue=False}" />
+        </Grid>
+        <ItemsControl Name="ComparisonRows" ItemsSource="{Binding Preview.Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="app:ComparisonRow">
+              <Grid ColumnDefinitions="88,*,*" ColumnSpacing="8" Margin="0,2">
+                <TextBlock Classes="label" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Backup}" />
+                <TextBlock Grid.Column="2" TextWrapping="Wrap" Text="{Binding Current}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <Border Classes="card error" IsVisible="{Binding WarningText.Length}">
+        <SelectableTextBlock Name="RestoreWarning" Text="{Binding WarningText}" />
+      </Border>
+      <TextBlock Name="RestoreConfirmText" TextWrapping="Wrap" Text="{Binding ConfirmText}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Name="RestoreButton" Classes="accent" Content="還原" Command="{Binding RestoreCommand}" />
+        <Button Name="CancelRestoreButton" Content="取消" Command="{Binding CancelCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

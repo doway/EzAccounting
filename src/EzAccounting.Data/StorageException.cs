@@ -12,6 +12,15 @@ public enum StorageError
     AttachmentTypeNotAllowed,
     AttachmentSizeNotAllowed,
     AttachmentFailed,
+    BackupFolderMissing,
+    BackupWriteFailed,
+    BackupUnreadable,
+    BackupInvalid,
+    BackupDamaged,
+    BackupPasswordWrong,
+    BackupNewer,
+    BackupEmpty,
+    RestoreFailed,
     Unexpected,
 }
 

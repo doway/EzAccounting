@@ -11,7 +11,8 @@ public abstract record StartupResult
     public sealed record Ready(int DatabaseVersion, string? BackupPath, Workspace Workspace) : StartupResult;
 
     /// <param name="Detail">給協助排除問題的人看的原始訊息，可能是英文。</param>
-    public sealed record Failed(string Title, string Description, string Detail) : StartupResult;
+    /// <param name="CanRestore">資料庫本身不能用，可以改用備份還原。資料庫是好的時候不可以，否則會取代掉好的資料。</param>
+    public sealed record Failed(string Title, string Description, string Detail, bool CanRestore = false) : StartupResult;
 }
 
 /// <summary>啟動時讓資料庫就緒，並把每一種失敗原因轉成使用者看得懂的說明。</summary>
@@ -30,9 +31,13 @@ public sealed class StartupService
         Location = location;
         _initialize = initialize;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        Backups = new BackupService(location, _timeProvider);
     }
 
     public DataLocation Location { get; }
+
+    /// <summary>啟動失敗時也可以使用。</summary>
+    public BackupService Backups { get; }
 
     /// <summary>可以重複呼叫；失敗時不會刪除或覆蓋既有的資料庫。</summary>
     public StartupResult Start()
@@ -53,7 +58,9 @@ public sealed class StartupService
         catch (DatabaseStartupException exception)
         {
             var (title, description) = Describe(exception.Error);
-            return new StartupResult.Failed(title, description, exception.Message);
+            return new StartupResult.Failed(
+                title, description, exception.Message,
+                CanRestore: exception.Error is DatabaseStartupError.Corrupt or DatabaseStartupError.NotThisApplication);
         }
         catch (Exception exception)
         {
@@ -73,10 +80,10 @@ public sealed class StartupService
             "資料庫維持原本的內容。請清出磁碟空間，再按「重試」。"),
         DatabaseStartupError.Corrupt => (
             "資料庫檔案已損毀",
-            "程式沒有修改這個檔案。請先另外保存一份，再換回備份的檔案，然後按「重試」。"),
+            "程式沒有修改這個檔案。請按「從備份還原」，選擇最近的備份；損毀的檔案會另外保留。"),
         DatabaseStartupError.NotThisApplication => (
             "這不是 EzAccounting 的資料庫",
-            "程式沒有修改這個檔案。請把它移到別處，或換回正確的檔案，再按「重試」。"),
+            "程式沒有修改這個檔案。請換回正確的檔案再按「重試」，或按「從備份還原」；目前的檔案會另外保留。"),
         DatabaseStartupError.NewerVersion => (
             "請更新 EzAccounting",
             "資料庫由較新的版本建立，目前的版本無法開啟。程式沒有修改任何資料。"),

@@ -1,11 +1,24 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EzAccounting.Application;
 
 namespace EzAccounting.Desktop;
 
-public sealed partial class MainWindowViewModel(StartupService startup, IReminderScheduler reminders) : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject
 {
+    private readonly StartupService _startup;
+    private readonly IReminderScheduler _reminders;
+
+    public MainWindowViewModel(StartupService startup, IReminderScheduler reminders)
+    {
+        (_startup, _reminders) = (startup, reminders);
+        Restore = NewRestore();
+
+        // 備份在背景執行，要回到畫面執行緒才能更新
+        startup.Backups.Changed += () => Dispatcher.UIThread.Post(() => (Content as ShellViewModel)?.RefreshBackup());
+    }
+
     /// <summary>尚未完成時為 null。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoading), nameof(Failed), nameof(IsStarting))]
@@ -15,6 +28,17 @@ public sealed partial class MainWindowViewModel(StartupService startup, IReminde
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStarting))]
     public partial ObservableObject? Content { get; private set; }
+
+    /// <summary>啟動失敗時的還原。</summary>
+    [ObservableProperty]
+    public partial RestoreViewModel Restore { get; private set; }
+
+    /// <summary>正在備份，完成後就會關閉。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LoadingText))]
+    public partial bool IsClosing { get; private set; }
+
+    public string LoadingText => IsClosing ? "正在備份，完成後會自動關閉…" : "正在準備資料…";
 
     [ObservableProperty]
     public partial string? FolderMessage { get; set; }
@@ -28,9 +52,9 @@ public sealed partial class MainWindowViewModel(StartupService startup, IReminde
 
     public string AppVersion => DataInfo.AppVersion;
 
-    public string DataDirectory => startup.Location.Directory;
+    public string DataDirectory => _startup.Location.Directory;
 
-    public bool IsCustomLocation => startup.Location.IsCustom;
+    public bool IsCustomLocation => _startup.Location.IsCustom;
 
     public string CustomLocationNotice => DataInfo.CustomLocationNotice;
 
@@ -41,7 +65,8 @@ public sealed partial class MainWindowViewModel(StartupService startup, IReminde
         FolderMessage = null;
         Content = null;
         Result = null;
-        var result = await Task.Run(startup.Start);
+        Restore = NewRestore();
+        var result = await Task.Run(_startup.Start);
         if (result is StartupResult.Ready ready)
         {
             try
@@ -55,14 +80,56 @@ public sealed partial class MainWindowViewModel(StartupService startup, IReminde
         }
 
         Result = result;
+        _ = BackUpAsync();
     }
+
+    /// <summary>今天還沒備份時在背景備份。開啟程式後與之後每小時呼叫。</summary>
+    public Task BackUpAsync() =>
+        Content is ShellViewModel ? Task.Run(() => _startup.Backups.BackUpIfNeeded(isClosing: false)) : Task.CompletedTask;
+
+    /// <summary>關閉前要不要備份。</summary>
+    public bool BacksUpOnClose => Content is ShellViewModel && _startup.Backups.Status().Folder is not null;
+
+    /// <summary>關閉前備份今天的異動。失敗時會記下來，下次開啟時提醒。</summary>
+    public async Task BackUpBeforeCloseAsync()
+    {
+        IsClosing = true;
+        (Content, Result) = (null, null);
+        await Task.Run(() => _startup.Backups.BackUpIfNeeded(isClosing: true));
+    }
+
+    /// <summary>還原並重新啟動。期間不能操作畫面，失敗時回到原來的畫面。</summary>
+    /// <returns>失敗的原因；成功時為 null。</returns>
+    private async Task<string?> RestoreAsync(RestorePreview preview)
+    {
+        var (content, result) = (Content, Result);
+        (Content, Result) = (null, null);
+        string message;
+        try
+        {
+            message = await Task.Run(() => _startup.Backups.Restore(preview));
+        }
+        catch (UserErrorException exception)
+        {
+            (Content, Result) = (content, result);
+            return exception.Message;
+        }
+
+        await StartAsync();
+        (Content as ShellViewModel)?.ShowRestored(message);
+        return null;
+    }
+
+    private RestoreViewModel NewRestore() => new(_startup.Backups, RestoreAsync);
 
     private ObservableObject CreateContent(StartupResult.Ready ready)
     {
         var data = new DataInfo(DataDirectory, IsCustomLocation, ready.DatabaseVersion, ready.BackupPath);
         return ready.Workspace.Company.Find() is null
-            ? new SetupViewModel(ready.Workspace, () => Content = new ShellViewModel(ready.Workspace, data, reminders))
-            : new ShellViewModel(ready.Workspace, data, reminders);
+            ? new SetupViewModel(ready.Workspace, NewRestore(), () => Content = NewShell())
+            : NewShell();
+
+        ShellViewModel NewShell() => new(ready.Workspace, data, _reminders, _startup.Backups, NewRestore());
     }
 }
 

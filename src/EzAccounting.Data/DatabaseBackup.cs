@@ -24,16 +24,7 @@ internal static class DatabaseBackup
         {
             Directory.CreateDirectory(directory);
 
-            // 必須用另一個連線當來源：SQLite 不能從正在寫入交易中的連線備份
-            using (var source = DatabaseConnection.Open(databasePath, SqliteOpenMode.ReadOnly, lockTimeout))
-            using (var target = DatabaseConnection.Open(partial, SqliteOpenMode.ReadWriteCreate, lockTimeout))
-            {
-                source.BackupDatabase(target);
-                if (QuickCheck(target) is { } problem)
-                {
-                    throw new StorageException(StorageError.BackupFailed, problem);
-                }
-            }
+            Copy(databasePath, partial, lockTimeout);
 
             var name = $"ezaccounting-{label}-{timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
             var path = Path.Combine(directory, $"{name}.db");
@@ -49,6 +40,19 @@ internal static class DatabaseBackup
         {
             TryDelete(partial);
             throw new StorageException(StorageError.BackupFailed, exception.Message, exception);
+        }
+    }
+
+    /// <summary>複製到新的檔案並檢查。呼叫端應該已持有寫入鎖但尚未寫入。</summary>
+    public static void Copy(string databasePath, string targetPath, TimeSpan lockTimeout)
+    {
+        // 必須用另一個連線當來源：SQLite 不能從正在寫入交易中的連線備份
+        using var source = DatabaseConnection.Open(databasePath, SqliteOpenMode.ReadOnly, lockTimeout);
+        using var target = DatabaseConnection.Open(targetPath, SqliteOpenMode.ReadWriteCreate, lockTimeout);
+        source.BackupDatabase(target);
+        if (QuickCheck(target) is { } problem)
+        {
+            throw new StorageException(StorageError.BackupFailed, problem);
         }
     }
 

@@ -81,6 +81,14 @@
             <SelectableTextBlock Name="TaskAlert" Text="{Binding Detail.Alert, FallbackValue=''}" />
           </Border>
 
+          <!-- 放在逾期警示下方，不可把它擠到看不見 -->
+          <Border Name="BackupWarningBox" Classes="card" Padding="12" IsVisible="{Binding BackupWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="8">
+              <TextBlock Name="BackupWarning" TextWrapping="Wrap" Text="{Binding BackupWarning, FallbackValue=''}" />
+              <Button Name="OpenBackupButton" Content="前往備份" Command="{Binding OpenBackupCommand}" />
+            </StackPanel>
+          </Border>
+
           <SelectableTextBlock Name="TaskNotes" Text="{Binding NoteText}" />
 
           <ItemsControl Name="StepList" ItemsSource="{Binding Steps}">

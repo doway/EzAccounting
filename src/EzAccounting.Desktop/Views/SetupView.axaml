@@ -8,6 +8,9 @@
       <TextBlock FontSize="26" FontWeight="SemiBold" Text="{Binding Title}" />
       <TextBlock TextWrapping="Wrap"
                  Text="先填公司名稱與帳務開始日就能開始，其他資料之後都可以補。帳務開始日通常是公司設立日；公司還沒成立，就填你開始記帳的日期。" />
+      <Expander Name="RestoreExpander" Header="已經有備份？從備份還原" HorizontalAlignment="Stretch">
+        <local:RestoreView DataContext="{Binding Restore}" />
+      </Expander>
       <local:MessageBar />
       <local:CompanyFormView DataContext="{Binding Form}" />
       <StackPanel Classes="field">

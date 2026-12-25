@@ -29,7 +29,9 @@
 | `Id` | 這台電腦的識別碼，用在自動備份的檔名 |
 | `Folder` | 備份位置 |
 | `Key` | 鹽、次數與金鑰；沒有加密時為空 |
-| `LastBackupAt`、`LastBackupPath`、`LastError` | 上次成功的備份，以及最近一次自動備份的錯誤 |
+| `LastBackupAt`、`LastBackupPath`、`LastSha256` | 上次成功的備份，以及當時資料庫的指紋，用來判斷有沒有異動 |
+| `UpToDateAt` | 最近一次確認備份是最新的時間 |
+| `LastError` | 最近一次自動備份的錯誤 |
 | `UndoPath`、`RestoredAt` | 上次還原前的資料庫，以及還原的時間 |
 
 ## 檔名

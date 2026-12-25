@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.BackupView"
+             x:DataType="local:BackupViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="16,12">
+    <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+    <ScrollViewer Grid.Row="1" Classes="page">
+      <StackPanel Spacing="12">
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="備份" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="請選擇外接硬碟或 iCloud Drive 裡的資料夾。放在同一顆硬碟時，硬碟損壞會連備份一起遺失。每份備份都包含全部帳務與附件，程式每天與關閉時會自動備份。" />
+            <StackPanel>
+              <TextBlock Classes="label" Text="備份位置" />
+              <SelectableTextBlock Name="BackupFolder" Text="{Binding FolderText}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="上次備份" />
+              <SelectableTextBlock Name="LastBackup" Text="{Binding LastBackupText}" />
+            </StackPanel>
+            <Border Classes="card error" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <SelectableTextBlock Name="BackupError" Text="{Binding ErrorText}" />
+            </Border>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="BackUpButton" Classes="accent" Content="立即備份" Command="{Binding BackUpCommand}" IsVisible="{Binding HasFolder}" IsEnabled="{Binding IsReady}" />
+              <Button Name="ChooseFolderButton" Content="選擇備份位置…" Click="OnChooseFolderClick" IsEnabled="{Binding IsReady}" />
+            </WrapPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding IsBusy}">
+              <TextBlock Classes="label" Text="正在備份…" />
+              <ProgressBar IsIndeterminate="True" />
+            </StackPanel>
+            <TextBlock Classes="label" FontSize="12" TextWrapping="Wrap"
+                       Text="自動備份會保留最近 7 個備份日，以及最近 12 個月每個月的最後一份，更早的會自動刪除。「立即備份」產生的檔案不會自動刪除。" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="密碼" />
+            <TextBlock Name="PasswordStatus" TextWrapping="Wrap" Text="{Binding PasswordText}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Classes="field">
+                <TextBlock Text="新密碼（至少 8 個字）" />
+                <TextBox Name="BackupPasswordBox" PasswordChar="•" Text="{Binding Password}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Classes="field">
+                <TextBlock Text="再輸入一次" />
+                <TextBox Name="RepeatedPasswordBox" PasswordChar="•" Text="{Binding RepeatedPassword}" />
+              </StackPanel>
+            </Grid>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="SetPasswordButton" Content="設定密碼" Command="{Binding SetPasswordCommand}" IsEnabled="{Binding IsReady}" />
+              <Button Name="RemovePasswordButton" Content="取消密碼" Command="{Binding RemovePasswordCommand}" IsVisible="{Binding Status.IsEncrypted}" IsEnabled="{Binding IsReady}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="title" Text="還原" />
+            <TextBlock TextWrapping="Wrap" Text="選擇備份後會先檢查並和目前的資料比較，確認後才會還原。" />
+            <StackPanel Spacing="8" IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Name="UndoText" TextWrapping="Wrap" Text="{Binding UndoText}" />
+              <Button Name="UndoRestoreButton" Content="復原到還原前" Command="{Binding UndoCommand}" />
+            </StackPanel>
+            <local:RestoreView DataContext="{Binding Restore}" />
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
