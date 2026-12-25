@@ -15,6 +15,7 @@ public sealed class Workspace
         Documents = new DocumentService(ledger, timeProvider);
         VatReturns = new VatReturnService(ledger, timeProvider, OnTasksChanged);
         Tasks = new TaskService(ledger, timeProvider, VatReturns, OnTasksChanged);
+        Reports = new ReportService(ledger, timeProvider, VatReturns);
 
         void OnTasksChanged() => TasksChanged?.Invoke();
     }
@@ -35,4 +36,6 @@ public sealed class Workspace
     public VatReturnService VatReturns { get; }
 
     public TaskService Tasks { get; }
+
+    public ReportService Reports { get; }
 }

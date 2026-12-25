@@ -6,9 +6,9 @@
 - [ ] T002 [US1] `src/EzAccounting.Data/ReportStore.cs`：科目加總、分錄明細、草稿張數（FR-002）
 - [ ] T003 [US1] `src/EzAccounting.Application/ReportService.cs`：損益表、資產負債表、期間與比較（FR-001、FR-003、FR-004）
 - [ ] T004 [US2] `ReportService`：試算表、總分類帳、日記帳與連結（FR-006、FR-007）
-- [ ] T005 [US1] 以隨機傳票檢查五種報表；關帳後結果相同；資料庫不變；1 萬筆分錄的時間（FR-009、FR-011、SC-001～003）
+- [ ] T005 [US1] 以隨機傳票檢查五種報表；關帳後結果相同；資料庫不變；1 萬筆分錄的時間（FR-009、FR-011、SC-001～004）
 - [ ] T006 [US3] `src/EzAccounting.Application/ReportCsv.cs` 與測試（FR-008）
-- [ ] T007 [US3] `src/EzAccounting.Desktop/ReportPdf.cs` 與測試（FR-008、SC-004）
+- [ ] T007 [US3] `src/EzAccounting.Desktop/ReportPdf.cs` 與測試（FR-008、SC-005）
 - [ ] T008 [US2] `src/EzAccounting.Desktop/`：報表頁、點到傳票、匯出
 - [ ] T009 [US4] 待辦頁的摘要（FR-010）
 - [ ] T010 更新 `CLAUDE.md`；全部測試、打包與 Windows 建置通過

@@ -7,7 +7,8 @@
 | 欄位 | 說明 |
 |---|---|
 | `Account` | 科目 |
-| `OpeningDebit`、`OpeningCredit` | 期間開始前的借方、貸方累計 |
+| `Opening` | 期初餘額，借方為正。損益科目只從該年度 1 月 1 日起算 |
+| `EarlierProfit` | 只有累積盈虧科目有值：併入期初的以前年度損益 |
 | `PeriodDebit`、`PeriodCredit` | 期間內的借方、貸方合計 |
 
 借方為正常餘額的類別：資產、成本、費用、營業外支出、所得稅。其餘是貸方。

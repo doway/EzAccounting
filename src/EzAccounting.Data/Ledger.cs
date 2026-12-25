@@ -14,6 +14,7 @@ public sealed class Ledger
         Attachments = new AttachmentStore(database);
         Returns = new VatReturnStore(database);
         TaskSteps = new TaskStepStore(database);
+        Reports = new ReportStore(database);
     }
 
     public CompanyStore Company { get; }
@@ -31,4 +32,6 @@ public sealed class Ledger
     public VatReturnStore Returns { get; }
 
     public TaskStepStore TaskSteps { get; }
+
+    public ReportStore Reports { get; }
 }
