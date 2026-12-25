@@ -31,16 +31,30 @@ public sealed class AttachmentStore
         "SELECT id, file_name, byte_size FROM attachment WHERE document_id = $id AND removed_at_utc IS NULL ORDER BY id",
         reader => new StoredAttachment(reader.GetUlid(0), reader.GetString(1), reader.GetInt64(2)), ("$id", documentId)));
 
+    /// <summary>某一期營業稅的收執聯與繳款證明。</summary>
+    public IReadOnlyList<StoredAttachment> ListForFiling(AccountingMonth period) => _database.Read(connection => connection.Query(
+        "SELECT id, file_name, byte_size FROM attachment WHERE filing_period = $period AND removed_at_utc IS NULL ORDER BY id",
+        reader => new StoredAttachment(reader.GetUlid(0), reader.GetString(1), reader.GetInt64(2)), ("$period", period)));
+
+    /// <summary>已經有收執聯或繳款證明的期別。</summary>
+    public IReadOnlySet<AccountingMonth> FilingPeriods() => _database.Read(connection => connection.Query(
+        "SELECT DISTINCT filing_period FROM attachment WHERE filing_period IS NOT NULL AND removed_at_utc IS NULL",
+        reader => AccountingMonth.Parse(reader.GetString(0)))).ToHashSet();
+
+    public void AddToDocument(Ulid documentId, string sourcePath) => Add(documentId, filingPeriod: null, sourcePath);
+
+    public void AddToFiling(AccountingMonth period, string sourcePath) => Add(documentId: null, period, sourcePath);
+
     /// <summary>複製檔案並登錄。先存檔再寫資料庫，失敗時最多留下沒有人使用的檔案。</summary>
-    public void AddToDocument(Ulid documentId, string sourcePath)
+    private void Add(Ulid? documentId, AccountingMonth? filingPeriod, string sourcePath)
     {
         var file = Import(sourcePath);
         _database.Write(connection => connection.Execute(
             """
-            INSERT INTO attachment (id, document_id, file_name, extension, sha256, byte_size, added_at_utc)
-            VALUES ($id, $document, $name, $extension, $hash, $size, $now)
+            INSERT INTO attachment (id, document_id, filing_period, file_name, extension, sha256, byte_size, added_at_utc)
+            VALUES ($id, $document, $period, $name, $extension, $hash, $size, $now)
             """,
-            ("$id", Ulid.NewUlid()), ("$document", documentId), ("$name", file.Name), ("$extension", file.Extension),
+            ("$id", Ulid.NewUlid()), ("$document", documentId), ("$period", filingPeriod), ("$name", file.Name), ("$extension", file.Extension),
             ("$hash", file.Hash), ("$size", file.Size), ("$now", _database.TimeProvider.UtcText())));
     }
 

@@ -85,6 +85,12 @@ public sealed partial class VatReturnViewModel(Workspace workspace) : PageViewMo
         SelectedPeriod = Periods.FirstOrDefault(period => period.Code == selected) ?? Periods[0];
     });
 
+    public void ShowPeriod(string period)
+    {
+        Refresh();
+        SelectedPeriod = Periods.FirstOrDefault(item => item.Code == period) ?? SelectedPeriod;
+    }
+
     /// <summary>產生申報檔到使用者選的資料夾。</summary>
     public void Generate(string folder) => Try(() =>
     {

@@ -6,7 +6,7 @@
              Name="Root">
   <Border Classes="card">
     <StackPanel Spacing="8">
-      <TextBlock FontWeight="SemiBold" Text="附件" />
+      <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
       <SelectableTextBlock Name="AttachmentError" Foreground="#D13438" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <ItemsControl Name="AttachmentList" ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>
@@ -24,7 +24,7 @@
       <TextBlock Classes="label" Text="還沒有附件。" IsVisible="{Binding !Items.Count}" />
       <Button Name="AddAttachmentButton" Content="附上檔案…" Click="OnAddClick" IsVisible="{Binding CanChange}" />
       <TextBlock Name="PaperNotice" Classes="label" FontSize="12" TextWrapping="Wrap"
-                 Text="附上檔案是方便查閱，紙本憑證仍要保存至少 5 年，銷毀前須經國稅局核准。" />
+                 Text="{Binding Hint}" />
     </StackPanel>
   </Border>
 </UserControl>

@@ -117,7 +117,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
     partial void OnDetailChanged(VoucherDetail? value)
     {
         OnPropertyChanged(nameof(IsHintVisible));
-        Attachments = value?.DocumentId is { } documentId ? new AttachmentsViewModel(workspace, documentId, canChange: false) : null;
+        Attachments = value?.DocumentId is { } documentId ? AttachmentsViewModel.ForDocument(workspace, documentId, canChange: false) : null;
     }
 
     private void Reload(string? selectId)

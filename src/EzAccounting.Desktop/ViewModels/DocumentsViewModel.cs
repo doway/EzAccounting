@@ -102,6 +102,13 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
         Editor?.ReloadChoices();
     });
 
+    /// <summary>只列出某一期的憑證。</summary>
+    public void ShowPeriod(string period)
+    {
+        Refresh();
+        SelectedPeriod = Periods.FirstOrDefault(choice => choice.Code == period) ?? AllPeriods;
+    }
+
     /// <summary>讀取檔案並顯示預覽。</summary>
     public void PreviewImport(string path) => Try(() => Import = new ImportViewModel(workspace.Documents.PreviewImport(path)));
 
@@ -116,7 +123,7 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
     partial void OnSelectedChanged(DocumentRow? value) => Try(() =>
     {
         Detail = value is null ? null : workspace.Documents.Get(value.Item.Id);
-        Attachments = Detail is { } detail ? new AttachmentsViewModel(workspace, detail.Id, canChange: !detail.IsRemoved) : null;
+        Attachments = Detail is { } detail ? AttachmentsViewModel.ForDocument(workspace, detail.Id, canChange: !detail.IsRemoved) : null;
         if (Attachments is { } attachments)
         {
             attachments.Items.CollectionChanged += (_, _) => value!.AttachmentCount = attachments.Items.Count;

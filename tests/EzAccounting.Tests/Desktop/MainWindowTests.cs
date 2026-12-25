@@ -153,7 +153,7 @@ public sealed class MainWindowTests : IDisposable
 
     private static MainWindow Show(StartupService service)
     {
-        var window = new MainWindow { DataContext = new MainWindowViewModel(service) };
+        var window = new MainWindow { DataContext = new MainWindowViewModel(service, new FakeReminderScheduler()) };
         window.Show();
         return window;
     }

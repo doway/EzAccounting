@@ -341,7 +341,11 @@ public sealed class DocumentStoreTests : IDisposable
     [InlineData("DELETE FROM voucher WHERE id = (SELECT voucher_id FROM document_voucher WHERE document_id = $draft)")]
     [InlineData("DELETE FROM attachment")]
     [InlineData("UPDATE attachment SET sha256 = replace(sha256, 'a', 'b'), file_name = 'x'")]
-    [InlineData("INSERT OR REPLACE INTO attachment SELECT id, document_id, 'x', extension, sha256, byte_size, '', NULL FROM attachment")]
+    [InlineData("INSERT OR REPLACE INTO attachment SELECT id, document_id, 'x', extension, sha256, byte_size, '', NULL, NULL FROM attachment")]
+    [InlineData("INSERT INTO attachment SELECT $new, NULL, 'x', extension, sha256, byte_size, '', NULL, NULL FROM attachment")] // 沒有歸屬
+    [InlineData("INSERT INTO attachment SELECT $new, document_id, 'x', extension, sha256, byte_size, '', NULL, '2026-02' FROM attachment")] // 同時屬於憑證與期別
+    [InlineData("INSERT INTO attachment SELECT $new, NULL, 'x', extension, sha256, byte_size, '', NULL, '2026-03' FROM attachment")] // 不是期別的最後一個月
+    [InlineData("UPDATE attachment SET filing_period = '2026-02', document_id = NULL")]
     public void 直接下SQL竄改憑證會被資料庫拒絕(string sql)
     {
         var document = Add(Purchase("AB00000001"));

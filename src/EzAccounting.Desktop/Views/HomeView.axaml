@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.HomeView"
+             x:DataType="local:HomeViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="#D13438" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.soon">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Expander.current /template/ ToggleButton#ExpanderHeader">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="Expander.current /template/ Border#ExpanderContent">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="2*,5*" Margin="16,12" ColumnSpacing="16">
+
+    <ListBox Name="TaskList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="local:TaskRow">
+          <StackPanel Opacity="{Binding Opacity}">
+            <TextBlock Text="{Binding Item.Name}" TextWrapping="Wrap" />
+            <TextBlock Classes="label" FontSize="12" Text="{Binding Item.DateText, StringFormat='期限 {0}'}" />
+            <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding Item.StatusText}"
+                       Classes.overdue="{Binding IsOverdue}" Classes.soon="{Binding IsDueSoon}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+      <ScrollViewer Name="TaskScroll" Grid.Row="1" Classes="page">
+        <StackPanel Spacing="12">
+
+          <Border Name="TurnOnReminders" Classes="card" Padding="12" IsVisible="{Binding Reminders.CanTurnOn}">
+            <StackPanel Spacing="8">
+              <TextBlock TextWrapping="Wrap" Text="開啟提醒後，期限前會收到系統通知，不必開著本程式。" />
+              <Button Name="TurnOnRemindersButton" Content="開啟提醒" Command="{Binding Reminders.TurnOnCommand}" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Detail.Item.Name, FallbackValue=''}" />
+            <TextBlock Name="TaskStatus" TextWrapping="Wrap" Text="{Binding Detail.Item.StatusText, FallbackValue=''}" />
+            <TextBlock Name="TaskDue" Classes="label" TextWrapping="Wrap" Text="{Binding Detail.DueText, FallbackValue=''}" />
+          </StackPanel>
+
+          <Border Name="TaskAlertBox" Classes="card error"
+                  IsVisible="{Binding Detail.Alert, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+            <SelectableTextBlock Name="TaskAlert" Text="{Binding Detail.Alert, FallbackValue=''}" />
+          </Border>
+
+          <SelectableTextBlock Name="TaskNotes" Text="{Binding NoteText}" />
+
+          <ItemsControl Name="StepList" ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="local:StepRow">
+                <Expander Classes="step" Classes.current="{Binding IsCurrent}" IsExpanded="{Binding IsCurrent, Mode=OneTime}"
+                          HorizontalAlignment="Stretch" Margin="0,0,0,8" Padding="16,8,16,12">
+                  <Expander.Header>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Heading}" />
+                      <TextBlock Grid.Column="1" Classes="label" Text="{Binding StateText}" />
+                    </Grid>
+                  </Expander.Header>
+                  <StackPanel Spacing="8">
+                    <SelectableTextBlock Text="{Binding InstructionText}" />
+                    <SelectableTextBlock Name="StepStatus" FontWeight="SemiBold" Text="{Binding Step.Status}" IsVisible="{Binding Step.Status.Length}" />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                      <Button Name="OpenPageButton" Content="{Binding PageText}" CommandParameter="{Binding}"
+                              IsVisible="{Binding PageText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                              Command="{Binding $parent[local:HomeView].((local:HomeViewModel)DataContext).OpenPageCommand}" />
+                      <Button Name="MarkStepButton" Content="標示完成" CommandParameter="{Binding}" IsVisible="{Binding Step.CanMark}"
+                              Command="{Binding $parent[local:HomeView].((local:HomeViewModel)DataContext).MarkStepCommand}" />
+                      <Button Name="UnmarkStepButton" Content="取消標示" CommandParameter="{Binding}" IsVisible="{Binding Step.CanUnmark}"
+                              Command="{Binding $parent[local:HomeView].((local:HomeViewModel)DataContext).UnmarkStepCommand}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Expander>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <ContentControl Content="{Binding Receipts}" IsVisible="{Binding Receipts, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate DataType="local:AttachmentsViewModel"><local:AttachmentsView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Name="MarkTaskButton" Content="{Binding Detail.MarkText, FallbackValue=''}" Command="{Binding MarkCommand}"
+                    IsVisible="{Binding Detail.MarkText, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+            <Button Name="UnmarkTaskButton" Content="取消標示" Command="{Binding UnmarkCommand}" IsVisible="{Binding Detail.CanUnmark, FallbackValue=False}" />
+          </WrapPanel>
+
+          <TextBlock Name="ReminderStatus" Classes="label" FontSize="12" TextWrapping="Wrap" Text="{Binding Reminders.StatusText}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

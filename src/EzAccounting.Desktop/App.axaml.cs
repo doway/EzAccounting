@@ -16,7 +16,7 @@ public partial class App : Avalonia.Application
         {
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment())),
+                DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment()), new MacReminderScheduler()),
             };
         }
 

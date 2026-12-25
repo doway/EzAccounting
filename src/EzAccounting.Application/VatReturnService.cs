@@ -45,9 +45,12 @@ public sealed class VatReturnService
 
     private readonly Ledger _ledger;
     private readonly TimeProvider _timeProvider;
+    private readonly Action _changed;
 
-    internal VatReturnService(Ledger ledger, TimeProvider timeProvider)
+    /// <param name="changed">申報或取消後呼叫，用來重新安排提醒。</param>
+    internal VatReturnService(Ledger ledger, TimeProvider timeProvider, Action changed)
     {
+        _changed = changed;
         _ledger = ledger;
         _timeProvider = timeProvider;
     }
@@ -186,6 +189,7 @@ public sealed class VatReturnService
             return new ReturnFiling(mediaFile, returnFile, lines.Count == 0 ? null : new VoucherContent(
                 VoucherKind.VatSettlement, voucherDate, $"結轉 {FilingPeriods.Name(month)}營業稅", lines));
         });
+        _changed();
     });
 
     /// <summary>取消最近一期的申報紀錄，憑證可以再次更正。結轉傳票會沖銷，原紀錄仍保留。</summary>
@@ -194,6 +198,7 @@ public sealed class VatReturnService
         var drafting = new DocumentDrafting(_ledger, _timeProvider);
         _ledger.Returns.Cancel(AccountingMonth.Parse(period), voucher =>
             (drafting.OpenDate(voucher.Content.Date), $"沖銷 {voucher.Number}：{voucher.Content.Description}"));
+        _changed();
     });
 
     private List<AccountingMonth> Periods()
@@ -437,9 +442,8 @@ public sealed class VatReturnService
         _ => HasEnded(period) ? "還沒申報" : "期別進行中",
     };
 
-    /// <summary>次期開始 15 日內（營業稅法第 35 條）。</summary>
     private static string DueText(AccountingMonth period) =>
-        $"申報期限 {period.Next().FirstDay.AddDays(14):yyyy-MM-dd}（遇假日順延）";
+        $"申報期限 {TaxCalendar.VatDueOn(period):yyyy-MM-dd}（遇假日順延）";
 
     private static string DateText(TaxDocument document) =>
         document.IssuedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? document.Month.ToString();

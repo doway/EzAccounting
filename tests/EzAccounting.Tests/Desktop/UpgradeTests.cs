@@ -9,9 +9,11 @@ using Microsoft.Data.Sqlite;
 namespace EzAccounting.Tests.Desktop;
 
 /// <summary>
-/// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料，2026-01 都已關帳：
+/// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料：
 /// 0.2.0 是資本 100,000、4 張已過帳的支出（其中 1 張已沖銷）、1 張草稿；
-/// 0.3.0 是資本 100,000、3 張已過帳的憑證（含固定資產 60,000）、1 張草稿、1 張已移除。
+/// 0.3.0 是資本 100,000、3 張已過帳的憑證（含固定資產 60,000）、1 張草稿、1 張已移除；
+/// 0.4.0 是 2026-07-01 開始記帳，7–8 月已申報（退稅 3,000），9–10 月已產生申報檔並有 1 個附件，2026-07 已關帳。
+/// 前兩個的 2026-01 都已關帳。
 /// </summary>
 public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
 {
@@ -62,6 +64,30 @@ public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
         Click(window, "ConfirmButton");
         Assert.StartsWith("已申報（2026-03-20），結轉傳票 2026-", Find<TextBlock>(window, "VatStatus").Text);
         Assert.Equal("應收營業稅退稅款", workspace.Accounts.List().Single(account => account.Code == "1216").Name);
+    }
+
+    [AvaloniaFact]
+    public async Task 從0_4_0升級後可以使用申報引導()
+    {
+        Now = "2026-11-20 09:00";
+        var window = await UpgradeAsync("0.4.0");
+        var home = Shell(window).Pages.OfType<HomeViewModel>().Single();
+        Shell(window).SelectedPage = home;
+        Settle(window);
+        Assert.Equal(("vat:2026-10", "已逾期 4 天，已產生申報檔"), (home.Selected!.Item.Id, home.Selected.Item.StatusText));
+
+        home.Selected = home.Items.Single(row => row.Item.Id == "vat:2026-08");
+        Settle(window);
+        Assert.Equal("已申報，還差：收執聯、關帳", home.Selected.Item.StatusText);
+        var receipt = Path.Combine(DataDirectory, "收執聯.pdf");
+        await File.WriteAllTextAsync(receipt, "收件編號", TestContext.Current.CancellationToken);
+        home.Receipts!.Add([receipt]);
+        Settle(window);
+        Assert.Equal("已申報，還差：關帳", home.Selected.Item.StatusText);
+
+        // 舊的憑證附件仍屬於原來的憑證
+        var documents = OpenWorkspace().Documents;
+        Assert.Equal("invoice.pdf", Assert.Single(documents.List("2026-10"), item => item.AttachmentCount > 0) is { } item ? documents.Get(item.Id).Attachments[0].FileName : null);
     }
 
     /// <summary>開啟舊資料庫，並確認原有的每一欄都沒有改變。</summary>

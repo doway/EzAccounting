@@ -4,7 +4,7 @@ using EzAccounting.Application;
 
 namespace EzAccounting.Desktop;
 
-public sealed partial class MainWindowViewModel(StartupService startup) : ObservableObject
+public sealed partial class MainWindowViewModel(StartupService startup, IReminderScheduler reminders) : ObservableObject
 {
     /// <summary>尚未完成時為 null。</summary>
     [ObservableProperty]
@@ -61,8 +61,8 @@ public sealed partial class MainWindowViewModel(StartupService startup) : Observ
     {
         var data = new DataInfo(DataDirectory, IsCustomLocation, ready.DatabaseVersion, ready.BackupPath);
         return ready.Workspace.Company.Find() is null
-            ? new SetupViewModel(ready.Workspace, () => Content = new ShellViewModel(ready.Workspace, data))
-            : new ShellViewModel(ready.Workspace, data);
+            ? new SetupViewModel(ready.Workspace, () => Content = new ShellViewModel(ready.Workspace, data, reminders))
+            : new ShellViewModel(ready.Workspace, data, reminders);
     }
 }
 

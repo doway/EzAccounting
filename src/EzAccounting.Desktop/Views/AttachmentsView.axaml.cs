@@ -14,7 +14,7 @@ public partial class AttachmentsView : UserControl
         if (DataContext is AttachmentsViewModel viewModel)
         {
             var paths = await this.PickFilesAsync(
-                "選擇憑證的 PDF 或照片", "PDF 或圖片", [.. DocumentService.AttachmentExtensions.Select(extension => $"*.{extension}")], allowMultiple: true);
+                viewModel.PickerTitle, "PDF 或圖片", [.. DocumentService.AttachmentExtensions.Select(extension => $"*.{extension}")], allowMultiple: true);
             if (paths.Count > 0)
             {
                 viewModel.Add(paths);
