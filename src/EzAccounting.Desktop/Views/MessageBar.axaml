@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.MessageBar"
+             x:DataType="local:PageViewModel">
+  <StackPanel Spacing="8">
+    <Border Name="ErrorBox" Classes="card error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <SelectableTextBlock Name="ErrorText" Text="{Binding Error}" />
+    </Border>
+    <Border Name="NoticeBox" Classes="card notice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <SelectableTextBlock Name="NoticeText" Text="{Binding Notice}" />
+    </Border>
+    <Border Name="ConfirmBox" Classes="card" IsVisible="{Binding Pending, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="10">
+        <TextBlock Name="ConfirmText" TextWrapping="Wrap" Text="{Binding Pending.Message, FallbackValue=''}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="ConfirmButton" Classes="accent" Content="{Binding Pending.ConfirmText, FallbackValue=''}" Command="{Binding ConfirmCommand}" />
+          <Button Name="CancelConfirmButton" Content="取消" Command="{Binding CancelConfirmCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

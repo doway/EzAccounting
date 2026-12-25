@@ -1,0 +1,24 @@
+using EzAccounting.Data;
+
+namespace EzAccounting.Application;
+
+/// <summary>資料庫就緒後，介面使用的所有服務。</summary>
+public sealed class Workspace
+{
+    internal Workspace(string databasePath, TimeProvider timeProvider)
+    {
+        var ledger = new Ledger(databasePath, timeProvider);
+        Company = new CompanyService(ledger, timeProvider);
+        Accounts = new AccountService(ledger);
+        Vouchers = new VoucherService(ledger, timeProvider);
+        Periods = new PeriodService(ledger, timeProvider);
+    }
+
+    public CompanyService Company { get; }
+
+    public AccountService Accounts { get; }
+
+    public VoucherService Vouchers { get; }
+
+    public PeriodService Periods { get; }
+}

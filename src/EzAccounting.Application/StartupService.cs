@@ -8,7 +8,7 @@ public abstract record StartupResult
     {
     }
 
-    public sealed record Ready(int DatabaseVersion, string? BackupPath) : StartupResult;
+    public sealed record Ready(int DatabaseVersion, string? BackupPath, Workspace Workspace) : StartupResult;
 
     /// <param name="Detail">給協助排除問題的人看的原始訊息，可能是英文。</param>
     public sealed record Failed(string Title, string Description, string Detail) : StartupResult;
@@ -18,16 +18,18 @@ public abstract record StartupResult
 public sealed class StartupService
 {
     private readonly Func<string, DatabaseReady> _initialize;
+    private readonly TimeProvider _timeProvider;
 
     public StartupService(DataLocation location)
         : this(location, directory => new DatabaseInitializer(directory).Initialize())
     {
     }
 
-    internal StartupService(DataLocation location, Func<string, DatabaseReady> initialize)
+    internal StartupService(DataLocation location, Func<string, DatabaseReady> initialize, TimeProvider? timeProvider = null)
     {
         Location = location;
         _initialize = initialize;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public DataLocation Location { get; }
@@ -46,7 +48,7 @@ public sealed class StartupService
         try
         {
             var ready = _initialize(Location.Directory);
-            return new StartupResult.Ready(ready.Version, ready.BackupPath);
+            return new StartupResult.Ready(ready.Version, ready.BackupPath, new Workspace(ready.DatabasePath, _timeProvider));
         }
         catch (DatabaseStartupException exception)
         {

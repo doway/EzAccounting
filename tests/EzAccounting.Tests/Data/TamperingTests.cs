@@ -1,4 +1,5 @@
 using EzAccounting.Core;
+using EzAccounting.Data;
 using Microsoft.Data.Sqlite;
 
 namespace EzAccounting.Tests.Data;
@@ -119,6 +120,17 @@ public sealed class TamperingTests : IDisposable
             Execute("UPDATE voucher SET status = 'posted', number_year = 2026, number_seq = 3, posted_at_utc = '' WHERE id = $new"));
 
         Assert.Contains("reversal_mismatch", exception.Message);
+    }
+
+    [Fact]
+    public void 每個觸發器代碼都有對應的錯誤()
+    {
+        var codes = MigrationScript.LoadEmbedded()
+            .SelectMany(script => System.Text.RegularExpressions.Regex.Matches(script.Sql, @"RAISE\s*\(\s*ABORT\s*,\s*'([^']+)'"))
+            .Select(match => match.Groups[1].Value).Distinct().ToList();
+
+        Assert.NotEmpty(codes);
+        Assert.All(codes, code => Assert.True(Enum.TryParse<AccountingError>(code.Replace("_", ""), ignoreCase: true, out _), code));
     }
 
     [Fact]

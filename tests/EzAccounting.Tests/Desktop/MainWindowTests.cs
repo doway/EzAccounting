@@ -32,7 +32,7 @@ public sealed class MainWindowTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task 啟動完成前顯示準備中而完成後顯示版本與位置()
+    public async Task 啟動完成前顯示準備中而完成後進入設定引導()
     {
         using var gate = new ManualResetEventSlim();
         var service = new StartupService(new DataLocation(_directory.Path, IsCustom: false), directory =>
@@ -47,26 +47,21 @@ public sealed class MainWindowTests : IDisposable
         gate.Set();
         await WaitUntilStarted(window);
 
-        Assert.True(Find<StackPanel>(window, "ReadyView").IsVisible);
-        Assert.False(Find<StackPanel>(window, "LoadingView").IsVisible);
-        Assert.False(Find<StackPanel>(window, "FailedView").IsVisible);
-        Assert.False(Find<Button>(window, "RetryButton").IsVisible);
-        Assert.False(Find<SelectableTextBlock>(window, "BackupText").IsVisible);
-        Assert.False(Find<SelectableTextBlock>(window, "CustomLocationText").IsVisible);
-        Assert.Equal($"資料庫版本 {MigrationScript.LoadEmbedded().Count}", Find<TextBlock>(window, "DatabaseVersionText").Text);
-        Assert.Equal(_directory.Path, Find<SelectableTextBlock>(window, "DataDirectoryText").Text);
-        Assert.Matches(@"^版本 \d+\.\d+\.\d+\.\d+$", Find<TextBlock>(window, "VersionText").Text);
+        Assert.False(Find<ScrollViewer>(window, "Scroller").IsVisible);
+        Assert.IsType<SetupViewModel>(Find<ContentControl>(window, "MainContent").Content);
     }
 
     [AvaloniaFact]
-    public async Task 使用自訂資料位置時明確標示()
+    public async Task 啟動失敗時也標示自訂的資料位置()
     {
-        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path)));
+        var window = Show(new StartupService(
+            DataLocation.Resolve(_directory.Path), _ => throw new DatabaseStartupException(DatabaseStartupError.Busy, "測試")));
         await WaitUntilStarted(window);
 
         var notice = Find<SelectableTextBlock>(window, "CustomLocationText");
         Assert.True(notice.IsVisible);
         Assert.Contains(DataLocation.EnvironmentVariable, notice.Text);
+        Assert.Equal(_directory.Path, Find<SelectableTextBlock>(window, "DataDirectoryText").Text);
     }
 
     [AvaloniaFact]
@@ -76,12 +71,11 @@ public sealed class MainWindowTests : IDisposable
         var service = new StartupService(new DataLocation(_directory.Path, IsCustom: false), directory =>
             ++attempts == 1
                 ? throw new DatabaseStartupException(DatabaseStartupError.Busy, "測試")
-                : new DatabaseReady(directory, 7, "/備份/檔案.db"));
+                : new DatabaseInitializer(directory).Initialize());
         var window = Show(service);
         await WaitUntilStarted(window);
 
         Assert.True(Find<StackPanel>(window, "FailedView").IsVisible);
-        Assert.False(Find<StackPanel>(window, "ReadyView").IsVisible);
         Assert.Equal(StartupService.Describe(DatabaseStartupError.Busy).Title, Find<SelectableTextBlock>(window, "FailureTitle").Text);
         Assert.Equal(["重試", "開啟資料夾"], VisibleButtons(window));
 
@@ -89,19 +83,16 @@ public sealed class MainWindowTests : IDisposable
         await WaitUntilStarted(window);
 
         Assert.Equal(2, attempts);
-        Assert.True(Find<StackPanel>(window, "ReadyView").IsVisible);
-        Assert.Contains("/備份/檔案.db", Find<SelectableTextBlock>(window, "BackupText").Text);
-        Assert.Equal(["開啟資料夾"], VisibleButtons(window));
+        Assert.IsType<SetupViewModel>(Find<ContentControl>(window, "MainContent").Content);
     }
 
     [AvaloniaFact]
-    public async Task 最小尺寸下每一種畫面都完整顯示()
+    public async Task 最小尺寸下每一種失敗畫面都完整顯示()
     {
-        var ready = new StartupService(DataLocation.Resolve(LongDirectory), directory => new DatabaseReady(directory, 1, $"{directory}/Backups/ezaccounting-v1-20261225-160000.db"));
         var failures = Enum.GetValues<DatabaseStartupError>().Select(error =>
             new StartupService(DataLocation.Resolve(LongDirectory), _ => throw new DatabaseStartupException(error, "detail")));
 
-        foreach (var service in failures.Prepend(ready))
+        foreach (var service in failures)
         {
             var window = Show(service);
             window.Width = window.MinWidth;
@@ -120,25 +111,12 @@ public sealed class MainWindowTests : IDisposable
     [AvaloniaFact]
     public async Task 開啟不存在的資料夾時顯示訊息()
     {
-        var window = Show(new StartupService(DataLocation.Resolve(_directory.File("不存在")), directory => new DatabaseReady(directory, 1, null)));
+        var window = Show(new StartupService(DataLocation.Resolve(_directory.File("不存在")), _ => throw new DatabaseStartupException(DatabaseStartupError.AccessDenied, "測試")));
         await WaitUntilStarted(window);
 
         Click(window, Find<Button>(window, "OpenFolderButton"));
 
         Assert.True(Find<TextBlock>(window, "FolderMessageText").IsVisible);
-    }
-
-    [AvaloniaFact]
-    public async Task 測試欄位可輸入中文()
-    {
-        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path)));
-        await WaitUntilStarted(window);
-        var box = Find<TextBox>(window, "InputTestBox");
-
-        box.Focus();
-        window.KeyTextInput("統一發票");
-
-        Assert.Equal("統一發票", box.Text);
     }
 
     [AvaloniaFact]
@@ -180,7 +158,7 @@ public sealed class MainWindowTests : IDisposable
         return window;
     }
 
-    private static async Task WaitUntilStarted(MainWindow window)
+    internal static async Task WaitUntilStarted(MainWindow window)
     {
         var viewModel = (MainWindowViewModel)window.DataContext!;
         var deadline = TimeProvider.System.GetTimestamp();
@@ -196,7 +174,7 @@ public sealed class MainWindowTests : IDisposable
 
     private static T Find<T>(MainWindow window, string name)
         where T : Control =>
-        window.FindControl<T>(name) ?? throw new InvalidOperationException($"找不到 {name}");
+        window.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name) ?? window.FindControl<T>(name) ?? throw new InvalidOperationException($"找不到 {name}");
 
     private static IEnumerable<string?> VisibleButtons(MainWindow window) =>
         window.GetVisualDescendants().OfType<Button>()

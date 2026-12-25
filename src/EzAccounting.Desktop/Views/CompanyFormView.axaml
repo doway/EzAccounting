@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.CompanyFormView"
+             x:DataType="local:CompanyForm">
+  <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+    <StackPanel Classes="field">
+      <TextBlock Text="公司名稱（必填）" />
+      <TextBox Name="NameBox" Text="{Binding Name}" />
+    </StackPanel>
+    <StackPanel Grid.Column="1" Classes="field">
+      <TextBlock Text="帳務開始日（必填，設定後不能修改）" />
+      <CalendarDatePicker Name="OpenedOnBox" SelectedDate="{Binding OpenedOn}" IsEnabled="{Binding CanEditOpenedOn}" />
+    </StackPanel>
+    <StackPanel Grid.Row="1" Classes="field">
+      <TextBlock Text="統一編號（還沒有可留空）" />
+      <TextBox Name="BusinessTaxIdBox" Text="{Binding BusinessTaxId}" MaxLength="8" />
+    </StackPanel>
+    <StackPanel Grid.Row="1" Grid.Column="1" Classes="field">
+      <TextBlock Text="稅籍編號（還沒有可留空）" />
+      <TextBox Name="TaxRegistrationBox" Text="{Binding TaxRegistrationNumber}" MaxLength="9" />
+    </StackPanel>
+    <StackPanel Grid.Row="2" Classes="field">
+      <TextBlock Text="負責人" />
+      <TextBox Text="{Binding Representative}" />
+    </StackPanel>
+    <StackPanel Grid.Row="2" Grid.Column="1" Classes="field">
+      <TextBlock Text="設立日期" />
+      <CalendarDatePicker SelectedDate="{Binding EstablishedOn}" />
+    </StackPanel>
+    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Classes="field">
+      <TextBlock Text="地址" />
+      <TextBox Text="{Binding Address}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.PeriodsView"
+             x:DataType="local:PeriodsViewModel"
+             Name="Root">
+  <Grid RowDefinitions="Auto,*" Margin="16,12" RowSpacing="12">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="title" Text="關帳" />
+      <TextBlock TextWrapping="Wrap" Text="確認某個月的帳都正確後就關帳，避免之後不小心改到。必須依月份順序，而且該月沒有草稿。營業稅申報完成後再關帳。" />
+      <local:MessageBar />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl Name="PeriodList" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="app:PeriodItem">
+            <Border Classes="card" Margin="0,0,0,8">
+              <Grid ColumnDefinitions="90,80,*,Auto">
+                <TextBlock Text="{Binding Month}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding StatusName}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <TextBlock Classes="label" Text="{Binding PostedCount, StringFormat='已過帳 {0} 張'}" />
+                  <TextBlock Classes="label" Text="{Binding DraftCount, StringFormat='草稿 {0} 張'}" />
+                </StackPanel>
+                <Button Grid.Column="3" Content="關帳" IsVisible="{Binding CanClose}"
+                        Command="{Binding #Root.((local:PeriodsViewModel)DataContext).CloseCommand}" CommandParameter="{Binding}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

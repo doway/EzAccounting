@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.AccountsView"
+             x:DataType="local:AccountsViewModel">
+  <Grid RowDefinitions="Auto,*" Margin="16,12" RowSpacing="12">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="title" Text="會計科目" />
+      <local:MessageBar />
+    </StackPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="3*,2*" ColumnSpacing="16">
+      <ListBox Name="AccountList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="app:AccountItem">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Display}" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="label" Text="已停用" IsVisible="{Binding !IsActive}" />
+                <TextBlock Classes="label" Text="{Binding TypeName}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <ScrollViewer Grid.Column="1" Classes="page">
+        <StackPanel Spacing="12">
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="title" Text="選取的科目" />
+              <StackPanel Classes="field">
+                <TextBlock Text="名稱" />
+                <TextBox Name="EditNameBox" Text="{Binding EditName}" />
+              </StackPanel>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Content="改名" Command="{Binding RenameCommand}" />
+                <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" />
+                <Button Content="刪除" Command="{Binding DeleteCommand}" />
+              </WrapPanel>
+              <TextBlock Classes="label" TextWrapping="Wrap" Text="用過的科目不能刪除，不再使用時請停用。" />
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="title" Text="新增科目" />
+              <StackPanel Classes="field">
+                <TextBlock Text="編號" />
+                <TextBox Name="NewCodeBox" Text="{Binding NewCode}" />
+              </StackPanel>
+              <StackPanel Classes="field">
+                <TextBlock Text="名稱" />
+                <TextBox Name="NewNameBox" Text="{Binding NewName}" />
+              </StackPanel>
+              <StackPanel Classes="field">
+                <TextBlock Text="類別" />
+                <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding NewType}" DisplayMemberBinding="{Binding Name}" />
+              </StackPanel>
+              <Button Name="AddAccountButton" Classes="accent" Content="新增" Command="{Binding AddCommand}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

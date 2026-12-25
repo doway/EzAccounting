@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.VoucherEditorView"
+             x:DataType="local:VoucherEditorViewModel"
+             Name="Root">
+  <StackPanel Spacing="10">
+    <TextBlock Classes="title" Text="{Binding Title}" />
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+      <StackPanel Classes="field">
+        <TextBlock Text="種類" />
+        <ComboBox Name="ModeBox" ItemsSource="{x:Static local:VoucherEditorViewModel.Modes}" SelectedItem="{Binding SelectedMode}" DisplayMemberBinding="{Binding Name}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Classes="field">
+        <TextBlock Text="日期" />
+        <CalendarDatePicker Name="DateBox" SelectedDate="{Binding Date}" />
+      </StackPanel>
+    </Grid>
+    <StackPanel Classes="field">
+      <TextBlock Text="說明" />
+      <TextBox Name="DescriptionBox" Text="{Binding Description}" PlaceholderText="例如：四月辦公室租金" />
+    </StackPanel>
+
+    <StackPanel Name="SimpleView" Spacing="10" IsVisible="{Binding IsSimple}">
+      <StackPanel Classes="field">
+        <TextBlock Text="金額（新臺幣）" />
+        <TextBox Name="AmountBox" Text="{Binding Amount}" />
+      </StackPanel>
+      <StackPanel Classes="field">
+        <TextBlock Text="{Binding ToLabel}" TextWrapping="Wrap" />
+        <ComboBox Name="ToBox" ItemsSource="{Binding ToChoices}" SelectedItem="{Binding To}" DisplayMemberBinding="{Binding Display}" />
+      </StackPanel>
+      <StackPanel Classes="field">
+        <TextBlock Text="{Binding FromLabel}" TextWrapping="Wrap" />
+        <ComboBox Name="FromBox" ItemsSource="{Binding FromChoices}" SelectedItem="{Binding From}" DisplayMemberBinding="{Binding Display}" />
+      </StackPanel>
+      <StackPanel IsVisible="{Binding Preview.Count}">
+        <TextBlock Classes="label" Text="會產生這些分錄" />
+        <local:LinesView Name="PreviewList" Lines="{Binding Preview}" />
+      </StackPanel>
+      <TextBlock Classes="label" TextWrapping="Wrap" Text="這裡不會拆出營業稅。有發票的交易請等憑證功能加入後再輸入。" />
+    </StackPanel>
+
+    <StackPanel Name="ManualView" Spacing="8" IsVisible="{Binding IsManual}">
+      <ItemsControl Name="LineList" ItemsSource="{Binding Lines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="local:LineEditor">
+            <Border Classes="card" Margin="0,0,0,8" Padding="10">
+              <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="6">
+                <ComboBox Grid.ColumnSpan="2" HorizontalAlignment="Stretch" PlaceholderText="科目"
+                          ItemsSource="{Binding #Root.((local:VoucherEditorViewModel)DataContext).ToChoices}"
+                          SelectedItem="{Binding Account}" DisplayMemberBinding="{Binding Display}" />
+                <Button Grid.Column="2" Content="移除"
+                        Command="{Binding #Root.((local:VoucherEditorViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />
+                <TextBox Grid.Row="1" Text="{Binding Debit}" PlaceholderText="借方金額" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Credit}" PlaceholderText="貸方金額" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Name="AddLineButton" Content="增加一筆" Command="{Binding AddLineCommand}" />
+      <TextBlock Name="TotalsText" Text="{Binding Totals}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
