@@ -17,7 +17,8 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     {
         _workspace = workspace;
         Id = document?.Id;
-        IsLocked = document?.IsPosted == true;
+        IsFiled = document?.IsFiled == true;
+        IsLocked = IsFiled || document?.IsPosted == true;
         var input = document?.Input ?? new DocumentInput { Type = Types[0].Code, IssuedOn = workspace.Documents.Today };
         _month = document?.Input.IssuedOn is null ? input.Month : "";
         _original = input;
@@ -57,6 +58,13 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     /// <summary>已過帳：只能改申報期別、名稱與說明。</summary>
     public bool IsLocked { get; }
+
+    /// <summary>所屬期別已申報：連申報期別也不能改。</summary>
+    public bool IsFiled { get; }
+
+    public string LockText => IsFiled
+        ? "這一期的營業稅已經申報，這裡只能改名稱與說明。"
+        : "傳票已過帳，這裡只能改名稱、申報期別與說明。要改金額或分類，請取消後按「沖銷後更正」。";
 
     public bool CanEditAll => !IsLocked;
 
@@ -284,7 +292,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         // 沒有特別選期別時，要跟著憑證日期改變；特別延後申報的則保留
         var selected = FilingPeriod?.Code == PeriodChoices.FirstOrDefault()?.Code ? null : FilingPeriod?.Code;
         var month = InputText.Date(Date)?.ToString("yyyy-MM") ?? _month;
-        PeriodChoices = month.Length > 0 ? _workspace.Documents.FilingPeriodChoices(SelectedType.Code, month) : [];
+        PeriodChoices = month.Length > 0 && !IsFiled ? _workspace.Documents.FilingPeriodChoices(SelectedType.Code, month) : [];
         FilingPeriod = PeriodChoices.FirstOrDefault(choice => choice.Code == selected) ?? PeriodChoices.FirstOrDefault();
     }
 

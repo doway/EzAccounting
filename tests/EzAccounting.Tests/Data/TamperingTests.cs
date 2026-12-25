@@ -78,7 +78,7 @@ public sealed class TamperingTests : IDisposable
     // 帳務開始日與使用過的科目
     [InlineData("UPDATE company SET opened_on = '2025-01-01'")]
     [InlineData("DELETE FROM company")]
-    [InlineData("INSERT OR REPLACE INTO company VALUES ($new, 1, 'x', NULL, NULL, '', '', NULL, '2025-01-01', '')")]
+    [InlineData("INSERT OR REPLACE INTO company (id, singleton, name, representative, address, opened_on, created_at_utc) VALUES ($new, 1, 'x', '', '', '2025-01-01', '')")]
     [InlineData("UPDATE account SET type = 'asset' WHERE code = '4121'")]
     [InlineData("UPDATE account SET code = '4199' WHERE code = '4121'")]
     [InlineData("DELETE FROM account WHERE code = '4121'")]

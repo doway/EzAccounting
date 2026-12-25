@@ -18,6 +18,14 @@ public static class DocumentRules
         || ((type == DocumentType.SalesTriplicate || type == DocumentType.SalesElectronic || type == DocumentType.SalesWithoutInvoice) && counterpartTaxId is null)
         || (type == DocumentType.PurchaseOther && DocumentType.IsInvoiceNumber(number));
 
+    /// <summary>
+    /// 這張憑證的銷售額已含稅，要自行換算。除了規定要填含稅總額的種類，
+    /// 其他載有稅額的憑證沒有填稅額時也視為含稅；其他種類的稅額是 0 就是 0，不能自己算出憑證上沒有的稅額。
+    /// </summary>
+    public static bool IsAmountInclusive(TaxDocument document) =>
+        IsTaxInclusive(document.Type, document.Number, document.CounterpartTaxId)
+        || (document.Type == DocumentType.PurchaseOther && document.Tax == 0);
+
     /// <summary>沒有稅額可言：國外勞務與沒有營業稅的收據。</summary>
     public static bool HasNoTax(DocumentType type) => !type.IsInMediaFile;
 

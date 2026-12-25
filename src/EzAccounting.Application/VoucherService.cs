@@ -66,6 +66,7 @@ public sealed class VoucherService
         [VoucherKind.Opening] = "開帳",
         [VoucherKind.Reversal] = "沖銷",
         [VoucherKind.Document] = "憑證",
+        [VoucherKind.VatSettlement] = "營業稅結轉",
     };
 
     // 收付款時最常用的科目排在最前面

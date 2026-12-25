@@ -24,6 +24,7 @@ public static class AccountRole
     public const string AccountsPayable = "accounts_payable";
     public const string VatPayable = "vat_payable";
     public const string OutputVat = "output_vat";
+    public const string VatRefund = "vat_refund";
     public const string OwnerAccount = "owner_account";
     public const string Capital = "capital";
     public const string RetainedEarnings = "retained_earnings";

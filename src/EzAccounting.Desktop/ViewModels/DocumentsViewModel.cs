@@ -39,7 +39,7 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
     public partial DocumentRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(WarningText))]
+    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(IsPosted), nameof(IsFiled), nameof(WarningText))]
     public partial DocumentDetail? Detail { get; private set; }
 
     [ObservableProperty]
@@ -68,9 +68,13 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
 
     public bool CanPost => Detail is { StatusName: "草稿" };
 
-    public bool CanRemove => Detail is { IsRemoved: false, IsPosted: false };
+    public bool CanRemove => Detail is { IsRemoved: false, IsPosted: false, IsFiled: false };
 
-    public bool CanReopen => Detail is { IsPosted: true };
+    public bool CanReopen => Detail is { IsPosted: true, IsFiled: false };
+
+    public bool IsPosted => Detail is { IsPosted: true };
+
+    public bool IsFiled => Detail is { IsFiled: true };
 
     public string? WarningText => Detail is { IsRemoved: false, Warnings.Count: > 0 } detail ? string.Join('\n', detail.Warnings) : null;
 

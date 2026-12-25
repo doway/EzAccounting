@@ -3,14 +3,14 @@
              xmlns:local="using:EzAccounting.Desktop"
              x:Class="EzAccounting.Desktop.CompanyFormView"
              x:DataType="local:CompanyForm">
-  <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+  <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
     <StackPanel Classes="field">
       <TextBlock Text="公司名稱（必填）" />
       <TextBox Name="NameBox" Text="{Binding Name}" />
     </StackPanel>
     <StackPanel Grid.Column="1" Classes="field">
       <TextBlock Text="帳務開始日（必填，設定後不能修改）" />
-      <CalendarDatePicker Name="OpenedOnBox" SelectedDate="{Binding OpenedOn}" IsEnabled="{Binding CanEditOpenedOn}" />
+      <CalendarDatePicker Name="OpenedOnBox" SelectedDate="{Binding OpenedOn}" IsEnabled="{Binding IsSetup}" />
     </StackPanel>
     <StackPanel Grid.Row="1" Classes="field">
       <TextBlock Text="統一編號（還沒有可留空）" />
@@ -32,5 +32,32 @@
       <TextBlock Text="地址" />
       <TextBox Text="{Binding Address}" />
     </StackPanel>
+    <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto" RowSpacing="10"
+          IsVisible="{Binding !IsSetup}">
+      <TextBlock Grid.ColumnSpan="2" Margin="0,8,0,0" FontWeight="SemiBold" Text="營業稅申報人（產生申報檔時必填）" />
+      <StackPanel Grid.Row="1" Classes="field">
+        <TextBlock Text="公司所在縣市" />
+        <ComboBox Name="CountyBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Counties}" SelectedItem="{Binding County}"
+                  DisplayMemberBinding="{Binding Name}" />
+      </StackPanel>
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="field">
+        <TextBlock Text="申報人姓名（留空時使用負責人）" />
+        <TextBox Name="FilerNameBox" Text="{Binding FilerName}" MaxLength="12" />
+      </StackPanel>
+      <StackPanel Grid.Row="2" Classes="field">
+        <TextBlock Text="電話區碼" />
+        <TextBox Name="PhoneAreaBox" Text="{Binding PhoneArea}" />
+      </StackPanel>
+      <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="2*,*" ColumnSpacing="8">
+        <StackPanel Classes="field">
+          <TextBlock Text="電話" />
+          <TextBox Name="PhoneBox" Text="{Binding Phone}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Classes="field">
+          <TextBlock Text="分機" />
+          <TextBox Text="{Binding PhoneExtension}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
   </Grid>
 </UserControl>

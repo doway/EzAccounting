@@ -80,6 +80,14 @@ public sealed class UserErrorException(string message, Exception? inner = null) 
         AccountingError.DocumentMissing => "找不到這張憑證，請重新整理。",
         AccountingError.DocumentPosted => "這張憑證的傳票已經過帳，不能修改金額、種類或分類，也不能移除。請先用「沖銷後更正」。",
         AccountingError.AttachmentLocked => "附件紀錄不能修改或刪除。",
+        AccountingError.ReturnFiled =>
+            "這一期的營業稅已經標示為申報完成，不能再新增、修改、移除或沖銷它的憑證。科目分錯時，請另外新增一張傳票調整；"
+            + "金額或憑證有錯時，請到「營業稅」頁取消申報紀錄後再更正。",
+        AccountingError.ReturnLocked => "申報紀錄不能修改或刪除。",
+        AccountingError.ReturnMissing => "還沒有產生這一期的申報檔。",
+        AccountingError.ReturnNotLatest => "只能取消最近一期的申報紀錄。請從最近一期開始，依序往前取消。",
+        AccountingError.ReturnNotNext => "必須依期別順序申報，請先完成前一期。",
+        AccountingError.ReturnOutdated => "產生申報檔之後，憑證或公司資料又有變動。請重新產生並在官方軟體重新上傳，再標示已申報。",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }

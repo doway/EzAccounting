@@ -116,9 +116,10 @@ public abstract class WindowTest(string now) : IDisposable
         Settle(window);
     }
 
-    protected static void Click(Window window, string name)
+    protected static void Click(Window window, string name) => Click(window, Find<Button>(window, name));
+
+    protected static void Click(Window window, Button button)
     {
-        var button = Find<Button>(window, name);
         button.BringIntoView();
         Settle(window);
         var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;

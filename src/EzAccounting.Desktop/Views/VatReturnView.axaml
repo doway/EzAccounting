@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.VatReturnView"
+             x:DataType="local:VatReturnViewModel">
+  <Grid ColumnDefinitions="2*,5*" Margin="16,12" ColumnSpacing="16">
+
+    <ListBox Name="VatPeriodList" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="app:VatPeriodItem">
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+            <TextBlock Classes="label" FontSize="12" Text="{Binding StatusName}" TextWrapping="Wrap" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+      <ScrollViewer Name="VatScroll" Grid.Row="1" Classes="page">
+        <StackPanel>
+
+          <StackPanel Name="VatReturnContent" Spacing="12" IsVisible="{Binding IsReturnVisible}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="title" Text="{Binding Return.Name, FallbackValue=''}" />
+              <TextBlock Name="VatResult" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ResultText}" />
+              <TextBlock Name="VatStatus" TextWrapping="Wrap" Text="{Binding Return.StatusName, FallbackValue=''}" />
+              <TextBlock Classes="label" TextWrapping="Wrap" Text="{Binding Return.DueText, FallbackValue=''}" />
+            </StackPanel>
+
+            <Border Classes="card error" Padding="12" IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="產生申報檔前要先處理" />
+                <SelectableTextBlock Name="VatProblems" Text="{Binding ProblemText}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Padding="12" IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="申報前請核對" />
+                <SelectableTextBlock Name="VatWarnings" Text="{Binding WarningText}" />
+              </StackPanel>
+            </Border>
+
+            <StackPanel Classes="field" IsVisible="{Binding Return.CanEditCarriedForward, FallbackValue=False}">
+              <TextBlock TextWrapping="Wrap" Text="上期累積留抵稅額（以前用其他方式申報過時，填上一期申報書第 115 欄；沒有就填 0）" />
+              <TextBox Name="CarriedForwardBox" HorizontalAlignment="Left" Width="160" Text="{Binding CarriedForward}" />
+            </StackPanel>
+
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="GenerateButton" Classes="accent" Content="產生申報檔…" Click="OnGenerateClick"
+                      IsVisible="{Binding Return.CanGenerate, FallbackValue=False}" />
+              <Button Name="ExportButton" Content="再次輸出申報檔…" Click="OnExportClick" IsVisible="{Binding Return.CanExport, FallbackValue=False}" />
+              <Button Name="CancelFilingButton" Content="取消申報紀錄" Command="{Binding CancelFilingCommand}"
+                      IsVisible="{Binding Return.CanCancel, FallbackValue=False}" />
+            </WrapPanel>
+            <StackPanel Classes="field" IsVisible="{Binding Return.CanMarkFiled, FallbackValue=False}">
+              <TextBlock Text="在官方軟體上傳完成後，選擇申報日期" />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <CalendarDatePicker Name="FiledOnBox" SelectedDate="{Binding FiledOn}" />
+                <Button Name="MarkFiledButton" Content="標示已申報" Command="{Binding MarkFiledCommand}" />
+              </WrapPanel>
+            </StackPanel>
+            <TextBlock Classes="label" TextWrapping="Wrap"
+                       Text="本程式不會上傳資料。審核與上傳要在 Windows 的官方申報軟體完成。這一期有出售固定資產時，第 27 欄要在官方軟體自行填寫。" />
+
+            <Border Name="RefundCard" Classes="card" Padding="12" IsVisible="{Binding HasRefund}">
+              <StackPanel Spacing="8">
+                <TextBlock FontWeight="SemiBold" Text="固定資產退稅清單" />
+                <TextBlock TextWrapping="Wrap" Text="退稅時，要在官方軟體的「固定資產退稅清單」逐筆登錄以下內容，並自行填寫數量與用途。退稅還沒用官方軟體實測過，請仔細核對。" />
+                <ItemsControl ItemsSource="{Binding Return.RefundItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="app:RefundItem">
+                      <StackPanel Margin="0,4">
+                        <SelectableTextBlock Text="{Binding Description}" />
+                        <WrapPanel ItemSpacing="12">
+                          <SelectableTextBlock Text="{Binding DateText}" />
+                          <SelectableTextBlock Text="{Binding Number}" />
+                          <SelectableTextBlock Text="{Binding Amount, StringFormat='金額 {0:#,0}'}" />
+                          <SelectableTextBlock Text="{Binding Tax, StringFormat='稅額 {0:#,0}'}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Classes="label" TextWrapping="Wrap" Text="401 申報書：方括號是官方的欄位代號，左邊是金額、右邊是稅額。按一列可以看組成它的憑證。" />
+            <ItemsControl Name="VatSections" ItemsSource="{Binding Sections}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="local:VatSectionDisplay">
+                  <StackPanel Margin="0,0,0,12">
+                    <TextBlock FontWeight="SemiBold" Margin="0,0,0,4" TextWrapping="Wrap" Text="{Binding Name}" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="local:VatRowDisplay">
+                          <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent" Padding="6,4"
+                                  IsHitTestVisible="{Binding CanOpen}" Focusable="{Binding CanOpen}" CommandParameter="{Binding}"
+                                  Command="{Binding $parent[local:VatReturnView].((local:VatReturnViewModel)DataContext).ShowSourcesCommand}">
+                            <Grid ColumnDefinitions="*,120,110" ColumnSpacing="8">
+                              <TextBlock Text="{Binding Row.Name}" TextWrapping="Wrap" />
+                              <TextBlock Grid.Column="1" HorizontalAlignment="Right" Text="{Binding AmountText}" />
+                              <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{Binding TaxText}" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Name="VatSourcesContent" Spacing="12" IsVisible="{Binding Sources, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Name="HideSourcesButton" Content="回到申報書" Command="{Binding HideSourcesCommand}" />
+            <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Sources.Title, FallbackValue=''}" />
+            <TextBlock Name="SourcesTotal" TextWrapping="Wrap" Text="{Binding Sources.TotalText, FallbackValue=''}" />
+            <TextBlock Classes="label" TextWrapping="Wrap" IsVisible="{Binding Sources.HasInclusive, FallbackValue=False}"
+                       Text="標示「含稅」的憑證，這裡是單張換算的金額。申報書依規定先加總再換算，所以合計可能差幾元。" />
+            <ItemsControl Name="SourceList" ItemsSource="{Binding Sources.Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="app:VatSource">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,4">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Counterpart}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Counterpart.Length}" />
+                      <WrapPanel ItemSpacing="8">
+                        <TextBlock Classes="label" FontSize="12" Text="{Binding DateText}" />
+                        <TextBlock Classes="label" FontSize="12" Text="{Binding Number}" />
+                        <TextBlock Classes="label" FontSize="12" Text="含稅" IsVisible="{Binding IsInclusive}" />
+                      </WrapPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock HorizontalAlignment="Right" Text="{Binding Amount, StringFormat='{}{0:#,0}'}" />
+                      <TextBlock Classes="label" FontSize="12" HorizontalAlignment="Right" Text="{Binding Tax, StringFormat='稅額 {0:#,0}'}"
+                                 IsVisible="{Binding Tax, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

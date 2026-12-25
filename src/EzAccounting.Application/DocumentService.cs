@@ -32,6 +32,7 @@ public sealed record DocumentInput
     public string Month { get; init; } = "";
 
     /// <summary>申報期別的最後一個月，例如 2026-10；空字串代表憑證自己的期別。</summary>
+    /// <remarks>儲存時，已經申報的期別會自動改成下一個可以申報的期別。</remarks>
     public string FilingPeriod { get; init; } = "";
 
     public string CounterpartTaxId { get; init; } = "";
@@ -71,8 +72,9 @@ public sealed record AttachmentItem(string Id, string FileName, string SizeText)
 
 /// <param name="VoucherNumber">傳票還是草稿或沒有傳票時為空字串。</param>
 /// <param name="IsPosted">傳票已過帳：只能改申報期別、名稱與說明，其他內容要先沖銷才能更正。</param>
+/// <param name="IsFiled">所屬期別已申報：只能改名稱與說明，也不能沖銷或移除。</param>
 public sealed record DocumentDetail(
-    string Id, DocumentInput Input, string StatusName, string VoucherNumber, bool IsPosted, bool IsRemoved,
+    string Id, DocumentInput Input, string StatusName, string VoucherNumber, bool IsPosted, bool IsFiled, bool IsRemoved,
     IReadOnlyList<DetailField> Fields, IReadOnlyList<string> Warnings, IReadOnlyList<AttachmentItem> Attachments);
 
 /// <summary>分類可以選的科目。</summary>
@@ -127,11 +129,9 @@ public sealed class DocumentService
             ? new Choice[] { new(nameof(TaxTreatment.Void), "作廢"), new(nameof(TaxTreatment.Unused), "空白未使用") } : [],
     ];
 
-    /// <summary>某個月份的憑證可以申報的期別。</summary>
-    public IReadOnlyList<Choice> FilingPeriodChoices(string type, string month) =>
-    [
-        .. FilingPeriods.Choices(DocumentType.FromCode(type), AccountingMonth.Parse(month), FilingPeriods.Of(AccountingMonth.Of(Today))).Select(ToChoice),
-    ];
+    /// <summary>某個月份的憑證可以申報的期別，不包含已經申報的；都已申報時只列出憑證自己的期別，儲存時會說明原因。</summary>
+    public IReadOnlyList<Choice> FilingPeriodChoices(string type, string month) => UserErrorException.Translate(() =>
+        OpenPeriods(DocumentType.FromCode(type), AccountingMonth.Parse(month)).Select(ToChoice).ToList());
 
     /// <summary>清單可以篩選的期別，由新到舊。</summary>
     public IReadOnlyList<Choice> ListPeriods() => UserErrorException.Translate(() =>
@@ -179,7 +179,7 @@ public sealed class DocumentService
         var stored = _ledger.Documents.Get(Ulid.Parse(id));
         return new DocumentDetail(
             id, ToInput(stored.Document), StatusName(stored), stored.VoucherNumber?.ToString() ?? "",
-            stored.IsPosted, stored.IsRemoved, Fields(stored.Document),
+            stored.IsPosted, stored.IsFiled, stored.IsRemoved, Fields(stored.Document),
             [.. DocumentRules.Check(stored.Document, _ledger.Company.Find()?.BusinessTaxId, Today).Select(problem => problem.Message)],
             [.. _ledger.Attachments.ListForDocument(stored.Id).Select(file => new AttachmentItem(file.Id.ToString(), file.FileName, SizeText(file.Size)))]);
     });
@@ -228,6 +228,11 @@ public sealed class DocumentService
         }
 
         var document = ToDocument(input);
+        if (input.FilingPeriod.Length == 0)
+        {
+            document = document with { FilingPeriod = OpenPeriods(document.Type, document.Month)[0] };
+        }
+
         var problems = DocumentRules.Check(document, _ledger.Company.Find()?.BusinessTaxId, Today);
         if (problems.Any(problem => problem.IsBlocking))
         {
@@ -334,6 +339,7 @@ public sealed class DocumentService
         { Document.Treatment: TaxTreatment.Void } => "作廢",
         { Document.Treatment: TaxTreatment.Unused } => "空白未使用",
         { Document.AccountId: null } => "待分類",
+        { IsFiled: true } => "已申報",
         { IsPosted: true } => "已過帳",
         { VoucherId: not null } => "草稿",
 
@@ -375,6 +381,10 @@ public sealed class DocumentService
 
         static string Money(decimal amount) => amount.ToString("#,0", CultureInfo.InvariantCulture) + " 元";
     }
+
+    /// <returns>由早到晚，至少一個。</returns>
+    private IReadOnlyList<AccountingMonth> OpenPeriods(DocumentType type, AccountingMonth month) =>
+        DocumentDrafting.OpenFilingPeriods(type, month, Today, _ledger.Returns.FiledPeriods()) is { Count: > 0 } periods ? periods : [FilingPeriods.Of(month)];
 
     private static Choice ToChoice(AccountingMonth period) => new(period.ToString(), FilingPeriods.Name(period));
 

@@ -9,25 +9,16 @@ using Microsoft.Data.Sqlite;
 namespace EzAccounting.Tests.Desktop;
 
 /// <summary>
-/// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料：資本 100,000、4 張已過帳的支出（其中 1 張已沖銷）、1 張草稿，2026-01 已關帳。
+/// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料，2026-01 都已關帳：
+/// 0.2.0 是資本 100,000、4 張已過帳的支出（其中 1 張已沖銷）、1 張草稿；
+/// 0.3.0 是資本 100,000、3 張已過帳的憑證（含固定資產 60,000）、1 張草稿、1 張已移除。
 /// </summary>
 public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
 {
-    private static readonly string[] OldTables = ["company", "account", "accounting_period", "voucher", "voucher_line"];
-
-    [AvaloniaTheory]
-    [InlineData("0.2.0")]
-    public async Task 舊版資料庫升級後內容不變而且可以繼續使用(string version)
+    [AvaloniaFact]
+    public async Task 從0_2_0升級後可以輸入憑證()
     {
-        var database = Path.Combine(DataDirectory, "ezaccounting.db");
-        File.Copy(Path.Combine(RepositoryFiles.Root, "tests/EzAccounting.Tests/Data", $"ezaccounting-{version}.db"), database);
-        var before = Dump(database);
-
-        var window = await OpenAsync(setUp: false);
-
-        Assert.True(Find<SelectableTextBlock>(window, "BackupText").IsVisible);
-        Assert.Equal(before, Dump(database));
-        Assert.Equal(before, Dump(Shell(window).Data.BackupPath!));
+        var window = await UpgradeAsync("0.2.0");
         var vouchers = Page<VouchersViewModel>(window);
         Assert.Equal(7, vouchers.Items.Count);
         vouchers.Selected = vouchers.Items.Single(row => row.Item.Number == "2026-0005");
@@ -50,23 +41,87 @@ public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
         Assert.Equal("傳票 2026-0007", Find<TextBlock>(window, "DocumentVoucher").Text);
     }
 
-    private static string Dump(string path)
+    [AvaloniaFact]
+    public async Task 從0_3_0升級後可以申報營業稅()
     {
-        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-        connection.Open();
-        return string.Join('\n', OldTables.SelectMany(table =>
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = $"SELECT * FROM {table} ORDER BY id";
-            using var reader = command.ExecuteReader();
-            var rows = new List<string>();
-            while (reader.Read())
-            {
-                rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount)
-                    .Select(i => reader.GetValue(i) is byte[] bytes ? Convert.ToHexString(bytes) : $"{reader.GetValue(i)}")));
-            }
+        var window = await UpgradeAsync("0.3.0");
+        var workspace = OpenWorkspace();
+        workspace.Company.Update(workspace.Company.Find()! with { County = "H", PhoneArea = "02", Phone = "12345678" });
+        workspace.Documents.PostDrafts(workspace.Documents.List().Select(item => item.Id));
 
-            return rows;
-        }));
+        var shell = Shell(window);
+        var page = shell.Pages.OfType<VatReturnViewModel>().Single();
+        shell.SelectedPage = page;
+        Settle(window);
+
+        // 沒有銷項；進項稅額 3,000（固定資產）＋100＋50
+        Assert.Equal("可退稅 3,000 元，留抵 150 元", Find<TextBlock>(window, "VatResult").Text);
+        page.Generate(Path.Combine(DataDirectory, "輸出"));
+        Settle(window);
+        Click(window, "MarkFiledButton");
+        Click(window, "ConfirmButton");
+        Assert.StartsWith("已申報（2026-03-20），結轉傳票 2026-", Find<TextBlock>(window, "VatStatus").Text);
+        Assert.Equal("應收營業稅退稅款", workspace.Accounts.List().Single(account => account.Code == "1216").Name);
+    }
+
+    /// <summary>開啟舊資料庫，並確認原有的每一欄都沒有改變。</summary>
+    private async Task<MainWindow> UpgradeAsync(string version)
+    {
+        var database = Path.Combine(DataDirectory, "ezaccounting.db");
+        File.Copy(Path.Combine(RepositoryFiles.Root, "tests/EzAccounting.Tests/Data", $"ezaccounting-{version}.db"), database);
+        var queries = Queries(database);
+        var before = Dump(database, queries);
+
+        var window = await OpenAsync(setUp: false);
+
+        Assert.True(Find<SelectableTextBlock>(window, "BackupText").IsVisible);
+        Assert.Equal(before, Dump(Shell(window).Data.BackupPath!, queries));
+
+        // 開啟時會補上到本月為止的會計期間，除此之外不可有任何差異
+        var after = Dump(database, queries);
+        Assert.Empty(before.Except(after));
+        Assert.All(after.Except(before), row => Assert.Matches(@"FROM accounting_period .*\|2026-03\|open\|", row));
+        return window;
+    }
+
+    /// <summary>升級前每個資料表的查詢，明確列出欄位，之後新增的欄位才不會影響比對。</summary>
+    private static List<string> Queries(string path)
+    {
+        using var connection = Open(path);
+        return
+        [
+            .. Read(connection, """
+                SELECT 'SELECT ' || (SELECT group_concat(name) FROM pragma_table_info(sqlite_schema.name)) || ' FROM ' || name || ' ORDER BY 1'
+                FROM sqlite_schema WHERE type = 'table' AND name <> 'schema_migration' AND sql LIKE '%PRIMARY KEY CHECK (length(id) = 16)%' ORDER BY name
+                """),
+        ];
+    }
+
+    private static List<string> Dump(string path, List<string> queries)
+    {
+        using var connection = Open(path);
+        return [.. queries.SelectMany(query => Read(connection, query).Select(row => $"{query}：{row}"))];
+    }
+
+    private static SqliteConnection Open(string path)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        connection.Open();
+        return connection;
+    }
+
+    private static List<string> Read(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = command.ExecuteReader();
+        var rows = new List<string>();
+        while (reader.Read())
+        {
+            rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount)
+                .Select(i => reader.GetValue(i) is byte[] bytes ? Convert.ToHexString(bytes) : $"{reader.GetValue(i)}")));
+        }
+
+        return rows;
     }
 }

@@ -103,6 +103,15 @@ internal static class DocumentImport
             }
             else
             {
+                // 只有收據可以在申報後補登，但它不在媒體申報檔裡
+                if (drafting.OpenFilingPeriods(document.Type, document.Month) is not [var period, ..])
+                {
+                    Add(row, document, ImportStatus.Problem, $"{FilingPeriods.Name(document.FilingPeriod)}已經申報，而這種憑證只能在當期申報。漏報時請先到「營業稅」頁取消申報紀錄。");
+                    continue;
+                }
+
+                var moved = period == document.FilingPeriod ? "" : $"所屬期別已經申報，改在 {FilingPeriods.Name(period)}申報。";
+                document = document with { FilingPeriod = period };
                 var problems = DocumentRules.Check(document, companyTaxId, drafting.Today);
                 if (problems.Any(problem => problem.IsBlocking))
                 {
@@ -117,7 +126,7 @@ internal static class DocumentImport
                     invoices.Add((document, row.LineNumber));
                 }
 
-                Add(row, document, ImportStatus.New, string.Concat(
+                Add(row, document, ImportStatus.New, moved + string.Concat(
                     DocumentRules.Check(entry.Document, companyTaxId, drafting.Today).Select(problem => problem.Message)));
             }
         }

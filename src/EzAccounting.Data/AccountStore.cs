@@ -53,8 +53,20 @@ public sealed class AccountStore
     public void Delete(Ulid id) => _database.Write(connection =>
         EnsureFound(connection.Execute("DELETE FROM account WHERE id = $id", ("$id", id))));
 
-    internal static Account ByRole(SqliteConnection connection, string role) => connection.Query(
-        "SELECT id, code, name, type, role, is_active FROM account WHERE role = $role", Read, ("$role", role)).Single();
+    internal static Account ByRole(SqliteConnection connection, string role) =>
+        FindByRole(connection, role) ?? throw new InvalidOperationException($"缺少科目 {role}。");
+
+    internal static Account? FindByRole(SqliteConnection connection, string role) => connection.Query(
+        "SELECT id, code, name, type, role, is_active FROM account WHERE role = $role", Read, ("$role", role)).SingleOrDefault();
+
+    /// <summary>已過帳的借方減貸方。</summary>
+    internal static decimal PostedBalance(SqliteConnection connection, string role) => connection.Query(
+        """
+        SELECT coalesce(sum(debit - credit), 0) FROM voucher_line
+        JOIN voucher ON voucher.id = voucher_id JOIN account ON account.id = account_id
+        WHERE voucher.status = 'posted' AND account.role = $role
+        """,
+        reader => reader.GetTwd(0), ("$role", role)).Single();
 
     internal static void Insert(SqliteConnection connection, Account account) => connection.Execute(
         "INSERT INTO account (id, code, name, type, role, is_active) VALUES ($id, $code, $name, $type, $role, $active)",

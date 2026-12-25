@@ -12,6 +12,7 @@ public sealed class Ledger
         Vouchers = new VoucherStore(database);
         Documents = new DocumentStore(database);
         Attachments = new AttachmentStore(database);
+        Returns = new VatReturnStore(database);
     }
 
     public CompanyStore Company { get; }
@@ -25,4 +26,6 @@ public sealed class Ledger
     public DocumentStore Documents { get; }
 
     public AttachmentStore Attachments { get; }
+
+    public VatReturnStore Returns { get; }
 }

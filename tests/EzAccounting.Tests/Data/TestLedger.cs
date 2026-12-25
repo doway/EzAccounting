@@ -67,6 +67,7 @@ public sealed class TestLedger : IDisposable
         return string.Join('\n', new[]
         {
             "company", "account", "accounting_period", "voucher", "voucher_line", "tax_document", "document_voucher", "attachment",
+            "vat_return", "vat_return_document",
         }.SelectMany(table =>
         {
             using var command = connection.CreateCommand();
