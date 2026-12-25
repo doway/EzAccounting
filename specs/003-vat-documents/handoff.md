@@ -3,7 +3,7 @@
 ## 目前進度
 
 - [x] specify
-- [ ] clarify
+- [x] clarify：兩輪共 12 題，見 `clarify-log.md`
 - [ ] plan
 - [ ] tasks
 - [ ] analyze
@@ -12,7 +12,7 @@
 
 ## 下一步
 
-釐清規格中的疑問。
+依規格與釐清紀錄寫計畫與資料模型。
 
 ## 已定案的決策與原因
 
