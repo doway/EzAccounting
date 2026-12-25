@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EzAccounting.Core/EzAccounting.Core.csproj" />
+    <Project Path="src/EzAccounting.Tax/EzAccounting.Tax.csproj" />
+    <Project Path="src/EzAccounting.Data/EzAccounting.Data.csproj" />
+    <Project Path="src/EzAccounting.Application/EzAccounting.Application.csproj" />
+    <Project Path="src/EzAccounting.Desktop/EzAccounting.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EzAccounting.Tests/EzAccounting.Tests.csproj" />
+  </Folder>
+</Solution>

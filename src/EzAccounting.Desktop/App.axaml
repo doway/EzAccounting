@@ -1,0 +1,31 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="EzAccounting.Desktop.App"
+             Name="EzAccounting"
+             RequestedThemeVariant="Default">
+
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="隱藏 EzAccounting" Gesture="Cmd+H" Click="OnHideClick" />
+      <NativeMenuItemSeparator />
+      <NativeMenuItem Header="結束 EzAccounting" Gesture="Cmd+Q" Click="OnQuitClick" />
+    </NativeMenu>
+  </NativeMenu.Menu>
+
+  <Application.Resources>
+    <!-- 文字框右鍵選單，覆寫佈景內建的英文 -->
+    <x:String x:Key="StringTextFlyoutCutText">剪下</x:String>
+    <x:String x:Key="StringTextFlyoutCopyText">拷貝</x:String>
+    <x:String x:Key="StringTextFlyoutPasteText">貼上</x:String>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <!-- 指定繁體中文字型，避免共用漢字顯示成日文或簡體字形 -->
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="PingFang TC, Microsoft JhengHei UI, $Default" />
+      <!-- 台灣語系下，locl 會把蘋方的「，。」換成偏左下的樣式；關閉後維持臺灣慣用的置中 -->
+      <Setter Property="FontFeatures" Value="-locl" />
+    </Style>
+  </Application.Styles>
+</Application>

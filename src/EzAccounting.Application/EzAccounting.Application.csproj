@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\EzAccounting.Core\EzAccounting.Core.csproj" />
+    <ProjectReference Include="..\EzAccounting.Tax\EzAccounting.Tax.csproj" />
+    <ProjectReference Include="..\EzAccounting.Data\EzAccounting.Data.csproj" />
+    <InternalsVisibleTo Include="EzAccounting.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\EzAccounting.Core\EzAccounting.Core.csproj" />
+    <!-- 不讓其他層在編譯時看到 SQLite 型別；執行檔與原生函式庫仍會帶到程式裡，所以不能用 all -->
+    <PackageReference Include="Microsoft.Data.Sqlite" PrivateAssets="compile;contentfiles;analyzers;build" />
+    <EmbeddedResource Include="Migrations\*.sql" LogicalName="Migrations/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="EzAccounting.Tests" />
+  </ItemGroup>
+</Project>

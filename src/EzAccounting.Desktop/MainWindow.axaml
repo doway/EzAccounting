@@ -1,0 +1,87 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:EzAccounting.Desktop"
+        x:Class="EzAccounting.Desktop.MainWindow"
+        x:DataType="local:MainWindowViewModel"
+        Title="EzAccounting"
+        Width="1080" Height="720"
+        MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.title, SelectableTextBlock.title">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="SelectableTextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <ScrollViewer Name="Scroller">
+    <StackPanel MaxWidth="760" Margin="32,16" Spacing="12">
+
+      <StackPanel>
+        <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
+        <TextBlock Name="VersionText" Classes="label" Text="{Binding AppVersion, StringFormat='版本 {0}'}" />
+      </StackPanel>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+
+          <StackPanel Name="LoadingView" Spacing="12" IsVisible="{Binding IsLoading}">
+            <TextBlock Classes="title" Text="正在準備資料…" />
+            <ProgressBar IsIndeterminate="True" />
+          </StackPanel>
+
+          <StackPanel Name="ReadyView" Spacing="4" IsVisible="{Binding Ready, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="title" Text="資料已就緒" />
+            <TextBlock Name="DatabaseVersionText" Text="{Binding Ready.DatabaseVersion, StringFormat='資料庫版本 {0}', FallbackValue=''}" />
+            <SelectableTextBlock Name="BackupText"
+                                 IsVisible="{Binding Ready.BackupPath, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                 Text="{Binding Ready.BackupPath, StringFormat='資料庫已升級，升級前的備份：{0}', FallbackValue=''}" />
+          </StackPanel>
+
+          <StackPanel Name="FailedView" Spacing="8" IsVisible="{Binding Failed, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <SelectableTextBlock Name="FailureTitle" Classes="title" Text="{Binding Failed.Title, FallbackValue=''}" />
+            <SelectableTextBlock Name="FailureDescription" Text="{Binding Failed.Description, FallbackValue=''}" />
+            <Expander Header="技術細節" HorizontalAlignment="Stretch">
+              <SelectableTextBlock Name="FailureDetail" Text="{Binding Failed.Detail, FallbackValue=''}" />
+            </Expander>
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Classes="label" Text="資料位置" />
+            <SelectableTextBlock Name="DataDirectoryText" Text="{Binding DataDirectory}" />
+            <SelectableTextBlock Name="CustomLocationText" FontWeight="SemiBold" Margin="0,4,0,0"
+                                 IsVisible="{Binding IsCustomLocation}" Text="{Binding CustomLocationNotice}" />
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Name="RetryButton" Classes="accent" Content="重試" Command="{Binding StartCommand}"
+                    IsVisible="{Binding Failed, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Name="OpenFolderButton" Content="開啟資料夾" Click="OnOpenFolderClick" />
+          </StackPanel>
+          <TextBlock Name="FolderMessageText" Text="{Binding FolderMessage}"
+                     IsVisible="{Binding FolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 骨架階段用來驗證中文輸入法，#4 出現第一個表單後移除 -->
+      <StackPanel Spacing="4">
+        <TextBlock Classes="label" Text="中文輸入測試（內容不會儲存）" />
+        <TextBox Name="InputTestBox" PlaceholderText="請用注音等輸入法輸入中文" />
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</Window>
