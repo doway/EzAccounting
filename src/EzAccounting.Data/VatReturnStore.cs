@@ -25,8 +25,10 @@ public sealed record StoredReturn(
 /// <param name="Current">這一期最後一次產生的紀錄；已申報時是申報的那一筆。</param>
 /// <param name="LastFiled">全部期別中，最近一次申報的紀錄。</param>
 /// <param name="CarriedForwardBalance">帳上的留抵稅額。</param>
+/// <param name="EarliestPeriod">有憑證的最早一期；沒有憑證時為 null。</param>
 public sealed record ReturnSources(
-    CompanyProfile Company, IReadOnlyList<StoredDocument> Documents, StoredReturn? Current, StoredReturn? LastFiled, decimal CarriedForwardBalance);
+    CompanyProfile Company, IReadOnlyList<StoredDocument> Documents, StoredReturn? Current, StoredReturn? LastFiled, decimal CarriedForwardBalance,
+    AccountingMonth? EarliestPeriod);
 
 /// <param name="Voucher">結轉傳票；沒有金額可以結轉時為 null。</param>
 public sealed record ReturnFiling(byte[] MediaFile, byte[] ReturnFile, VoucherContent? Voucher);
@@ -158,7 +160,10 @@ public sealed class VatReturnStore
         return new ReturnSources(
             CompanyStore.Find(connection) ?? throw new InvalidOperationException("尚未設定公司。"), documents, current,
             Query(connection, period: null).Where(item => item.Status == VatReturnStatus.Filed).MaxBy(item => item.Period),
-            AccountStore.PostedBalance(connection, AccountRole.VatCarriedForward));
+            AccountStore.PostedBalance(connection, AccountRole.VatCarriedForward),
+            connection.Query(
+                "SELECT min(filing_period) FROM tax_document WHERE removed_at_utc IS NULL",
+                reader => reader.IsDBNull(0) ? (AccountingMonth?)null : AccountingMonth.Parse(reader.GetString(0))).Single());
     }
 
     private static StoredReturn? Current(SqliteConnection connection, AccountingMonth period)

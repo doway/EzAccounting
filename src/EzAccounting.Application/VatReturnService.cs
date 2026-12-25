@@ -84,11 +84,13 @@ public sealed class VatReturnService
         var result = isFiled ? ReturnFile.Parse(sources.Current!.ReturnFile) : Calculate(month, sources, carriedForward);
         var problems = isFiled ? [] : Problems(month, sources, result[108]);
         var isGenerated = sources.Current?.Status == VatReturnStatus.Generated;
+        var isCurrent = isGenerated && IsCurrent(month, sources, result);
         return new VatReturnDetail(
-            period, FilingPeriods.Name(month), Status(month, sources.Current), DueText(month), result[111], result[114], result[115],
-            Sections(result), problems, isFiled ? [] : Warnings(sources, result), RefundItems(sources.Documents, result),
-            result[108], !isFiled && sources.LastFiled is null, !isFiled && problems.Count == 0, isGenerated && problems.Count == 0,
-            isFiled && sources.LastFiled?.Period == month, isFiled || isGenerated);
+            period, FilingPeriods.Name(month),
+            isGenerated && !isCurrent ? "產生申報檔後資料有變動，之前的檔案不能使用，請重新產生" : Status(month, sources.Current), DueText(month), result[111], result[114], result[115],
+            Sections(result), problems, isFiled ? [] : Warnings(month, sources, result), RefundItems(sources.Documents, result),
+            result[108], !isFiled && sources.LastFiled is null, !isFiled && problems.Count == 0, isCurrent,
+            isFiled && sources.LastFiled?.Period == month, isFiled || isCurrent);
     });
 
     /// <summary>組成這些欄位的憑證。</summary>
@@ -134,12 +136,22 @@ public sealed class VatReturnService
 
     /// <summary>再次輸出最後一次產生的檔案；已申報時是申報當時的檔案。</summary>
     /// <returns>檔案所在的資料夾。</returns>
+    /// <exception cref="UserErrorException">還沒申報，而且產生後資料有變動：舊檔案上傳後會報錯稅額。</exception>
     public string Export(string period, string folder) => UserErrorException.Translate(() =>
     {
         var month = AccountingMonth.Parse(period);
-        return _ledger.Returns.Sources(month).Current is { Status: not VatReturnStatus.Cancelled } stored
-            ? Output(folder, month, stored.BusinessTaxId, stored.MediaFile, stored.ReturnFile)
-            : throw new AccountingException(AccountingError.ReturnMissing);
+        var sources = _ledger.Returns.Sources(month);
+        if (sources.Current is not { Status: not VatReturnStatus.Cancelled } stored)
+        {
+            throw new AccountingException(AccountingError.ReturnMissing);
+        }
+
+        if (stored.Status == VatReturnStatus.Generated && !IsCurrent(month, sources, Calculate(month, sources, carriedForward: null)))
+        {
+            throw new AccountingException(AccountingError.ReturnOutdated);
+        }
+
+        return Output(folder, month, stored.BusinessTaxId, stored.MediaFile, stored.ReturnFile);
     });
 
     /// <summary>記錄已在官方軟體完成申報：鎖住這一期的憑證，並產生結轉傳票。</summary>
@@ -216,6 +228,18 @@ public sealed class VatReturnService
         return (MediaFile.Write(Documents(sources), filer.BusinessTaxId, filer.RegistrationNumber), ReturnFile.Write(filer, result));
     }
 
+    /// <summary>以目前的資料重新產生時，內容是否仍和保存的檔案相同。</summary>
+    private bool IsCurrent(AccountingMonth period, ReturnSources sources, VatReturn result)
+    {
+        if (sources.Current is not { } stored || Problems(period, sources, result[108]).Count > 0)
+        {
+            return false;
+        }
+
+        var (mediaFile, returnFile) = Write(sources, result);
+        return stored.MediaFile.AsSpan().SequenceEqual(mediaFile) && stored.ReturnFile.AsSpan().SequenceEqual(returnFile);
+    }
+
     private static ReturnFiler Filer(CompanyProfile company)
     {
         var filer = company.Filer ?? new TaxFiler();
@@ -282,9 +306,14 @@ public sealed class VatReturnService
         return problems;
     }
 
-    private static List<string> Warnings(ReturnSources sources, VatReturn result)
+    private static List<string> Warnings(AccountingMonth period, ReturnSources sources, VatReturn result)
     {
         var warnings = new List<string>();
+        if (sources.LastFiled is null && sources.EarliestPeriod is { } earliest && earliest < period)
+        {
+            warnings.Add($"從 {FilingPeriods.Name(earliest)}起有憑證還沒標示申報。這一期標示已申報後，就不能再申報更早的期別。");
+        }
+
         var documents = Documents(sources);
         if (Unposted(sources) is > 0 and var count)
         {

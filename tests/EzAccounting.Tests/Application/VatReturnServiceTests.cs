@@ -239,6 +239,63 @@ public sealed class VatReturnServiceTests : IDisposable
         Declare(Period);
     }
 
+    /// <summary>舊檔案上傳後會報錯稅額，所以畫面和再次輸出都要擋下。</summary>
+    [Fact]
+    public void 產生後資料有變動時舊檔案不能再輸出()
+    {
+        ImportCase("case1_ok");
+        Service.Generate(Period, null, Output);
+        AssertUsable(Service.Get(Period), true);
+        Assert.Equal(Path.Combine(Output, "11510"), Service.Export(Period, Output));
+
+        // 手動改上期留抵
+        AssertUsable(Service.Get(Period, 70), false);
+        AssertUsable(Service.Get(Period), true);
+
+        // 公司資料改變，改回來後又可以使用
+        _workspace.Company.Update(Company with { Phone = "87654321" });
+        AssertStale();
+        _workspace.Company.Update(Company with { Phone = "" });
+        AssertStale();
+        _workspace.Company.Update(Company);
+        AssertUsable(Service.Get(Period), true);
+
+        // 新增憑證
+        Add("25", "ZZ00000001", new DateOnly(2026, 10, 20), 100);
+        AssertStale();
+
+        Service.Generate(Period, null, Output);
+        AssertUsable(Service.Get(Period), true);
+
+        void AssertStale()
+        {
+            AssertUsable(Service.Get(Period), false);
+            var folder = _directory.File("舊檔案");
+            Assert.Contains("請重新產生", Rejected(() => Service.Export(Period, folder)));
+            Assert.False(Directory.Exists(folder));
+        }
+
+        static void AssertUsable(VatReturnDetail view, bool usable)
+        {
+            Assert.Equal((usable, usable), (view.CanMarkFiled, view.CanExport));
+            Assert.Equal(usable, view.StatusName == "已產生申報檔，還沒標示申報");
+            Assert.Equal(!usable, view.StatusName.Contains("請重新產生", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void 更早的期別有憑證還沒申報時提醒()
+    {
+        Add("35", "AB00000001", new DateOnly(2026, 9, 10), 10_000);
+        _clock.Now = _clock.Now.AddMonths(2);
+
+        Assert.Empty(Service.Get(Period).Warnings);
+        Assert.Contains("從 2026 年 9–10 月起有憑證還沒標示申報", Assert.Single(Service.Get("2026-12").Warnings));
+
+        Declare(Period);
+        Assert.Empty(Service.Get("2026-12").Warnings);
+    }
+
     [Theory]
     [InlineData("2026-10-31")]
     [InlineData("2026-11-06")]
