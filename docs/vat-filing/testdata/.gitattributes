@@ -1,0 +1,3 @@
+# 申報檔必須逐 byte 不變（CRLF 換行），不讓 git 轉換
+*.TXT -text
+*.TET_U -text
