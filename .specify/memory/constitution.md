@@ -4,58 +4,49 @@
 
 ### I. 主鍵由應用程式以 ULID 產生（不可妥協）
 
-- 所有 `uniqueidentifier` 主鍵 MUST 由應用程式產生 ULID，轉換為 GUID 後以參數傳入 stored
-  procedure 寫入。
-- MUST NOT 使用 `NEWID()`、`NEWSEQUENTIALID()`、`Guid.NewGuid()` 或 `Guid.CreateVersion7()`
-  產生主鍵；資料表 MUST NOT 以 `DEFAULT` 條件約束自動產生 GUID。
-- ULID 轉 GUID MUST 依 SQL Server 的 `uniqueidentifier` 比較順序重排位元組：ULID 的第 `i`
-  個位元組（big-endian，`i` 由 0 起）放入 GUID 位元組陣列的 `order[i]` 位置，
-  `order = {10,11,12,13,14,15,8,9,6,7,4,5,0,1,2,3}`。
-- MUST NOT 直接使用函式庫預設的 `ToGuid()` 或 `new Guid(bytes)` 轉換。
-- 轉換邏輯 MUST 只有一份共用實作，並以測試驗證：依時間遞增的 ULID，轉換後以 `SqlGuid`
-  比較仍嚴格遞增。
+- 所有資料表主鍵 MUST 由應用程式產生 ULID，以參數傳入資料庫寫入。
+- MUST NOT 以 `Guid.NewGuid()` 等隨機方式、SQLite 的 `AUTOINCREMENT` 或 `randomblob()` 產生主鍵；
+  資料表 MUST NOT 以 `DEFAULT` 條件約束自動產生主鍵。
+- ULID MUST 以 16 位元組的 `BLOB` 存放，並維持 ULID 原始的位元組順序（big-endian）。
+- MUST NOT 先轉成 .NET `Guid` 再取其位元組存放，因為 `Guid` 的預設位元組順序不同，會打亂排序。
+- 轉換邏輯 MUST 只有一份共用實作，並以測試驗證：依時間遞增的 ULID，存入資料庫後排序仍嚴格遞增。
 - 同一行程在同一毫秒內產生的 ULID SHOULD 單調遞增。
 - 對外公開的權杖（例如分享連結的金鑰）MUST 使用密碼學亂數，MUST NOT 使用 ULID 主鍵，
   因為 ULID 含時間戳記且可能被推測。
 
-**理由：** 避免主鍵索引破碎。SQL Server 比較 `uniqueidentifier` 時以最後 6 個位元組為最高位，
-若直接轉換，ULID 的時間戳記會落在低位，索引順序等同隨機。
+**理由：** 主鍵依時間遞增可避免索引破碎；由應用程式產生且不會重複，未來多裝置同步時才不會互相衝突。
+SQLite 依位元組順序比較 `BLOB`，保留 ULID 原始順序就等於依時間排序。
 
-### II. 資料庫存取僅限 stored procedure（不可妥協）
+### II. SQL 集中於資料存取層（不可妥協）
 
-- 應用程式所有資料庫操作 MUST 透過 stored procedure（`CommandType.StoredProcedure`）與參數。
-- 程式內 MUST NOT 撰寫 inline SQL，MUST NOT 直接讀寫任何 table 或 view。
-- 資料存取 MUST 使用 ADO.NET 或 Dapper；MUST NOT 使用 EF Core（含 LINQ 查詢、`FromSql` 與
-  Migrations）。
-- 會自行存取資料表的套件（例如 Hangfire、ASP.NET Core Identity 的 EF store）MUST NOT 引入。
-- 正式機的應用程式資料庫帳號 MUST 只取得 stored procedure 所在 schema 的 `EXECUTE` 權限；
-  MUST NOT 有任何 table 或 view 權限，也 MUST NOT 加入 `db_datareader`、`db_datawriter`、
-  `db_owner` 等角色。
-- Stored procedure 與資料表的 schema MUST 同一擁有者（ownership chaining）；stored procedure
-  內 MUST NOT 使用動態 SQL，否則會要求呼叫者具備資料表權限。
-- 結構與 stored procedure 的變更 MUST 以版本控管的 `.sql` 腳本管理，並由獨立的部署帳號執行，
-  不得由應用程式帳號執行。
-- 備份等維運作業 MUST 使用獨立帳號，MUST NOT 擴大應用程式帳號的權限。
-- 開發與整合測試 MUST 使用同樣只有 `EXECUTE` 權限的帳號連線。
+- 所有資料庫操作 MUST 經由資料存取層；介面、應用服務、會計核心與稅務模組 MUST NOT 撰寫 SQL，
+  也 MUST NOT 直接開啟資料庫連線。
+- SQL MUST 全部參數化，MUST NOT 以字串串接帶入資料值。
+- 資料存取 MUST 使用 ADO.NET（`Microsoft.Data.Sqlite`）或 Dapper；MUST NOT 使用 EF Core
+  （含 LINQ 查詢、`FromSql` 與 Migrations）。
+- 會自行存取資料表的套件 MUST NOT 引入。
+- 資料庫結構與觸發器的變更 MUST 以版本控管的 `.sql` 腳本管理。
 
-**理由：** 將資料庫權限降到最低，應用程式帳號即使外洩也看不到任何資料表；開發時就用相同權限，
-違規才不會到正式機才被發現。
+**理由：** SQLite 沒有 stored procedure，也沒有資料庫帳號權限可以限制應用程式，因此改由單一資料存取層
+把關。SQL 集中在一處才能完整審查，會計規則也不會被其他程式碼繞過。
 
 ### III. 金額精確、借貸平衡（不可妥協）
 
-- 金額 MUST 使用 `decimal`（C# 與 SQL Server 皆同），MUST NOT 使用 `float`、`double`、`real` 等
-  浮點數型別。
+- 金額在 C# MUST 使用 `decimal`；在資料庫 MUST 以最小單位的整數（`INTEGER`）存放。兩者 MUST NOT 使用
+  `float`、`double`、`REAL` 等浮點數型別。
+- 金額與整數之間的換算 MUST 只有一份共用實作，並以測試驗證往返轉換不失真。
 - 借貸平衡 MUST 在過帳的同一個資料庫交易內檢查；借貸不平衡的傳票 MUST NOT 過帳。
-- 讀取帳務資料 MUST NOT 使用 `WITH (NOLOCK)` 或等效的 `READ UNCOMMITTED`。
 
-**理由：** 浮點數會產生捨入誤差；檢查與過帳若不在同一個交易內，中途失敗或並行寫入會留下不平衡的帳；
-不鎖定的讀取可能漏掉剛寫好的資料，讓報表與餘額算錯。
+**理由：** 浮點數會產生捨入誤差，而 SQLite 沒有 `decimal` 型別，以整數存放才能精確加總與比較；
+檢查與過帳若不在同一個交易內，中途失敗會留下不平衡的帳。
 
 ### IV. 已過帳的紀錄不可竄改（不可妥協）
 
 - 已過帳的分錄 MUST NOT 修改或刪除；更正 MUST 以新增沖銷分錄的方式進行，並保留原紀錄。
 - 已關帳的期間 MUST NOT 再有任何異動，包含新增分錄。關帳後才發現的錯誤，沖銷分錄 MUST 記在
   尚未關帳的期間。
+- 資料庫 MUST 以觸發器拒絕修改或刪除已過帳分錄，以及拒絕在已關帳期間新增、修改或刪除分錄，
+  MUST NOT 只靠應用程式檢查。
 
 **理由：** 帳務要能追溯。每一次更正都留下原紀錄與沖銷紀錄，已結算的數字才不會在事後改變。
 
@@ -70,9 +61,9 @@
 
 ## 技術與部署限制
 
-- 後端採用 ASP.NET Core（.NET 10）；資料庫為 Azure SQL（Docker，`mcr.microsoft.com/azure-sql-edge`）。
-- 所有服務架設於自有 Mac，不部署到 Azure 雲端；檔案直接存放在本機磁碟目錄。
-- 背景工作由獨立的命令列專案搭配 `launchd` 執行，不使用 Hangfire、訊息代理或常駐 worker。
+- 產品是單機版桌面應用程式，MUST 能在 macOS Apple Silicon（ARM64）上執行，MUST NOT 依賴自架伺服器。
+- 以 .NET 10 為主要開發平台，必要時才以 Swift 輔助。
+- 資料庫使用 SQLite，資料存放在使用者的本機。
 - 文件、issue 工單與回覆一律使用繁體中文（zh-TW）；圖表一律使用 mermaid。
 
 ## 開發流程與品質關卡
@@ -91,8 +82,8 @@
   在建立 PR 前到齊，之後只補推文件。
 - PR 的 approve 與 merge MUST 由使用者決定。
 - 每份 plan MUST 通過憲章檢查；違反任一核心原則的設計不得進入實作。
-- Code review MUST 確認：沒有資料庫端或隨機方式產生的主鍵、沒有 inline SQL、新的資料操作都有
-  對應的 stored procedure 腳本；涉及帳務的變更符合原則 III～V。
+- Code review MUST 確認：沒有資料庫端或隨機方式產生的主鍵、資料存取層以外沒有 SQL、SQL 全部參數化、
+  資料庫結構變更都有對應的 `.sql` 腳本；涉及帳務的變更符合原則 III～V。
 - 以上流程的操作細節見 `CLAUDE.md`。
 
 ## 治理
@@ -101,7 +92,7 @@
 - 使用者的決定與本憲章牴觸時，MUST 同時修訂本憲章，不可只改程式或其他文件。
 - 修訂 MUST 經使用者同意，並更新版本號與修訂日期。
 - 版本規則：移除或重新定義原則為 MAJOR；新增原則或章節為 MINOR；文字澄清為 PATCH。
-- 本憲章以 PageSnap 憲章 v1.2.0 為底本，暫時沿用；原則 III～V 為 EzAccounting 自訂。
+- 本憲章最初以 PageSnap 憲章 v1.2.0 為底本；v2.0.0 起依桌面版 PRD（issue #1）改寫原則 I～III 與技術限制。
 - 稅務規則（例如營業稅、統一發票）尚未訂定，待使用者決定後以修訂方式加入。
 
-**版本**: 1.1.0 | **制定日期**: 2026-12-25 | **最後修訂**: 2026-12-25
+**版本**: 2.0.0 | **制定日期**: 2026-12-25 | **最後修訂**: 2026-12-25

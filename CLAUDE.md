@@ -4,13 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案目的
 
-EzAccounting 是給一人公司使用的簡易、輕量會計系統。
+EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
+
+整體 PRD 見 issue #1。它要拆成子 issue 逐一開發，不要直接對它執行 `/speckit-specify`。
 
 ## 目前狀態
 
 此 repo 尚無任何應用程式原始碼，只有基本文件與 Spec Kit 骨架。目前沒有專案檔，也沒有建置、lint 或測試指令，更沒有既定架構，請勿假設它們存在。
 
-- **技術棧**：暫定 ASP.NET Core（.NET 10）與 Docker 上的 Azure SQL，架設於自有 Mac。詳見 `.specify/memory/constitution.md`，該憲章的原則 I、II 與技術限制暫時沿用 PageSnap。
+- **技術棧**：.NET 10 與 SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。介面框架暫定 Avalonia，尚未實測。限制見 `.specify/memory/constitution.md`。
+- **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。
 - **會計原則**：見憲章原則 III～V。稅務規則（例如營業稅、統一發票）尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
