@@ -13,8 +13,10 @@ public static class DocumentPosting
             return (document.Total, 0);
         }
 
-        // 應稅但沒有另列稅額，代表金額含稅
-        return document.Tax == 0 ? VatRules.For(document.Month).SplitInclusive(document.Amount) : (document.Amount, document.Tax);
+        // 只有規定要填含稅總額的憑證才拆分；其他憑證的稅額是 0 就是 0，不能自己算出憑證上沒有的稅額
+        var isInclusive = DocumentRules.IsTaxInclusive(document.Type, document.Number, document.CounterpartTaxId)
+            || (document.Type == DocumentType.PurchaseOther && document.Tax == 0);
+        return isInclusive ? VatRules.For(document.Month).SplitInclusive(document.Amount) : (document.Amount, document.Tax);
     }
 
     /// <param name="inputVatId">「進項稅額」科目。</param>

@@ -1,11 +1,10 @@
 -- 進銷項憑證與附件。規則說明見 specs/003-vat-documents/data-model.md。
 -- 「有效的傳票」是指還沒被沖銷的傳票，一張憑證同一時間最多一張。
+-- type 與 source 的可用值由程式檢查，之後增加種類時才不必重建資料表。
 
 CREATE TABLE tax_document (
     id                    BLOB    NOT NULL PRIMARY KEY CHECK (length(id) = 16),
-    type                  TEXT    NOT NULL CHECK (type IN (
-                              '21', '22', '23', '24', '25', '31', '32', '33', '34', '35', '36',
-                              'foreign_service', 'receipt')),
+    type                  TEXT    NOT NULL CHECK (type <> ''),
     number                TEXT    NOT NULL,
     number_end            TEXT    CHECK (length(number_end) = 8 AND number_end NOT GLOB '*[^0-9]*'),
     document_month        TEXT    NOT NULL CHECK (length(document_month) = 7 AND date(document_month || '-01') IS document_month || '-01'),
@@ -22,15 +21,17 @@ CREATE TABLE tax_document (
     description           TEXT    NOT NULL,
     account_id            BLOB    REFERENCES account (id),
     settlement_account_id BLOB    REFERENCES account (id),
-    source                TEXT    NOT NULL CHECK (source IN ('manual', 'media_file')),
+    source                TEXT    NOT NULL CHECK (source <> ''),
     created_at_utc        TEXT    NOT NULL,
     removed_at_utc        TEXT,
     CHECK ((account_id IS NULL) = (settlement_account_id IS NULL))
 ) STRICT, WITHOUT ROWID;
 
--- 發票在同一年度、同一方向內不可重複。折讓單與其他憑證的號碼可以相同
+-- 發票在同一年度、同一方向內不可重複；連續發票的起訖範圍重疊由觸發器檢查。
+-- 22 可能是發票或其他憑證，所以要看號碼。折讓單填的是原發票號碼，可以相同
 CREATE UNIQUE INDEX tax_document_invoice ON tax_document (substr(type, 1, 1), number, substr(document_month, 1, 4))
-WHERE type IN ('21', '25', '31', '32', '35') AND removed_at_utc IS NULL;
+WHERE type IN ('21', '22', '25', '31', '32', '35') AND number GLOB '[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+  AND removed_at_utc IS NULL;
 
 CREATE INDEX tax_document_by_period ON tax_document (filing_period);
 CREATE INDEX tax_document_by_counterpart ON tax_document (counterpart_tax_id);
@@ -67,11 +68,18 @@ CREATE TRIGGER tax_document_insert BEFORE INSERT ON tax_document
 BEGIN
     SELECT RAISE(ABORT, 'document_exists')
     WHERE EXISTS (SELECT 1 FROM tax_document WHERE id = NEW.id)
-       OR (NEW.type IN ('21', '25', '31', '32', '35') AND EXISTS (
+       OR (NEW.type IN ('21', '22', '25', '31', '32', '35')
+           AND NEW.number GLOB '[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+           AND EXISTS (
               SELECT 1 FROM tax_document
-              WHERE type IN ('21', '25', '31', '32', '35') AND removed_at_utc IS NULL
-                AND substr(type, 1, 1) = substr(NEW.type, 1, 1) AND number = NEW.number
-                AND substr(document_month, 1, 4) = substr(NEW.document_month, 1, 4)));
+              WHERE type IN ('21', '22', '25', '31', '32', '35')
+                AND number GLOB '[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+                AND removed_at_utc IS NULL
+                AND substr(type, 1, 1) = substr(NEW.type, 1, 1)
+                AND substr(document_month, 1, 4) = substr(NEW.document_month, 1, 4)
+                AND substr(number, 1, 2) = substr(NEW.number, 1, 2)
+                AND substr(number, 3) <= coalesce(NEW.number_end, substr(NEW.number, 3))
+                AND coalesce(number_end, substr(number, 3)) >= substr(NEW.number, 3)));
     SELECT RAISE(ABORT, 'account_missing')
     WHERE (NEW.account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM account WHERE id = NEW.account_id))
        OR (NEW.settlement_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM account WHERE id = NEW.settlement_account_id));
@@ -83,11 +91,18 @@ BEGIN
     WHERE NEW.id IS NOT OLD.id OR NEW.source IS NOT OLD.source OR NEW.created_at_utc IS NOT OLD.created_at_utc
        OR OLD.removed_at_utc IS NOT NULL;
     SELECT RAISE(ABORT, 'document_exists')
-    WHERE NEW.type IN ('21', '25', '31', '32', '35') AND NEW.removed_at_utc IS NULL AND EXISTS (
+    WHERE NEW.type IN ('21', '22', '25', '31', '32', '35') AND NEW.removed_at_utc IS NULL
+      AND NEW.number GLOB '[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+      AND EXISTS (
         SELECT 1 FROM tax_document
-        WHERE id <> OLD.id AND type IN ('21', '25', '31', '32', '35') AND removed_at_utc IS NULL
-          AND substr(type, 1, 1) = substr(NEW.type, 1, 1) AND number = NEW.number
-          AND substr(document_month, 1, 4) = substr(NEW.document_month, 1, 4));
+        WHERE id <> OLD.id AND type IN ('21', '22', '25', '31', '32', '35')
+          AND number GLOB '[A-Z][A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+          AND removed_at_utc IS NULL
+          AND substr(type, 1, 1) = substr(NEW.type, 1, 1)
+          AND substr(document_month, 1, 4) = substr(NEW.document_month, 1, 4)
+          AND substr(number, 1, 2) = substr(NEW.number, 1, 2)
+          AND substr(number, 3) <= coalesce(NEW.number_end, substr(NEW.number, 3))
+          AND coalesce(number_end, substr(number, 3)) >= substr(NEW.number, 3));
     SELECT RAISE(ABORT, 'account_missing')
     WHERE (NEW.account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM account WHERE id = NEW.account_id))
        OR (NEW.settlement_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM account WHERE id = NEW.settlement_account_id));
