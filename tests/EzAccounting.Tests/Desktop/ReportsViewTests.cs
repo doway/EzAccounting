@@ -145,6 +145,31 @@ public sealed class ReportsViewTests() : WindowTest("2026-04-20 09:00")
         }
     }
 
+    /// <summary>由憑證產生的說明很長，不可把右邊的金額擠出畫面。</summary>
+    [AvaloniaTheory]
+    [InlineData(ReportKind.GeneralLedger)]
+    [InlineData(ReportKind.Journal)]
+    public async Task 很長的說明會換行而不是把金額擠出畫面(ReportKind kind)
+    {
+        var window = await OpenReportsAsync();
+        var description = "電子發票或三聯式收銀機發票 AB12345678 " + string.Concat(Enumerable.Repeat("官方網站改版與後續維護，", 9));
+        Record(OpenWorkspace(), new DateOnly(2026, 1, 20), "6113", 1_234_567.89m, description);
+        var reports = Page<ReportsViewModel>(window);
+        reports.SelectedKind = ReportsViewModel.Kinds.Single(option => option.Kind == kind);
+        Settle(window);
+        var scroll = Find<ScrollViewer>(window, "ReportScroll");
+        Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 0.5, $"寬 {scroll.Extent.Width}，只看得到 {scroll.Viewport.Width}");
+        Assert.True(Text().Bounds.Height > 30, "說明沒有換行");
+        Snapshot(window, $"報表-{kind}-長說明");
+
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        Settle(window);
+        Assert.Equal(Math.Max(reports.Table!.MinWidth, scroll.Viewport.Width), scroll.Extent.Width, 1.0);
+        Snapshot(window, $"報表-{kind}-長說明-最小");
+
+        TextBlock Text() => scroll.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == description);
+    }
+
     [AvaloniaFact]
     public async Task 分錄很多時只建立看得到的列()
     {

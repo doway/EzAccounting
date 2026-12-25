@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -8,6 +9,8 @@ namespace EzAccounting.Desktop;
 public partial class ReportsView : UserControl
 {
     public ReportsView() => InitializeComponent();
+
+    public static IMultiValueConverter Widest { get; } = new FuncMultiValueConverter<double, double>(values => values.Max());
 
     private void OnRowTapped(object? sender, TappedEventArgs e)
     {

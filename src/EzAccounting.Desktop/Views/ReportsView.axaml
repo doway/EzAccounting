@@ -43,7 +43,14 @@
 
     <!-- 金額太長放不下時左右捲動；上下捲動由清單處理，只建立看得到的列 -->
     <ScrollViewer Name="ReportScroll" Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasReport}">
-      <Grid RowDefinitions="Auto,*" MinWidth="{Binding Table.MinWidth, FallbackValue=0}">
+      <Grid RowDefinitions="Auto,*">
+        <!-- 可以左右捲動的範圍內，寬度沒有上限，要指定寬度，長的說明才會換行而不是把金額擠出畫面 -->
+        <Grid.Width>
+          <MultiBinding Converter="{x:Static local:ReportsView.Widest}">
+            <Binding Path="Bounds.Width" ElementName="ReportScroll" />
+            <Binding Path="TableMinWidth" />
+          </MultiBinding>
+        </Grid.Width>
         <local:ReportRowView x:Name="ReportHeader" Margin="8,0,16,0" DataContext="{Binding Table.Header, FallbackValue={x:Null}}" />
         <ListBox Name="ReportList" Grid.Row="1" Background="Transparent" ItemsSource="{Binding Table.Lines, FallbackValue={x:Null}}" SelectedItem="{Binding SelectedLine}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" Tapped="OnRowTapped" KeyDown="OnRowKeyDown">

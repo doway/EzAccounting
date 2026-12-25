@@ -23,8 +23,8 @@ public sealed class ReportTable
     private const double MinTextWidth = 150;
     private const double CellGap = 12;
 
-    /// <summary>欄名是兩個月份時，剛好排成兩行。</summary>
-    private const double MinAmountWidth = 76;
+    /// <summary>欄名更長時換行，例如兩個月份會排成兩行。</summary>
+    private const double MaxHeaderWidth = 80;
 
     private ReportTable(Report report, IReadOnlyList<double?> widths)
     {
@@ -56,7 +56,7 @@ public sealed class ReportTable
     private static double Width(Report report, int column)
     {
         var texts = report.Rows.Select(row => row.Cells[column].Text).Distinct().OrderByDescending(text => text.Length).Take(20);
-        return Math.Ceiling(Math.Max(MinAmountWidth, texts.Select(Measure).DefaultIfEmpty(0).Max())) + CellGap;
+        return Math.Ceiling(Math.Max(Math.Min(MaxHeaderWidth, Measure(report.Columns[column].Name)), texts.Select(Measure).DefaultIfEmpty(0).Max())) + CellGap;
     }
 
     private static double Measure(string text)

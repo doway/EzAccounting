@@ -259,8 +259,13 @@ public sealed class ReportServiceTests : IDisposable
         Assert.Contains("還有 1 張草稿沒有計入", Service.Create(new ReportRequest(ReportKind.Journal, "2027-03", "2027-03")).Notes[0]);
         Assert.DoesNotContain(Service.Create(new ReportRequest(ReportKind.Journal, "2027-02", "2027-02")).Notes, note => note.Contains("草稿", StringComparison.Ordinal));
 
-        // 資產負債表是累計的，之前的草稿也要說明
-        Assert.Contains("還有 1 張草稿沒有計入", Service.Create(new ReportRequest(ReportKind.BalanceSheet, "2027-11", "2027-11")).Notes[0]);
+        // 有期初或期末餘額的報表是累計的，之前的草稿也要說明
+        foreach (var kind in Enum.GetValues<ReportKind>())
+        {
+            var isCumulative = kind is ReportKind.BalanceSheet or ReportKind.TrialBalance or ReportKind.GeneralLedger;
+            Assert.Equal(isCumulative, Service.Create(new ReportRequest(kind, "2027-11", "2027-11")).Notes.Any(note => note.Contains("還有 1 張草稿沒有計入", StringComparison.Ordinal)));
+        }
+
         Assert.Contains(Service.Create(new ReportRequest(ReportKind.IncomeStatement, "2026-01", "2026-12")).Notes, note => note.Contains("早於帳務開始日 2026-01-15", StringComparison.Ordinal));
     }
 

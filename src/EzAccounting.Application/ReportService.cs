@@ -218,8 +218,9 @@ public sealed class ReportService
     {
         var notes = new List<string>();
 
-        // 資產負債表是累計的結果，之前任何一張草稿都會影響
-        var drafts = _ledger.Reports.DraftCount(request.Kind == ReportKind.BalanceSheet ? company.OpenedOn : range.From, range.To);
+        // 有期初或期末餘額的報表是累計的結果，之前任何一張草稿都會影響
+        var isCumulative = request.Kind is ReportKind.BalanceSheet or ReportKind.TrialBalance or ReportKind.GeneralLedger;
+        var drafts = _ledger.Reports.DraftCount(isCumulative ? company.OpenedOn : range.From, range.To);
         if (drafts > 0)
         {
             notes.Add($"還有 {drafts} 張草稿沒有計入，過帳後才會出現在報表。");
@@ -235,7 +236,7 @@ public sealed class ReportService
             notes.Add($"比較的期間早於帳務開始日 {company.OpenedOn:yyyy-MM-dd}，沒有資料的部分是 0。");
         }
 
-        if (request.Kind is ReportKind.BalanceSheet or ReportKind.TrialBalance or ReportKind.GeneralLedger)
+        if (isCumulative)
         {
             notes.Add("損益每年從 0 開始計算，以前年度的損益自動併入累積盈虧，不需要輸入年底結帳分錄。");
         }

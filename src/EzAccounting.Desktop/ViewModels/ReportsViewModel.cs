@@ -66,7 +66,10 @@ public sealed partial class ReportsViewModel(Workspace workspace, Action<string>
     public partial Report? Report { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TableMinWidth))]
     public partial ReportTable? Table { get; private set; }
+
+    public double TableMinWidth => Table?.MinWidth ?? 0;
 
     /// <summary>目前所在的列；從傳票返回時捲動到這裡。</summary>
     [ObservableProperty]
