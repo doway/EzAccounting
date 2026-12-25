@@ -14,6 +14,9 @@ public static class VoucherKind
 
     /// <summary>由進銷項憑證產生，只能從憑證修改。</summary>
     public const string Document = "document";
+
+    /// <summary>標示營業稅已申報時產生的結轉傳票，只能以取消申報紀錄沖銷。</summary>
+    public const string VatSettlement = "vat_settlement";
 }
 
 /// <summary>過帳後的傳票號碼，每年度從 1 開始。</summary>

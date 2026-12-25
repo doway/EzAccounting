@@ -31,6 +31,52 @@ public static class MediaFile
         return rows;
     }
 
+    /// <param name="documents">依寫入順序；不列入進銷項檔的種類會略過。</param>
+    /// <returns>每列以 CRLF 結尾；沒有憑證時為空。</returns>
+    public static byte[] Write(IEnumerable<TaxDocument> documents, string companyTaxId, string registrationNumber)
+    {
+        var content = new StringBuilder();
+        var sequence = 0;
+        foreach (var document in documents.Where(document => document.Type.IsInMediaFile))
+        {
+            var row = Row(document, ++sequence, companyTaxId, registrationNumber);
+            if (row.Length != RowLength || !row.All(char.IsAscii))
+            {
+                throw new ArgumentException($"憑證 {document.Number} 無法寫入進銷項檔。", nameof(documents));
+            }
+
+            content.Append(row).Append("\r\n");
+        }
+
+        return Encoding.ASCII.GetBytes(content.ToString());
+    }
+
+    private static string Row(TaxDocument document, int sequence, string companyTaxId, string registrationNumber)
+    {
+        var counterpart = (document.NumberEnd ?? document.CounterpartTaxId ?? "").PadRight(8);
+        var (buyer, seller) = document.Type.IsPurchase ? (companyTaxId, counterpart) : (counterpart, companyTaxId);
+        var treatment = document.Treatment switch
+        {
+            TaxTreatment.Taxable => '1',
+            TaxTreatment.ZeroRated => '2',
+            TaxTreatment.Exempt => '3',
+            TaxTreatment.Void => 'F',
+            TaxTreatment.Unused => 'D',
+            _ => throw new ArgumentOutOfRangeException(nameof(document), document.Treatment, null),
+        };
+        var deduction = !document.Type.IsPurchase ? ' ' : (document.NonDeductible is null, document.IsFixedAsset) switch
+        {
+            (true, false) => '1',
+            (true, true) => '2',
+            (false, false) => '3',
+            (false, true) => '4',
+        };
+        var mark = document.NumberEnd is null ? ' ' : 'A';
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{document.Type.Code}{registrationNumber}{sequence:0000000}{RocMonth.Format(document.Month)}{buyer}{seller}{document.Number,-10}{document.Amount:000000000000}{treatment}{document.Tax:0000000000}{deduction}      {mark}{document.Customs ?? " "}");
+    }
+
     private static MediaRow ParseRow(int lineNumber, string line)
     {
         if (line.Length != RowLength)
