@@ -4,15 +4,15 @@
 
 - [x] specify
 - [x] clarify：兩輪共 12 題，見 `clarify-log.md`
-- [ ] plan
-- [ ] tasks
-- [ ] analyze
+- [x] plan：憲章檢查通過
+- [x] tasks：15 項
+- [x] analyze：20 項需求都有對應工作，沒有違反憲章的項目
 - [ ] implement
 - [ ] 升版、PR、合併
 
 ## 下一步
 
-依規格與釐清紀錄寫計畫與資料模型。
+依 `tasks.md` 實作。
 
 ## 已定案的決策與原因
 
