@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.SetupView"
+             x:DataType="local:SetupViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="760" Margin="32,16" Spacing="12">
+      <TextBlock FontSize="26" FontWeight="SemiBold" Text="{Binding Title}" />
+      <TextBlock TextWrapping="Wrap"
+                 Text="先填公司名稱與帳務開始日就能開始，其他資料之後都可以補。帳務開始日通常是公司設立日；公司還沒成立，就填你開始記帳的日期。" />
+      <local:MessageBar />
+      <local:CompanyFormView DataContext="{Binding Form}" />
+      <StackPanel Classes="field">
+        <TextBlock Text="開業資本額（已存入銀行的金額，沒有可留空）" />
+        <TextBox Name="CapitalBox" Text="{Binding Capital}" />
+      </StackPanel>
+      <TextBlock Classes="label" TextWrapping="Wrap"
+                 Text="籌備期間自己先付的費用，設定完成後用「支出」輸入：付款方式選「業主（股東）往來」，日期填帳務開始日，並在說明寫上實際日期。" />
+      <Button Name="FinishButton" Classes="accent" Content="完成設定" Command="{Binding FinishCommand}" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

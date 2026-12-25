@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.ShellView"
+             x:DataType="local:ShellViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="local:VouchersViewModel"><local:VouchersView /></DataTemplate>
+    <DataTemplate DataType="local:AccountsViewModel"><local:AccountsView /></DataTemplate>
+    <DataTemplate DataType="local:PeriodsViewModel"><local:PeriodsView /></DataTemplate>
+    <DataTemplate DataType="local:CompanyViewModel"><local:CompanyView /></DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid ColumnDefinitions="132,*">
+    <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <DockPanel Margin="0,12">
+        <TextBlock Name="CustomLocationText" DockPanel.Dock="Bottom" Margin="12,8" FontSize="12" TextWrapping="Wrap" FontWeight="SemiBold"
+                   IsVisible="{Binding Data.IsCustomLocation}" Text="測試資料" ToolTip.Tip="{Binding CustomLocationNotice}" />
+        <ListBox Name="PageList" Background="Transparent" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" SelectionMode="AlwaysSelected">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="local:PageViewModel">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Column="1">
+      <Border Name="BackupBox" DockPanel.Dock="Top" Classes="card notice" Margin="16,12,16,0"
+              IsVisible="{Binding Data.BackupPath, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <SelectableTextBlock Name="BackupText" Text="{Binding Data.BackupPath, StringFormat='資料庫已升級，升級前的備份：{0}'}" />
+      </Border>
+      <ContentControl Name="PageContent" Content="{Binding SelectedPage}" />
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -10,7 +10,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-專案骨架已完成（issue #3），還沒有任何會計或稅務功能，下一步見 PRD 的子 issue。
+已完成專案骨架（#3）與會計核心（#4：公司設定、科目、傳票、沖銷、關帳），還沒有任何稅務功能，下一步見 PRD 的子 issue。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
@@ -50,6 +50,9 @@ flowchart TD
 
 - 只能依箭頭方向參考。會計核心不知道資料怎麼存，兩者由應用服務串接。
 - **啟動流程**：視窗先出現，再由 `StartupService` 於背景呼叫 `DatabaseInitializer` 檢查、備份並升級資料庫；失敗時轉成中文說明，使用者可以重試。
+- **帳務資料**：`Ledger` 是資料存取層唯一的入口，每次寫入是一個交易。介面只透過 `Workspace` 的各個服務使用，拿到的是應用服務自己的型別，識別碼一律是字串。
+- **不可竄改的規則寫在觸發器**（`0002_accounting_core.sql`）：觸發器用 `RAISE(ABORT, '代碼')` 回報，由 `LedgerDatabase` 轉成 `AccountingError`，再由 `UserErrorException` 轉成中文。新增一種錯誤時三處都要加，少了會有測試失敗。
+- **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。
 - **macOS 專屬功能**（鑰匙圈、通知等）：介面定義放在 `EzAccounting.Application`，實作放在 `EzAccounting.Desktop`。

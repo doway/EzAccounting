@@ -1,0 +1,22 @@
+namespace EzAccounting.Data;
+
+/// <summary>帳務資料的入口。資料庫必須已由 <see cref="DatabaseInitializer"/> 準備好。</summary>
+public sealed class Ledger
+{
+    public Ledger(string databasePath, TimeProvider timeProvider)
+    {
+        var database = new LedgerDatabase(databasePath, timeProvider);
+        Company = new CompanyStore(database);
+        Accounts = new AccountStore(database);
+        Periods = new PeriodStore(database);
+        Vouchers = new VoucherStore(database);
+    }
+
+    public CompanyStore Company { get; }
+
+    public AccountStore Accounts { get; }
+
+    public PeriodStore Periods { get; }
+
+    public VoucherStore Vouchers { get; }
+}

@@ -27,5 +27,46 @@
       <!-- 台灣語系下，locl 會把蘋方的「，。」換成偏左下的樣式；關閉後維持臺灣慣用的置中 -->
       <Setter Property="FontFeatures" Value="-locl" />
     </Style>
+
+    <Style Selector="TextBlock.title, SelectableTextBlock.title">
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="SelectableTextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+    </Style>
+    <Style Selector="Border.error">
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="BorderBrush" Value="#D13438" />
+    </Style>
+    <Style Selector="Border.notice">
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="BorderBrush" Value="#107C10" />
+    </Style>
+    <!-- 欄位：上方是名稱，下方是輸入框 -->
+    <Style Selector="StackPanel.field">
+      <Setter Property="Spacing" Value="4" />
+      <Style Selector="^ > ComboBox, ^ > CalendarDatePicker">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+      </Style>
+    </Style>
+    <!-- 右側留給捲軸，避免壓到欄位 -->
+    <Style Selector="ScrollViewer.page > StackPanel">
+      <Setter Property="Margin" Value="0,0,14,0" />
+    </Style>
+    <Style Selector="CalendarDatePicker">
+      <Setter Property="SelectedDateFormat" Value="Custom" />
+      <Setter Property="CustomDateFormatString" Value="yyyy-MM-dd" />
+      <Setter Property="PlaceholderText" Value="yyyy-MM-dd" />
+    </Style>
   </Application.Styles>
 </Application>

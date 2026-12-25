@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.CompanyView"
+             x:DataType="local:CompanyViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="16,12" Spacing="12">
+      <TextBlock Classes="title" Text="公司資料" />
+      <local:MessageBar />
+      <local:CompanyFormView DataContext="{Binding Form}" />
+      <Button Name="SaveCompanyButton" Classes="accent" Content="儲存" Command="{Binding SaveCommand}" />
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="title" Text="資料與版本" />
+          <TextBlock Name="VersionText" Text="{Binding AppVersion, StringFormat='版本 {0}'}" />
+          <TextBlock Name="DatabaseVersionText" Text="{Binding Data.DatabaseVersion, StringFormat='資料庫版本 {0}'}" />
+          <SelectableTextBlock Name="DataDirectoryText" Text="{Binding Data.Directory}" />
+          <Button Name="OpenFolderButton" Content="開啟資料夾" Click="OnOpenFolderClick" />
+          <TextBlock Text="{Binding FolderMessage}" IsVisible="{Binding FolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.LinesView"
+             x:DataType="local:LineDisplay"
+             Name="Root">
+  <StackPanel Grid.IsSharedSizeScope="True">
+    <Grid Margin="0,0,0,4" ColumnSpacing="12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" SharedSizeGroup="Debit" />
+        <ColumnDefinition Width="Auto" SharedSizeGroup="Credit" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Classes="label" FontSize="12" Text="科目" />
+      <TextBlock Grid.Column="1" Classes="label" FontSize="12" Text="借方" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="2" Classes="label" FontSize="12" Text="貸方" HorizontalAlignment="Right" />
+    </Grid>
+    <ItemsControl ItemsSource="{Binding #Root.Lines}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="local:LineDisplay">
+          <Border BorderThickness="0,1,0,0" Padding="0,6" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Debit" />
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Credit" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="{Binding AccountName}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" FontSize="12" Text="{Binding Memo}" TextWrapping="Wrap" IsVisible="{Binding Memo.Length}" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding Debit}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding Credit}" HorizontalAlignment="Right" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

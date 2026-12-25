@@ -1,4 +1,3 @@
-using System.Globalization;
 using EzAccounting.Core;
 using Microsoft.Data.Sqlite;
 
@@ -14,7 +13,7 @@ public sealed record DatabaseReady(string DatabasePath, int Version, string? Bac
 public sealed class DatabaseInitializer
 {
     public const string FileName = "ezaccounting.db";
-    public const string BackupDirectoryName = "Backups";
+    public const string BackupDirectoryName = DatabaseBackup.DirectoryName;
 
     internal const int ApplicationId = 0x455A4143;
 
@@ -133,7 +132,7 @@ public sealed class DatabaseInitializer
     private DatabaseReady Upgrade(SqliteConnection connection)
     {
         // 重建資料表的腳本需要暫時關閉外鍵檢查；這個設定在交易內無效，必須先執行
-        Execute(connection, "PRAGMA foreign_keys = OFF");
+        connection.Execute("PRAGMA foreign_keys = OFF");
 
         // 立即取得寫入鎖，再重讀版本：另一份程式可能剛完成升級
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -185,63 +184,27 @@ public sealed class DatabaseInitializer
         command.Parameters.AddWithValue("$version", script.Version);
         command.Parameters.AddWithValue("$name", script.Name);
         command.Parameters.AddWithValue("$checksum", script.Checksum);
-        command.Parameters.AddWithValue(
-            "$appliedAt", _timeProvider.GetUtcNow().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$appliedAt", _timeProvider.UtcText());
         command.ExecuteNonQuery();
     }
 
-    /// <summary>先寫到暫存檔名，通過檢查才改成正式檔名，避免留下看似完整的半成品。</summary>
     private string Backup(int version)
     {
-        var directory = Path.Combine(_directory, BackupDirectoryName);
-        var partial = Path.Combine(directory, $"{Ulid.NewUlid()}.partial");
         try
         {
-            Directory.CreateDirectory(directory);
-
-            // 必須用另一個連線當來源：SQLite 不能從正在寫入交易中的連線備份
-            using (var source = DatabaseConnection.Open(_path, SqliteOpenMode.ReadOnly, _lockTimeout))
-            using (var target = DatabaseConnection.Open(partial, SqliteOpenMode.ReadWriteCreate, _lockTimeout))
-            {
-                source.BackupDatabase(target);
-                EnsureNotCorrupt(target);
-            }
-
-            var name = $"ezaccounting-v{version}-{_timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
-            var path = Path.Combine(directory, $"{name}.db");
-            for (var i = 2; File.Exists(path); i++)
-            {
-                path = Path.Combine(directory, $"{name}-{i}.db");
-            }
-
-            File.Move(partial, path, overwrite: false);
-            return path;
+            return DatabaseBackup.Create(_path, $"v{version}", _timeProvider, _lockTimeout);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException or DatabaseStartupException)
+        catch (StorageException exception)
         {
-            TryDelete(partial);
             throw new DatabaseStartupException(DatabaseStartupError.BackupFailed, exception.Message, exception);
-        }
-    }
-
-    private static void TryDelete(string partial)
-    {
-        try
-        {
-            File.Delete(partial);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // 清不掉暫存檔不影響資料，保留原本的錯誤原因
         }
     }
 
     private static void EnsureNotCorrupt(SqliteConnection connection)
     {
-        var result = Scalar<string>(connection, "PRAGMA quick_check(1)");
-        if (result != "ok")
+        if (DatabaseBackup.QuickCheck(connection) is { } problem)
         {
-            throw new DatabaseStartupException(DatabaseStartupError.Corrupt, result);
+            throw new DatabaseStartupException(DatabaseStartupError.Corrupt, problem);
         }
     }
 
@@ -250,13 +213,6 @@ public sealed class DatabaseInitializer
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return (T)command.ExecuteScalar()!;
-    }
-
-    private static void Execute(SqliteConnection connection, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        command.ExecuteNonQuery();
     }
 
     /// <summary>

@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.VouchersView"
+             x:DataType="local:VouchersViewModel">
+  <Grid ColumnDefinitions="2*,3*" Margin="16,12" ColumnSpacing="16">
+
+    <DockPanel>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+        <ComboBox Name="MonthBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}"
+                  DisplayMemberBinding="{Binding Name}" />
+        <Button Name="NewButton" Grid.Column="1" Classes="accent" Content="新增" Command="{Binding NewCommand}" />
+      </Grid>
+      <Panel>
+        <ListBox Name="VoucherList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding Editor, Converter={x:Static ObjectConverters.IsNull}}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="local:VoucherRow">
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Item.Description}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding Amount}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="label" FontSize="12" Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="label" FontSize="12" Text="{Binding Date}" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Classes="label" Margin="16" TextWrapping="Wrap" Text="還沒有傳票。按「新增」記下第一筆收入或支出。" IsVisible="{Binding !Items.Count}" />
+      </Panel>
+    </DockPanel>
+
+    <ScrollViewer Grid.Column="1" Classes="page">
+      <StackPanel Spacing="12">
+        <local:MessageBar />
+
+        <ContentControl Name="EditorHost" Content="{Binding Editor}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate DataType="local:VoucherEditorViewModel"><local:VoucherEditorView /></DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button Name="SaveAndPostButton" Classes="accent" Content="過帳" Command="{Binding SaveAndPostCommand}" />
+          <Button Name="SaveDraftButton" Content="存成草稿" Command="{Binding SaveDraftCommand}" />
+          <Button Name="CancelEditButton" Content="取消" Command="{Binding CancelEditCommand}" />
+        </WrapPanel>
+
+        <StackPanel Name="DetailView" Spacing="12" IsVisible="{Binding IsDetailVisible}">
+          <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Detail.Description, FallbackValue=''}" />
+          <WrapPanel ItemSpacing="16">
+            <TextBlock Text="{Binding Detail.KindName, FallbackValue=''}" />
+            <TextBlock Text="{Binding Detail.Date, StringFormat='{}{0:yyyy-MM-dd}', FallbackValue=''}" />
+            <TextBlock Name="DetailNumber" Text="{Binding Detail.Number, StringFormat='號碼 {0}', FallbackValue=''}" IsVisible="{Binding !CanEdit}" />
+            <TextBlock Text="草稿" IsVisible="{Binding CanEdit}" />
+          </WrapPanel>
+          <TextBlock Name="DetailLinks" FontWeight="SemiBold" Text="{Binding DetailLinks}" IsVisible="{Binding DetailLinks, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <local:LinesView Name="DetailLinesList" Lines="{Binding DetailLines}" />
+
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanEdit}">
+            <Button Name="PostButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}" />
+            <Button Name="EditButton" Content="修改" Command="{Binding EditCommand}" />
+            <Button Name="DeleteButton" Content="刪除" Command="{Binding DeleteCommand}" />
+          </WrapPanel>
+          <Border Classes="card" IsVisible="{Binding Detail.CanReverse, FallbackValue=False}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" TextWrapping="Wrap" Text="已過帳的傳票不能修改。有錯時先沖銷，再重新輸入正確的一張。" />
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <CalendarDatePicker SelectedDate="{Binding ReverseDate}" />
+                <Button Name="ReverseButton" Content="沖銷" Command="{Binding ReverseCommand}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <TextBlock Name="HintText" Classes="label" Text="從左邊選一張傳票查看內容。" TextWrapping="Wrap" IsVisible="{Binding IsHintVisible}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

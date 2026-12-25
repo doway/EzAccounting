@@ -1,0 +1,17 @@
+namespace EzAccounting.Data;
+
+public enum StorageError
+{
+    Busy,
+    DiskFull,
+    AccessDenied,
+    Corrupt,
+    BackupFailed,
+    Unexpected,
+}
+
+/// <summary>和會計規則無關的存取失敗，例如磁碟空間不足。發生時整個操作都不生效。</summary>
+public sealed class StorageException(StorageError error, string message, Exception? inner = null) : Exception(message, inner)
+{
+    public StorageError Error { get; } = error;
+}
