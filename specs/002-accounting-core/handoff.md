@@ -3,11 +3,12 @@
 ## 目前進度
 
 - [x] specify
-- [ ] clarify → plan → tasks → analyze → implement → PR
+- [x] clarify：兩輪共 11 題，見 `clarify-log.md`
+- [ ] plan → tasks → analyze → implement → PR
 
 ## 下一步
 
-執行 clarify。
+執行 plan。
 
 ## 已定案的決策與原因
 
