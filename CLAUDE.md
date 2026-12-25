@@ -10,8 +10,8 @@ EzAccounting 是給一人公司使用的簡易、輕量會計系統。
 
 此 repo 尚無任何應用程式原始碼，只有基本文件與 Spec Kit 骨架。目前沒有專案檔，也沒有建置、lint 或測試指令，更沒有既定架構，請勿假設它們存在。
 
-- **技術棧**：暫定 ASP.NET Core（.NET 10）與 Docker 上的 Azure SQL，架設於自有 Mac。詳見 `.specify/memory/constitution.md`，該憲章暫時沿用 PageSnap 的版本。
-- **會計領域原則尚未訂定**：金額精度、借貸平衡、帳務紀錄的更正方式、稅務規則都還沒決定，不可自行假設，需先與使用者確認。
+- **技術棧**：暫定 ASP.NET Core（.NET 10）與 Docker 上的 Azure SQL，架設於自有 Mac。詳見 `.specify/memory/constitution.md`，該憲章的原則 I、II 與技術限制暫時沿用 PageSnap。
+- **會計原則**：見憲章原則 III～V。稅務規則（例如營業稅、統一發票）尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
 建立第一個專案後，請更新本檔：以實際的建置、執行、測試（含執行單一測試）指令與整體架構說明，取代本節。
@@ -53,6 +53,7 @@ gh api graphql -f query='mutation($p:ID!,$i:ID!){updateProjectV2ItemPosition(inp
 
 - **大功能**：走完整 SDD 六步。使用者指定走 SDD（輸入 `/speckit-specify <issue>`）的一律視為大功能。
 - **小功能與 bug fix**：開 issue 與分支即可，不建立 `specs/` 目錄，但仍要遵守憲章原則、「一定要停下來的情況」與「收尾」。
+- **純文件修訂**（例如憲章、`CLAUDE.md`）：經使用者同意後，可直接 commit 並 push 到 `main`，不必開 issue 與 PR。
 
 ### 開工
 
