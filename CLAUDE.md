@@ -10,7 +10,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）與財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV），下一步見 PRD 的子 issue。
+已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）與財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV），以及備份與還原（#9：單一檔案、加密、自動備份、還原與復原），下一步見 PRD 的子 issue。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
@@ -34,7 +34,7 @@ EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccou
 open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccounting.app
 ```
 
-正式資料在 `~/Library/Application Support/EzAccounting`，升級前的備份在其中的 `Backups`。
+正式資料在 `~/Library/Application Support/EzAccounting`；升級、關帳與還原前的資料庫備份在其中的 `Backups`，備份設定在 `backup.json`。
 
 ## 架構
 
@@ -58,6 +58,7 @@ flowchart TD
 - **待辦與引導**：期限在 `TaxCalendar`，待辦與 8 個步驟的狀態在 `TaskService`。能由資料判斷的步驟不另外記錄，`task_step` 只存使用者標示的步驟。引導文字要寫明哪些步驟沒有實測過。
 - **提醒**：通知清單由 `ReminderPlan` 計算，`ReminderViewModel` 在開啟程式與 `Workspace.TasksChanged` 時全部重排；會影響期限或完成狀態的新操作都要觸發這個事件。使用 `EZACCOUNTING_DATA_DIR` 時不可呼叫系統通知，否則會取代正式資料的提醒。
 - **財務報表**：加總在 `ReportStore`，組成報表在 `FinancialStatements`，五種報表都由 `ReportService` 轉成同一種表格 `Report`，畫面、`ReportFile.Csv` 與 `ReportPdf` 共用，新增欄位時不可只改其中一種。沒有年底結帳分錄：`CloseEarlierYears` 把以前年度的損益併入累積盈虧，因此期間限制在同一年。規則見 `specs/006-financial-reports/research.md`。
+- **備份與還原**：備份檔的寫出與核對在 `BackupArchive`，取代資料庫在 `DatabaseRestore`，設定、排程與清理在 `BackupService`（由 `StartupService` 持有，啟動失敗時也能使用）。還原一律先在暫存資料夾核對、升級並確認有公司資料，再整份取代；取代前保留目前的資料庫。`ZipArchive` 不檢查 CRC，讀出的內容都要核對指紋。新增存放資料的檔案或資料夾時，要一併放進備份。格式見 `specs/007-backup-restore/data-model.md`。
 - **PDF 字型**：只用蘋方（Windows 用微軟正黑體）。黑體、宋體會嵌入整套字型，檔案達數十 MB。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。

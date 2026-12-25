@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using EzAccounting.Application;
@@ -254,6 +256,29 @@ public sealed class BackupViewTests : WindowTest, IDisposable
         Assert.StartsWith("自動備份失敗：找不到備份位置", Find<TextBlock>(window, "BackupWarning").Text);
         Open<BackupViewModel>(window);
         Assert.StartsWith("上次自動備份失敗", Find<SelectableTextBlock>(window, "BackupError").Text);
+    }
+
+    /// <summary>⌘Q 與 Dock 的結束走這個流程，視窗要能先擋下來備份，之後自己關閉。</summary>
+    [AvaloniaFact]
+    public async Task 結束程式時也先備份()
+    {
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+
+        // 平常由框架在啟動時呼叫，之後開啟的視窗才會列入結束流程
+        typeof(ClassicDesktopStyleApplicationLifetime)
+            .GetMethod("SubscribeGlobalEvents", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(lifetime, null);
+        var window = await OpenAsync();
+        await Open<BackupViewModel>(window).ChooseFolderAsync(_folder);
+        OpenWorkspace().Vouchers.SaveDraft(null, Rent(OpenWorkspace()));
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        Assert.Contains(window, lifetime.Windows);
+
+        Assert.False(lifetime.TryShutdown());
+        Assert.False(closed);
+        await WaitUntil(() => closed);
+
+        Assert.Single(Files(), path => path.Contains("自動", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]
