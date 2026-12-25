@@ -3,7 +3,7 @@
 ## 目前進度
 
 - [x] specify
-- [ ] clarify
+- [x] clarify：三輪共 17 題，見 `clarify-log.md`
 - [ ] plan
 - [ ] tasks
 - [ ] analyze
@@ -12,7 +12,7 @@
 
 ## 下一步
 
-1. clarify：退稅、結轉尾差、已申報期別的更正方式。
+1. plan：資料表、觸發器與計算的切分。
 
 ## 已定案的決策與原因
 
