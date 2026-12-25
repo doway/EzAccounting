@@ -33,9 +33,11 @@ internal static partial class SourceRules
                 when binary.IsKind(SyntaxKind.AddExpression) && ContainsSql(binary) => "以字串相加組出 SQL",
             InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Format" or "Concat" or "Join" or "Replace" } } call
                 when ContainsSql(call) => "以字串函式組出 SQL",
-
-            // CommandText 只能是固定字串，或原封不動的參數（例如升級腳本）
-            AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CommandText" }, Right: not (LiteralExpressionSyntax or IdentifierNameSyntax) } =>
+            AssignmentExpressionSyntax assignment
+                when IsCommandText(assignment.Left) && (!assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) || !IsFixedText(assignment.Right)) =>
+                "CommandText 不是固定字串",
+            ObjectCreationExpressionSyntax { ArgumentList.Arguments: [var text, ..] } creation
+                when DatabaseType().IsMatch(creation.Type.ToString()) && creation.Type.ToString().EndsWith("Command", StringComparison.Ordinal) && !IsFixedText(text.Expression) =>
                 "CommandText 不是固定字串",
             _ => null,
         });
@@ -84,6 +86,28 @@ internal static partial class SourceRules
     private static bool ContainsSql(SyntaxNode node) =>
         node.DescendantNodes().Any(child =>
             child is LiteralExpressionSyntax or InterpolatedStringExpressionSyntax && SqlStatement().IsMatch(TextOf(child)));
+
+    private static bool IsCommandText(ExpressionSyntax target) =>
+        target is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CommandText" } or IdentifierNameSyntax { Identifier.ValueText: "CommandText" };
+
+    /// <summary>固定字串，或原封不動使用的方法參數（例如升級腳本）；區域變數可能是拼接出來的，不算。</summary>
+    private static bool IsFixedText(ExpressionSyntax expression)
+    {
+        if (expression is not IdentifierNameSyntax { Identifier.ValueText: var name })
+        {
+            return expression is LiteralExpressionSyntax;
+        }
+
+        var method = expression.Ancestors().FirstOrDefault(node => node is BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax);
+        var parameters = method switch
+        {
+            BaseMethodDeclarationSyntax declaration => declaration.ParameterList.Parameters,
+            LocalFunctionStatementSyntax function => function.ParameterList.Parameters,
+            _ => default,
+        };
+        return parameters.Any(parameter => parameter.Identifier.ValueText == name)
+            && !method!.DescendantNodes().OfType<AssignmentExpressionSyntax>().Any(assignment => assignment.Left.ToString() == name);
+    }
 
     private static string TextOf(SyntaxNode node) => node switch
     {

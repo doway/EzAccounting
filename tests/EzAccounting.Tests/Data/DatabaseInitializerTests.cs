@@ -285,6 +285,23 @@ public sealed class DatabaseInitializerTests : IDisposable
     }
 
     [Fact]
+    public async Task 同時第一次啟動時不會誤判成別的資料庫()
+    {
+        // 時機很短，重複多次才會碰到「另一份剛好建立完成」的瞬間；等待鎖的時間多半閒置，因此分批平行執行
+        foreach (var batch in Enumerable.Range(0, 200).Chunk(20))
+        {
+            var results = await Task.WhenAll(batch.SelectMany(i => Enumerable.Repeat(_directory.File($"第 {i} 次"), 3)).Select(directory =>
+                Task.Factory.StartNew(
+                    () => new DatabaseInitializer(directory, [First, Second]).Initialize(),
+                    TestContext.Current.CancellationToken,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default)));
+
+            Assert.All(results, ready => Assert.Equal((2, null), (ready.Version, ready.BackupPath)));
+        }
+    }
+
+    [Fact]
     public void 另一份程式一直占用時逾時並可重試()
     {
         CreateVersion2WithNote();

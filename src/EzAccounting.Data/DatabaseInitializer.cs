@@ -49,7 +49,14 @@ public sealed class DatabaseInitializer
         try
         {
             using var connection = DatabaseConnection.Open(_path, SqliteOpenMode.ReadWriteCreate, _lockTimeout);
-            var version = ReadVersion(connection);
+            int version;
+
+            // 檢查由多個查詢組成，必須在同一個讀取交易內，否則另一份程式可能剛好在中間完成建立或升級
+            using (connection.BeginTransaction(deferred: true))
+            {
+                version = ReadVersion(connection);
+            }
+
             return version == _scripts.Count ? new DatabaseReady(_path, version, BackupPath: null) : Upgrade(connection);
         }
         catch (SqliteException exception)

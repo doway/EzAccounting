@@ -26,12 +26,16 @@ open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccountin
 
 | # | 操作 | 預期結果 |
 |---|---|---|
-| 1 | 在 Finder 雙擊 `EzAccounting.app` | 3 秒內出現主視窗，Dock 與選單列顯示 EzAccounting |
-| 2 | 第一次啟動 | 顯示資料庫已就緒、版本 1，資料位置正確 |
-| 3 | 縮到最小、放大、全螢幕 | 內容沒有裁切或重疊 |
-| 4 | 切換系統深色與淺色外觀 | 不必重開就跟著改變，文字清楚 |
-| 5 | 在「中文輸入測試」以注音輸入 | 組字、選字、送出都正常 |
+| 1 | 第一次啟動 | 3 秒內可以操作；顯示資料庫已就緒、版本 1、測試用的資料位置 |
+| 2 | 縮到最小、放大、全螢幕 | 內容沒有裁切或重疊 |
+| 3 | 切換系統深色與淺色外觀 | 不必重開就跟著改變，文字清楚 |
+| 4 | 在「中文輸入測試」以注音輸入 | 組字、選字、送出都正常 |
+| 5 | 看左上角的 EzAccounting 選單，試 ⌘H 與 ⌘Q | 選單是中文，可以隱藏與結束程式 |
 | 6 | 按「開啟資料夾」 | Finder 開啟資料所在位置 |
 | 7 | 用文字檔取代資料庫後啟動 | 顯示中文錯誤與資料位置，原檔沒有被改動；換回正確檔案後按「重試」可恢復 |
+| 8 | 最後才做：在 Finder 雙擊 `EzAccounting.app` | 主視窗開啟，Dock 與選單列顯示 EzAccounting |
+
+第 8 項不會套用測試用的資料位置，會建立正式的 `~/Library/Application Support/EzAccounting`。
+如果之後在合併前又修改了 `0001` 腳本，這個資料庫會因為指紋不符而無法開啟；當時裡面還沒有任何帳務資料，移除該資料夾即可。
 
 資料表與升級規則見 [data-model.md](data-model.md) 與 [contracts/storage.md](contracts/storage.md)。

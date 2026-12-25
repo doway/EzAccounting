@@ -53,7 +53,16 @@ public class SourceRulesTests
     [InlineData("""command.CommandText = "SELECT * FROM t".Replace("t", name);""")]
     [InlineData("""command.CommandText = Build(name);""")]
     [InlineData("""var sql = $"DROP TABLE {name}";""")]
+    [InlineData("""command.CommandText += name;""")]
+    [InlineData("""var sql = "SELECT * FROM account WHERE name = "; sql += name; command.CommandText = sql;""")]
+    [InlineData("""var command = new SqliteCommand { CommandText = Build(name) };""")]
+    [InlineData("""var command = new SqliteCommand(Build(name), connection);""")]
     public void 抓得到沒有參數化的SQL(string statement) => AssertViolation(SourceRules.UnparameterizedSql, statement);
+
+    [Fact]
+    public void 抓得到拼接方法參數的SQL() =>
+        Assert.NotEmpty(SourceRules.UnparameterizedSql(
+            "sample.cs", "class Sample { void Run(string sql, string name) { sql += name; command.CommandText = sql; } }"));
 
     [Theory]
     [InlineData("double amount = 1;")]

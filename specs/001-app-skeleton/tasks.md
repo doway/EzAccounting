@@ -119,8 +119,9 @@
 ## 階段 8：收尾
 
 - [X] T029 更新 `CLAUDE.md`：以實際的建置、執行、測試、單一測試、打包指令與架構說明取代「目前狀態」的過時內容
-- [ ] T030 依 quickstart.md 執行全部自動驗證與實機驗證，並量測啟動時間（SC-001）；指令逐一照 `CLAUDE.md` 的文字執行，確認不需要其他說明（SC-008）。結果記入 `specs/001-app-skeleton/handoff.md`
+- [X] T030 依 quickstart.md 執行全部自動驗證，並量測啟動時間（SC-001）；指令逐一照 `CLAUDE.md` 的文字執行，確認不需要其他說明（SC-008）。結果記入 `specs/001-app-skeleton/handoff.md`
 - [ ] T031 以獨立 commit 將 `src/Directory.Build.props` 升版為 0.1.0.0，push 並建立 PR
+- [ ] T032 由使用者依 quickstart.md 執行實機驗證（SC-002），全部通過才算確認 Avalonia 可用，並可合併 PR
 
 ---
 
