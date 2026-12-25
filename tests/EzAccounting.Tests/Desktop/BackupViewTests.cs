@@ -255,18 +255,19 @@ public sealed class BackupViewTests : WindowTest, IDisposable
         Settle(window);
         Assert.StartsWith("自動備份失敗：找不到備份位置", Find<TextBlock>(window, "BackupWarning").Text);
         Open<BackupViewModel>(window);
-        Assert.StartsWith("上次自動備份失敗", Find<SelectableTextBlock>(window, "BackupError").Text);
+        Assert.StartsWith("自動備份失敗：找不到備份位置", Find<SelectableTextBlock>(window, "BackupError").Text);
     }
 
-    /// <summary>⌘Q 與 Dock 的結束走這個流程，視窗要能先擋下來備份，之後自己關閉。</summary>
-    [AvaloniaFact]
-    public async Task 結束程式時也先備份()
+    /// <summary>⌘Q 由選單呼叫 TryShutdown；從 Dock 結束與登出由系統提出要求。視窗要能先擋下來備份，之後自己關閉。</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 結束程式時也先備份(bool requestedBySystem)
     {
         using var lifetime = new ClassicDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 
         // 平常由框架在啟動時呼叫，之後開啟的視窗才會列入結束流程
-        typeof(ClassicDesktopStyleApplicationLifetime)
-            .GetMethod("SubscribeGlobalEvents", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(lifetime, null);
+        Invoke("SubscribeGlobalEvents");
         var window = await OpenAsync();
         await Open<BackupViewModel>(window).ChooseFolderAsync(_folder);
         OpenWorkspace().Vouchers.SaveDraft(null, Rent(OpenWorkspace()));
@@ -274,11 +275,45 @@ public sealed class BackupViewTests : WindowTest, IDisposable
         window.Closed += (_, _) => closed = true;
         Assert.Contains(window, lifetime.Windows);
 
-        Assert.False(lifetime.TryShutdown());
+        if (requestedBySystem)
+        {
+            var request = new ShutdownRequestedEventArgs();
+            Invoke("OnShutdownRequested", null, request);
+            Assert.True(request.Cancel);
+        }
+        else
+        {
+            Assert.False(lifetime.TryShutdown());
+        }
+
         Assert.False(closed);
         await WaitUntil(() => closed);
 
         Assert.Single(Files(), path => path.Contains("自動", StringComparison.Ordinal));
+
+        void Invoke(string method, params object?[] arguments) => typeof(ClassicDesktopStyleApplicationLifetime)
+            .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(lifetime, arguments);
+    }
+
+    /// <summary>資料庫已經取代，即使設定存不了也要重新載入，否則畫面會停在舊的資料。</summary>
+    [AvaloniaFact]
+    public async Task 還原後設定存不了時仍然重新載入()
+    {
+        var window = await OpenAsync(capital: 100_000);
+        var page = Open<BackupViewModel>(window);
+        await page.ChooseFolderAsync(_folder);
+        OpenWorkspace().Vouchers.SaveDraft(null, Rent(OpenWorkspace()));
+        await page.Restore.SelectAsync(Files().Single());
+        Settle(window);
+        Directory.CreateDirectory(Path.Combine(DataDirectory, "backup.json.tmp"));
+
+        Click(window, "RestoreButton");
+        await Restarted(window);
+
+        Assert.NotSame(page, Page<BackupViewModel>(window));
+        Assert.Single(OpenWorkspace().Vouchers.List());
+        var previous = Directory.GetFiles(Path.Combine(DataDirectory, "Backups"), "*before-restore*").Single();
+        Assert.Equal($"已還原，但無法儲存設定。要復原時，請用「從備份還原」選擇：{previous}", Page<BackupViewModel>(window).Notice);
     }
 
     [AvaloniaFact]

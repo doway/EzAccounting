@@ -8,9 +8,9 @@ namespace EzAccounting.Application;
 
 /// <param name="Folder">還沒選擇時為 null。</param>
 /// <param name="LastBackup">上次備份的說明；還沒備份過時為 null。</param>
-/// <param name="Error">最近一次自動備份失敗的原因。</param>
+/// <param name="Warning">備份失敗、太久沒有備份，或有附件沒有備份到；正常時為 null。</param>
 /// <param name="RestoredAt">可以復原到還原前時，上次還原的時間；否則為 null。</param>
-public sealed record BackupStatus(string? Folder, bool IsEncrypted, string? LastBackup, string? Error, string? RestoredAt);
+public sealed record BackupStatus(string? Folder, bool IsEncrypted, string? LastBackup, string? Warning, string? RestoredAt);
 
 /// <param name="Name">項目名稱。</param>
 /// <param name="Current">目前的資料；沒有時為空字串。</param>
@@ -71,14 +71,15 @@ public sealed partial class BackupService
         return new BackupStatus(
             settings.Folder, settings.Key is not null,
             settings.LastBackupAt is { } at ? $"{Local(at)}，{Path.GetFileName(settings.LastBackupPath)}" : null,
-            settings.LastError,
+            Warning(settings),
             settings is { UndoPath: { } undo, RestoredAt: { } restored } && File.Exists(undo) ? Local(restored) : null);
     }
 
     /// <summary>待辦頁要顯示的提醒；備份正常時為 null。</summary>
-    public string? Warning()
+    public string? Warning() => Warning(Load());
+
+    private string? Warning(Settings settings)
     {
-        var settings = Load();
         if (settings.Folder is null)
         {
             return "還沒有選擇備份位置。資料只存在這台電腦，硬碟損壞時會全部遺失。";
@@ -88,6 +89,7 @@ public sealed partial class BackupService
         return settings.LastError is { } error ? $"自動備份失敗：{error}"
             : days is null ? "還沒有備份過。"
             : days > ReminderDays ? $"已經 {days} 天沒有備份。"
+            : settings.Missing is { Count: > 0 } missing ? $"{MissingText(missing)}不見或已被改變，沒有備份到。請重新附上原始檔案。"
             : null;
     }
 
@@ -157,7 +159,9 @@ public sealed partial class BackupService
         try
         {
             using var snapshot = UserErrorException.Translate(_store.TakeSnapshot);
-            if (snapshot.Sha256 == settings.LastSha256 && File.Exists(settings.LastBackupPath))
+
+            // 上次有附件沒有備份到時，檔案可能已經放回來，資料庫不會有異動
+            if (snapshot.Sha256 == settings.LastSha256 && settings.Missing is not { Count: > 0 } && File.Exists(settings.LastBackupPath))
             {
                 Change(latest => latest with { UpToDateAt = _timeProvider.GetUtcNow(), LastError = null });
                 return;
@@ -170,17 +174,26 @@ public sealed partial class BackupService
         {
             Remember(exception.Message);
         }
+        catch (Exception exception)
+        {
+            // 在背景執行，沒有其他地方會顯示；關閉程式時也不可因此中斷
+            Remember($"發生未預期的錯誤（{exception.GetType().Name}）。請按「立即備份」再試一次。");
+        }
     });
 
-    private void Remember(string error)
+    /// <summary>連設定都無法儲存時，超過天數後仍會提醒；不可因此無法關閉程式。</summary>
+    private void Remember(string error) => TryChange(latest => latest with { LastError = error });
+
+    private bool TryChange(Func<Settings, Settings> change)
     {
         try
         {
-            Change(latest => latest with { LastError = error });
+            Change(change);
+            return true;
         }
         catch (UserErrorException)
         {
-            // 連設定都無法儲存時，超過天數後仍會提醒；不可因此無法關閉程式
+            return false;
         }
     }
 
@@ -223,9 +236,11 @@ public sealed partial class BackupService
                 var result = UserErrorException.Translate(() => _store.Restore(preview.Staged));
 
                 // 沒有可以回去的狀態時，也要清掉更早的紀錄，否則會復原到不相干的資料
-                Change(latest => latest with { UndoPath = result.PreviousPath, RestoredAt = _timeProvider.GetUtcNow() });
+                var isRemembered = TryChange(latest => latest with { UndoPath = result.PreviousPath, RestoredAt = _timeProvider.GetUtcNow() });
                 message = (result.PreviousPath, result.DamagedPath) switch
                 {
+                    // 資料庫已經取代，這時不能當成失敗
+                    ({ } previous, _) when !isRemembered => $"已還原，但無法儲存設定。要復原時，請用「從備份還原」選擇：{previous}",
                     ({ }, _) => "已還原。如果還原錯了，可以在「備份」頁復原到還原前。",
                     (_, { } damaged) => $"已還原。原本損毀的檔案保留在：{damaged}",
                     _ => "已還原。",
@@ -270,7 +285,7 @@ public sealed partial class BackupService
 
             // 備份期間位置或密碼可能已改變，這時不能算是最新的備份
             Change(latest => latest.Folder == folder && IsSameKey(latest.Key, settings.Key)
-                ? latest with { LastBackupAt = now, LastBackupPath = path, LastSha256 = snapshot.Sha256, UpToDateAt = now, LastError = null }
+                ? latest with { LastBackupAt = now, LastBackupPath = path, LastSha256 = snapshot.Sha256, UpToDateAt = now, LastError = null, Missing = missing }
                 : latest with { LastBackupAt = now, LastBackupPath = path });
             return (path, missing);
         });
@@ -458,8 +473,9 @@ public sealed partial class BackupService
     /// <summary>這台電腦的備份設定，存在資料資料夾，不放進備份。</summary>
     /// <param name="Id">這台電腦的識別碼，用在自動備份的檔名。</param>
     /// <param name="UpToDateAt">最近一次確認備份是最新的時間。</param>
+    /// <param name="Missing">上次沒有備份到的附件原檔名。</param>
     private sealed record Settings(
         string Id, string? Folder = null, BackupKey? Key = null,
         DateTimeOffset? LastBackupAt = null, string? LastBackupPath = null, string? LastSha256 = null, DateTimeOffset? UpToDateAt = null, string? LastError = null,
-        string? UndoPath = null, DateTimeOffset? RestoredAt = null);
+        IReadOnlyList<string>? Missing = null, string? UndoPath = null, DateTimeOffset? RestoredAt = null);
 }

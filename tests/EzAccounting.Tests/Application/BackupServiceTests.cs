@@ -200,6 +200,44 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void 自動備份缺少附件時提醒直到檔案放回來()
+    {
+        var source = _directory.File("收據.png");
+        File.WriteAllText(source, "收據");
+        _book.Ledger.Attachments.AddToFiling(new(2026, 2), source);
+        var stored = Directory.GetFiles(Path.Combine(DataFolder(_book), "Attachments")).Single();
+        File.Move(stored, _directory.File("移走"));
+        _service.ChooseFolder(_folder);
+
+        _service.BackUpIfNeeded(isClosing: false);
+        Assert.StartsWith("1 個附件（收據.png）不見或已被改變，沒有備份到。", _service.Warning());
+        Assert.Equal(_service.Warning(), _service.Status().Warning);
+
+        // 資料庫沒有異動，仍要補上放回來的檔案
+        File.Move(_directory.File("移走"), stored);
+        _book.Clock.Now = _book.Clock.Now.AddMinutes(1);
+        _service.BackUpIfNeeded(isClosing: true);
+        Assert.Null(_service.Warning());
+        using var other = new TestLedger(setUp: false);
+        using var preview = Service(other).Check(Files()[^1], null);
+        Assert.Empty(preview.Warnings);
+    }
+
+    /// <summary>設定存不了時不可拋出錯誤，否則無法關閉程式。</summary>
+    [Fact]
+    public void 自動備份的任何錯誤都不會拋出()
+    {
+        _service.ChooseFolder(_folder);
+        Directory.CreateDirectory(Path.Combine(DataFolder(_book), "backup.json.tmp"));
+        _service.BackUpIfNeeded(isClosing: true);
+        Directory.Delete(Path.Combine(DataFolder(_book), "backup.json.tmp"));
+
+        File.WriteAllBytes(_book.DatabasePath, new byte[5000]);
+        _service.BackUpIfNeeded(isClosing: true);
+        Assert.StartsWith("自動備份失敗：", _service.Warning());
+    }
+
+    [Fact]
     public void 備份被刪除後即使沒有異動也重新產生()
     {
         _service.ChooseFolder(_folder);

@@ -91,7 +91,7 @@ public sealed class BackupStore(string directory, TimeProvider timeProvider)
         catch (Exception exception)
         {
             DeleteQuietly(targetPath);
-            if (exception is IOException or UnauthorizedAccessException or StorageException or SqliteException)
+            if (exception is IOException or InvalidDataException or UnauthorizedAccessException or StorageException or SqliteException)
             {
                 throw new StorageException(StorageError.BackupWriteFailed, exception.Message, exception);
             }

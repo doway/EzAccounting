@@ -32,6 +32,7 @@
 | `LastBackupAt`、`LastBackupPath`、`LastSha256` | 上次成功的備份，以及當時資料庫的指紋，用來判斷有沒有異動 |
 | `UpToDateAt` | 最近一次確認備份是最新的時間 |
 | `LastError` | 最近一次自動備份的錯誤 |
+| `Missing` | 上次沒有備份到的附件，下次即使沒有異動也要再備份 |
 | `UndoPath`、`RestoredAt` | 上次還原前的資料庫，以及還原的時間 |
 
 ## 檔名

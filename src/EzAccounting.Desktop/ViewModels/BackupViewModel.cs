@@ -35,7 +35,8 @@ public sealed partial class BackupViewModel : PageViewModel
 
     public string LastBackupText => Status.LastBackup ?? "還沒有備份過";
 
-    public string? ErrorText => Status.Error is { } error ? $"上次自動備份失敗：{error}" : null;
+    /// <summary>還沒選擇位置時，上方已經說明。</summary>
+    public string? ErrorText => HasFolder ? Status.Warning : null;
 
     public string PasswordText => Status.IsEncrypted
         ? "已設定密碼，之後的備份都會加密。更換或取消密碼後，以前的備份仍然要用當時的密碼。"
