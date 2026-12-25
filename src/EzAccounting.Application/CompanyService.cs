@@ -19,6 +19,18 @@ public sealed record CompanyInput
     public string Address { get; init; } = "";
 
     public DateOnly? EstablishedOn { get; init; }
+
+    /// <summary>縣市別代號，來自 <see cref="CompanyService.Counties"/>。</summary>
+    public string County { get; init; } = "";
+
+    /// <summary>營業稅申報人的姓名；空白時使用負責人。</summary>
+    public string FilerName { get; init; } = "";
+
+    public string PhoneArea { get; init; } = "";
+
+    public string Phone { get; init; } = "";
+
+    public string PhoneExtension { get; init; } = "";
 }
 
 public sealed class CompanyService
@@ -32,6 +44,9 @@ public sealed class CompanyService
         _timeProvider = timeProvider;
     }
 
+    public static IReadOnlyList<Choice> Counties { get; } =
+        [new Choice("", "還沒選擇"), .. Tax.Counties.All.Select(county => new Choice(county.Code, county.Name))];
+
     /// <returns>尚未設定時為 null。</returns>
     public CompanyInput? Find() => UserErrorException.Translate(_ledger.Company.Find) is { } profile
         ? new CompanyInput
@@ -43,6 +58,11 @@ public sealed class CompanyService
             Representative = profile.Representative,
             Address = profile.Address,
             EstablishedOn = profile.EstablishedOn,
+            County = profile.Filer?.County ?? "",
+            FilerName = profile.Filer?.Name ?? "",
+            PhoneArea = profile.Filer?.PhoneArea ?? "",
+            Phone = profile.Filer?.Phone ?? "",
+            PhoneExtension = profile.Filer?.PhoneExtension ?? "",
         }
         : null;
 
@@ -96,6 +116,28 @@ public sealed class CompanyService
 
         return new CompanyProfile(
             name, openedOn, taxId.Length > 0 ? taxId : null, registration.Length > 0 ? registration : null,
-            input.Representative.Trim(), input.Address.Trim(), input.EstablishedOn);
+            input.Representative.Trim(), input.Address.Trim(), input.EstablishedOn, ValidateFiler(input));
+    }
+
+    /// <summary>長度與字元依官方申報書檔的欄位規定。</summary>
+    private static TaxFiler ValidateFiler(CompanyInput input)
+    {
+        var name = input.FilerName.Trim();
+        if (name.Length > 12 || name.Any(character => character == '|' || char.IsControl(character)))
+        {
+            throw new UserErrorException("申報人姓名最多 12 個字，而且不能有「|」。");
+        }
+
+        return new TaxFiler(
+            input.County.Length > 0 ? input.County : null, name,
+            Digits(input.PhoneArea, 4, "電話區碼"), Digits(input.Phone, 11, "電話"), Digits(input.PhoneExtension, 5, "分機"));
+
+        // 使用者常連同符號一起輸入，例如 (02) 1234-5678
+        static string Digits(string text, int length, string field)
+        {
+            var digits = string.Concat(text.Where(character => character is not (' ' or '-' or '(' or ')')));
+            return digits.Length <= length && digits.All(char.IsAsciiDigit)
+                ? digits : throw new UserErrorException($"{field}只能填數字，最多 {length} 碼。");
+        }
     }
 }

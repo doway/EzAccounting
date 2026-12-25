@@ -5,8 +5,9 @@ namespace EzAccounting.Data;
 
 /// <param name="VoucherId">有效（沒被沖銷）的傳票。</param>
 /// <param name="VoucherNumber">傳票還是草稿時為 null。</param>
+/// <param name="IsFiled">已列入申報完成的期別，影響申報的內容不能再變動。</param>
 public sealed record StoredDocument(
-    Ulid Id, TaxDocument Document, bool IsRemoved, Ulid? VoucherId, VoucherNumber? VoucherNumber, int AttachmentCount)
+    Ulid Id, TaxDocument Document, bool IsRemoved, Ulid? VoucherId, VoucherNumber? VoucherNumber, int AttachmentCount, bool IsFiled)
 {
     public bool IsPosted => VoucherNumber is not null;
 }
@@ -189,6 +190,10 @@ public sealed class DocumentStore
         }
     }
 
+    /// <summary>沒有移除的憑證，依登錄順序。</summary>
+    internal static IReadOnlyList<StoredDocument> ListActive(SqliteConnection connection, AccountingMonth filingPeriod) =>
+        [.. Query(connection, id: null, filingPeriod).Where(document => !document.IsRemoved).OrderBy(document => document.Id)];
+
     private static StoredDocument Get(SqliteConnection connection, Ulid id) =>
         Query(connection, id, filingPeriod: null).SingleOrDefault() ?? throw new AccountingException(AccountingError.DocumentMissing);
 
@@ -198,7 +203,10 @@ public sealed class DocumentStore
                counterpart_tax_id, counterpart_name, amount, tax, treatment, customs, is_fixed_asset, non_deductible_reason,
                tax_document.description, account_id, settlement_account_id, removed_at_utc IS NOT NULL,
                voucher.id, voucher.number_year, voucher.number_seq,
-               (SELECT count(*) FROM attachment WHERE document_id = tax_document.id AND removed_at_utc IS NULL)
+               (SELECT count(*) FROM attachment WHERE document_id = tax_document.id AND removed_at_utc IS NULL),
+               EXISTS (
+                   SELECT 1 FROM vat_return_document JOIN vat_return ON vat_return.id = return_id
+                   WHERE document_id = tax_document.id AND vat_return.status = 'filed')
         FROM tax_document
         LEFT JOIN (
             SELECT document_id, voucher_id FROM document_voucher
@@ -235,7 +243,8 @@ public sealed class DocumentStore
         reader.GetBoolean(18),
         reader.GetUlidOrNull(19),
         reader.IsDBNull(20) ? null : new VoucherNumber(reader.GetInt32(20), reader.GetInt32(21)),
-        reader.GetInt32(22));
+        reader.GetInt32(22),
+        reader.GetBoolean(23));
 
     private static (string, object?)[] Values(TaxDocument document) =>
     [

@@ -109,7 +109,7 @@ public sealed class VatReturn
     }
 
     /// <summary>這張憑證的金額已含稅，要和同欄的其他含稅憑證加總後換算。</summary>
-    internal static bool IsAggregated(TaxDocument document) =>
+    public static bool IsAggregated(TaxDocument document) =>
         TargetOf(document)?.TaxBox is not null && DocumentRules.IsAmountInclusive(document);
 
     private static Target? TargetOf(TaxDocument document)

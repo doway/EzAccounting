@@ -13,7 +13,13 @@ public sealed record CompanyProfile(
     string? TaxRegistrationNumber = null,
     string Representative = "",
     string Address = "",
-    DateOnly? EstablishedOn = null);
+    DateOnly? EstablishedOn = null,
+    TaxFiler? Filer = null);
+
+/// <summary>營業稅申報書必填的縣市與申報人。沒有填的文字是空字串。</summary>
+/// <param name="County">縣市別代號，一個英文字母；還沒選時為 null。</param>
+/// <param name="Name">空白時使用公司的負責人。</param>
+public sealed record TaxFiler(string? County = null, string Name = "", string PhoneArea = "", string Phone = "", string PhoneExtension = "");
 
 public sealed class CompanyStore
 {
@@ -31,8 +37,11 @@ public sealed class CompanyStore
             """
             INSERT INTO company (
                 id, singleton, name, business_tax_id, tax_registration_number,
-                representative, address, established_on, opened_on, created_at_utc)
-            VALUES ($id, 1, $name, $taxId, $registration, $representative, $address, $established, $opened, $now)
+                representative, address, established_on, opened_on, created_at_utc,
+                county, filer_name, filer_phone_area, filer_phone, filer_phone_extension)
+            VALUES (
+                $id, 1, $name, $taxId, $registration, $representative, $address, $established, $opened, $now,
+                $county, $filer, $phoneArea, $phone, $extension)
             """,
             [("$id", Ulid.NewUlid()), ("$opened", profile.OpenedOn), ("$now", _database.TimeProvider.UtcText()), .. Details(profile)]);
 
@@ -59,18 +68,22 @@ public sealed class CompanyStore
         """
         UPDATE company SET
             name = $name, business_tax_id = $taxId, tax_registration_number = $registration,
-            representative = $representative, address = $address, established_on = $established, opened_on = $opened
+            representative = $representative, address = $address, established_on = $established, opened_on = $opened,
+            county = $county, filer_name = $filer, filer_phone_area = $phoneArea, filer_phone = $phone, filer_phone_extension = $extension
         """,
         [("$opened", profile.OpenedOn), .. Details(profile)]));
 
     internal static CompanyProfile? Find(SqliteConnection connection) => connection.Query(
         """
-        SELECT name, opened_on, business_tax_id, tax_registration_number, representative, address, established_on
+        SELECT name, opened_on, business_tax_id, tax_registration_number, representative, address, established_on,
+               county, filer_name, filer_phone_area, filer_phone, filer_phone_extension
         FROM company
         """,
         reader => new CompanyProfile(
             reader.GetString(0), reader.GetDate(1), reader.GetStringOrNull(2), reader.GetStringOrNull(3),
-            reader.GetString(4), reader.GetString(5), reader.GetDateOrNull(6))).SingleOrDefault();
+            reader.GetString(4), reader.GetString(5), reader.GetDateOrNull(6),
+            new TaxFiler(
+                reader.GetStringOrNull(7), reader.GetString(8), reader.GetString(9), reader.GetString(10), reader.GetString(11)))).SingleOrDefault();
 
     private static (string, object?)[] Details(CompanyProfile profile) =>
     [
@@ -80,5 +93,10 @@ public sealed class CompanyStore
         ("$representative", profile.Representative),
         ("$address", profile.Address),
         ("$established", profile.EstablishedOn),
+        ("$county", profile.Filer?.County),
+        ("$filer", profile.Filer?.Name ?? ""),
+        ("$phoneArea", profile.Filer?.PhoneArea ?? ""),
+        ("$phone", profile.Filer?.Phone ?? ""),
+        ("$extension", profile.Filer?.PhoneExtension ?? ""),
     ];
 }

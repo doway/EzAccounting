@@ -14,6 +14,7 @@ internal sealed class DocumentDrafting
     private readonly Dictionary<Ulid, Account> _accounts;
     private readonly Ulid _inputVat;
     private readonly Ulid _outputVat;
+    private readonly HashSet<AccountingMonth> _filedPeriods;
 
     public DocumentDrafting(Ledger ledger, TimeProvider timeProvider)
     {
@@ -24,6 +25,7 @@ internal sealed class DocumentDrafting
         _inputVat = _accounts.Values.Single(account => account.Role == AccountRole.InputVat).Id;
         _outputVat = _accounts.Values.Single(account => account.Role == AccountRole.OutputVat).Id;
         Documents = ledger.Documents.List();
+        _filedPeriods = [.. ledger.Returns.FiledPeriods()];
     }
 
     /// <summary>全部的憑證，由新到舊。</summary>
@@ -47,6 +49,14 @@ internal sealed class DocumentDrafting
         return new DocumentEntry(document, new VoucherContent(
             VoucherKind.Document, date, string.Join(' ', parts) + moved, DocumentPosting.Lines(document, _inputVat, _outputVat)));
     }
+
+    /// <summary>可以申報這張憑證、而且還沒申報的期別，由早到晚。漏報的銷項等只能在當期申報的憑證可能一個都沒有。</summary>
+    public IReadOnlyList<AccountingMonth> OpenFilingPeriods(DocumentType type, AccountingMonth month) =>
+        OpenFilingPeriods(type, month, _today, _filedPeriods);
+
+    public static IReadOnlyList<AccountingMonth> OpenFilingPeriods(
+        DocumentType type, AccountingMonth month, DateOnly today, IReadOnlyCollection<AccountingMonth> filedPeriods) =>
+        [.. FilingPeriods.Choices(type, month, FilingPeriods.Of(AccountingMonth.Of(today))).Where(period => !filedPeriods.Contains(period))];
 
     /// <summary>早於帳務開始日或已關帳時，改用最早的開放日期。</summary>
     public DateOnly OpenDate(DateOnly date)
