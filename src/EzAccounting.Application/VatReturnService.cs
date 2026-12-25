@@ -30,7 +30,7 @@ public sealed record RefundItem(string DateText, string Number, string Descripti
 /// <param name="Warnings">不影響產生，但申報前要核對。</param>
 /// <param name="CanEditCarriedForward">第一次申報的期別，可以手動填上期留抵。</param>
 /// <param name="RefundItems">有退稅時，要在官方軟體登錄的固定資產。</param>
-public sealed record VatReturnView(
+public sealed record VatReturnDetail(
     string Period, string Name, string StatusName, string DueText, decimal Payable, decimal Refund, decimal CarryForward,
     IReadOnlyList<VatSection> Sections, IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings, IReadOnlyList<RefundItem> RefundItems,
     decimal CarriedForward, bool CanEditCarriedForward, bool CanGenerate, bool CanMarkFiled, bool CanCancel, bool CanExport);
@@ -76,7 +76,7 @@ public sealed class VatReturnService
     });
 
     /// <param name="carriedForward">手動填的上期留抵；null 或不能手動填時，使用系統帶入的金額。</param>
-    public VatReturnView Get(string period, decimal? carriedForward = null) => UserErrorException.Translate(() =>
+    public VatReturnDetail Get(string period, decimal? carriedForward = null) => UserErrorException.Translate(() =>
     {
         var month = AccountingMonth.Parse(period);
         var sources = _ledger.Returns.Sources(month);
@@ -84,7 +84,7 @@ public sealed class VatReturnService
         var result = isFiled ? ReturnFile.Parse(sources.Current!.ReturnFile) : Calculate(month, sources, carriedForward);
         var problems = isFiled ? [] : Problems(month, sources, result[108]);
         var isGenerated = sources.Current?.Status == VatReturnStatus.Generated;
-        return new VatReturnView(
+        return new VatReturnDetail(
             period, FilingPeriods.Name(month), Status(month, sources.Current), DueText(month), result[111], result[114], result[115],
             Sections(result), problems, isFiled ? [] : Warnings(sources, result), RefundItems(sources.Documents, result),
             result[108], !isFiled && sources.LastFiled is null, !isFiled && problems.Count == 0, isGenerated && problems.Count == 0,

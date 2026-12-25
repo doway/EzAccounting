@@ -32,25 +32,3 @@ public partial class AttachmentsView : UserControl
         }
     }
 }
-
-internal static class FilePicker
-{
-    /// <param name="patterns">例如 <c>*.pdf</c>；大小寫都可以選。</param>
-    /// <returns>選取的檔案路徑；取消時為空。</returns>
-    public static async Task<IReadOnlyList<string>> PickFilesAsync(
-        this Control control, string title, string typeName, IReadOnlyList<string> patterns, bool allowMultiple = false)
-    {
-        if (TopLevel.GetTopLevel(control) is not { } window)
-        {
-            return [];
-        }
-
-        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = title,
-            AllowMultiple = allowMultiple,
-            FileTypeFilter = [new FilePickerFileType(typeName) { Patterns = [.. patterns, .. patterns.Select(pattern => pattern.ToUpperInvariant())] }],
-        });
-        return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
-    }
-}

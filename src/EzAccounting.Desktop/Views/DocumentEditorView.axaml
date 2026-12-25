@@ -6,7 +6,7 @@
   <StackPanel Spacing="10">
     <TextBlock Classes="title" Text="{Binding Title}" />
     <TextBlock Name="LockedText" Classes="label" TextWrapping="Wrap" IsVisible="{Binding IsLocked}"
-               Text="傳票已過帳，這裡只能改名稱、申報期別與說明。要改金額或分類，請取消後按「沖銷後更正」。" />
+               Text="{Binding LockText}" />
 
     <StackPanel Spacing="10" IsEnabled="{Binding CanEditAll}">
       <StackPanel Classes="field">

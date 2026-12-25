@@ -7,12 +7,12 @@
 - [x] plan：憲章檢查通過
 - [x] tasks：15 項
 - [x] analyze：20 項需求都有對應工作，沒有違反憲章的項目
-- [ ] implement
+- [x] implement：T001～T014，全部測試通過
 - [ ] 升版、PR、合併
 
 ## 下一步
 
-1. implement：依 `tasks.md` 的順序。
+1. 升版、建立 PR。
 
 ## 已定案的決策與原因
 

@@ -28,13 +28,36 @@ public sealed partial class CompanyForm : ObservableObject
     [ObservableProperty]
     public partial DateTime? EstablishedOn { get; set; }
 
-    /// <summary>設定完成後，帳務開始日只能看。</summary>
-    public bool CanEditOpenedOn { get; init; }
+    // 營業稅申報人，第一次設定時不必填
 
-    public void Load(CompanyInput input) =>
+    [ObservableProperty]
+    public partial Choice? County { get; set; }
+
+    [ObservableProperty]
+    public partial string FilerName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string PhoneArea { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Phone { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string PhoneExtension { get; set; } = "";
+
+    public static IReadOnlyList<Choice> Counties => CompanyService.Counties;
+
+    /// <summary>第一次設定時為 true；之後帳務開始日只能看，並顯示申報人欄位。</summary>
+    public bool IsSetup { get; init; }
+
+    public void Load(CompanyInput input)
+    {
         (Name, OpenedOn, BusinessTaxId, TaxRegistrationNumber, Representative, Address, EstablishedOn) =
         (input.Name, InputText.Date(input.OpenedOn), input.BusinessTaxId, input.TaxRegistrationNumber,
             input.Representative, input.Address, InputText.Date(input.EstablishedOn));
+        (County, FilerName, PhoneArea, Phone, PhoneExtension) =
+            (Counties.First(county => county.Code == input.County), input.FilerName, input.PhoneArea, input.Phone, input.PhoneExtension);
+    }
 
     public CompanyInput ToInput() => new()
     {
@@ -45,6 +68,11 @@ public sealed partial class CompanyForm : ObservableObject
         Representative = Representative,
         Address = Address,
         EstablishedOn = InputText.Date(EstablishedOn),
+        County = County?.Code ?? "",
+        FilerName = FilerName,
+        PhoneArea = PhoneArea,
+        Phone = Phone,
+        PhoneExtension = PhoneExtension,
     };
 }
 
@@ -53,7 +81,7 @@ public sealed partial class SetupViewModel(Workspace workspace, Action completed
 {
     public override string Title => "開始使用 EzAccounting";
 
-    public CompanyForm Form { get; } = new() { CanEditOpenedOn = true, OpenedOn = InputText.Date(workspace.Vouchers.Today) };
+    public CompanyForm Form { get; } = new() { IsSetup = true, OpenedOn = InputText.Date(workspace.Vouchers.Today) };
 
     [ObservableProperty]
     public partial string Capital { get; set; } = "";

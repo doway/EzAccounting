@@ -13,6 +13,7 @@ public sealed partial class ShellViewModel : ObservableObject
         [
             new VouchersViewModel(workspace),
             new DocumentsViewModel(workspace),
+            new VatReturnViewModel(workspace),
             new AccountsViewModel(workspace),
             new PeriodsViewModel(workspace),
             new CompanyViewModel(workspace, data),

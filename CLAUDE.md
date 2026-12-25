@@ -10,11 +10,11 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）與進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票），還不能產生營業稅申報檔，下一步見 PRD 的子 issue。
+已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）與營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉），下一步見 PRD 的子 issue。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
-- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
+- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
 ## 常用指令
@@ -53,6 +53,8 @@ flowchart TD
 - **帳務資料**：`Ledger` 是資料存取層唯一的入口，每次寫入是一個交易。介面只透過 `Workspace` 的各個服務使用，拿到的是應用服務自己的型別，識別碼一律是字串。
 - **不可竄改的規則寫在觸發器**（`0002_accounting_core.sql`）：觸發器用 `RAISE(ABORT, '代碼')` 回報，由 `LedgerDatabase` 轉成 `AccountingError`，再由 `UserErrorException` 轉成中文。新增一種錯誤時三處都要加，少了會有測試失敗。
 - **憑證**：欄位規則、期別與分錄在 `EzAccounting.Tax`（`DocumentRules`、`FilingPeriods`、`DocumentPosting`），解析 `.TXT` 在 `MediaFile`。每張憑證最多一張有效傳票，由 `DocumentStore` 在同一個交易內建立；由憑證產生的傳票不能在傳票頁修改，已過帳的要用 `Reopen`（沖銷後更正）。
+- **營業稅申報**：401 的計算在 `VatReturn`，兩種申報檔的寫出與解讀在 `MediaFile`、`ReturnFile`，流程在 `VatReturnService`。產生的檔案內容保存在 `vat_return`，再次輸出時用保存的內容，不重新計算；標示已申報時會重新計算並比對，不同就要求重新產生。改動計算或寫檔後，`VatReturnServiceTests` 必須仍和 `docs/vat-filing/testdata/` 逐位元組相同。
+- **申報後的鎖定**：標示已申報會在同一個交易內建立結轉傳票，並由 `0004_vat_return.sql` 的觸發器鎖住該期憑證與傳票，只有從最近一期開始取消才能更正。晚收到的進項改到下一期申報。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
