@@ -37,9 +37,12 @@ public sealed class CompanyService
 {
     private readonly Ledger _ledger;
     private readonly TimeProvider _timeProvider;
+    private readonly Action _changed;
 
-    internal CompanyService(Ledger ledger, TimeProvider timeProvider)
+    /// <param name="changed">設立日期會影響期限，修改後要重新安排提醒。</param>
+    internal CompanyService(Ledger ledger, TimeProvider timeProvider, Action changed)
     {
+        _changed = changed;
         _ledger = ledger;
         _timeProvider = timeProvider;
     }
@@ -82,6 +85,7 @@ public sealed class CompanyService
     {
         var profile = Validate(input);
         UserErrorException.Translate(() => _ledger.Company.Update(profile));
+        _changed();
     }
 
     private CompanyProfile Validate(CompanyInput input)

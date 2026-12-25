@@ -11,6 +11,8 @@ public sealed class TestClock(string taiwanTime) : TimeProvider
     public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse($"{taiwanTime}+08:00", CultureInfo.InvariantCulture);
 
     public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
+
+    public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone("Taiwan", TimeSpan.FromHours(8), null, null);
 }
 
 /// <summary>已建立資料庫的測試帳本。預設今天是 2026-03-10，帳務從 2026-01-15 開始。</summary>
@@ -67,7 +69,7 @@ public sealed class TestLedger : IDisposable
         return string.Join('\n', new[]
         {
             "company", "account", "accounting_period", "voucher", "voucher_line", "tax_document", "document_voucher", "attachment",
-            "vat_return", "vat_return_document",
+            "vat_return", "vat_return_document", "task_step",
         }.SelectMany(table =>
         {
             using var command = connection.CreateCommand();

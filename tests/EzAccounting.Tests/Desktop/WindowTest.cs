@@ -20,6 +20,14 @@ public abstract class WindowTest(string now) : IDisposable
 
     protected string DataDirectory => _directory.Path;
 
+    /// <summary>改變現在時間，台灣時間。</summary>
+    protected string Now
+    {
+        set => _clock.Now = new TestClock(value).Now;
+    }
+
+    protected FakeReminderScheduler Scheduler { get; } = new();
+
     /// <summary>不經過畫面直接操作同一個資料庫，用來準備資料與檢查結果。</summary>
     protected Workspace OpenWorkspace() => new(new DatabaseInitializer(DataDirectory).Initialize().DatabasePath, _clock);
 
@@ -60,8 +68,11 @@ public abstract class WindowTest(string now) : IDisposable
         }
     }
 
+    /// <summary>開啟程式並停在傳票頁；停在第一頁時用 <paramref name="startOnHome"/>。</summary>
+    /// <param name="isTestData">false 時和正式資料一樣會安排提醒，但仍使用測試用的資料夾。</param>
     /// <param name="company">預設是還沒有統一編號、2026-01-15 開始記帳的公司。</param>
-    protected async Task<MainWindow> OpenAsync(bool setUp = true, decimal capital = 0, CompanyProfile? company = null)
+    protected async Task<MainWindow> OpenAsync(
+        bool setUp = true, decimal capital = 0, CompanyProfile? company = null, bool startOnHome = false, bool isTestData = true)
     {
         if (setUp)
         {
@@ -69,10 +80,16 @@ public abstract class WindowTest(string now) : IDisposable
             new Ledger(ready.DatabasePath, _clock).Company.SetUp(company ?? new CompanyProfile("測試有限公司", new DateOnly(2026, 1, 15)), capital);
         }
 
-        var service = new StartupService(DataLocation.Resolve(DataDirectory), directory => new DatabaseInitializer(directory).Initialize(), _clock);
-        var window = new MainWindow { DataContext = new MainWindowViewModel(service) };
+        var service = new StartupService(
+            new DataLocation(DataDirectory, isTestData), directory => new DatabaseInitializer(directory).Initialize(), _clock);
+        var window = new MainWindow { DataContext = new MainWindowViewModel(service, Scheduler) };
         window.Show();
         await MainWindowTests.WaitUntilStarted(window);
+        if (!startOnHome && ((MainWindowViewModel)window.DataContext).Content is ShellViewModel shell)
+        {
+            shell.SelectedPage = shell.Pages.OfType<VouchersViewModel>().Single();
+        }
+
         Settle(window);
         return window;
     }
@@ -91,8 +108,9 @@ public abstract class WindowTest(string now) : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    protected static T Find<T>(Window window, string name)
-        where T : Control => window.GetVisualDescendants().OfType<T>().First(control => control.Name == name && control.IsEffectivelyVisible);
+    protected static T Find<T>(Window window, string name, bool mustBeVisible = true)
+        where T : Control =>
+        window.GetVisualDescendants().OfType<T>().First(control => control.Name == name && (!mustBeVisible || control.IsEffectivelyVisible));
 
     protected static T Find<TParent, T>(Window window, string name)
         where TParent : Control

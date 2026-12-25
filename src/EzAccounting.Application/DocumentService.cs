@@ -181,7 +181,7 @@ public sealed class DocumentService
             id, ToInput(stored.Document), StatusName(stored), stored.VoucherNumber?.ToString() ?? "",
             stored.IsPosted, stored.IsFiled, stored.IsRemoved, Fields(stored.Document),
             [.. DocumentRules.Check(stored.Document, _ledger.Company.Find()?.BusinessTaxId, Today).Select(problem => problem.Message)],
-            [.. _ledger.Attachments.ListForDocument(stored.Id).Select(file => new AttachmentItem(file.Id.ToString(), file.FileName, SizeText(file.Size)))]);
+            [.. _ledger.Attachments.ListForDocument(stored.Id).Select(ToItem)]);
     });
 
     /// <summary>依規則應有的稅額，供輸入時自動帶入。</summary>
@@ -387,6 +387,8 @@ public sealed class DocumentService
         DocumentDrafting.OpenFilingPeriods(type, month, Today, _ledger.Returns.FiledPeriods()) is { Count: > 0 } periods ? periods : [FilingPeriods.Of(month)];
 
     private static Choice ToChoice(AccountingMonth period) => new(period.ToString(), FilingPeriods.Name(period));
+
+    internal static AttachmentItem ToItem(StoredAttachment file) => new(file.Id.ToString(), file.FileName, SizeText(file.Size));
 
     private static string SizeText(long bytes) => bytes < 1024 * 1024
         ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, bytes / 1024)} KB")

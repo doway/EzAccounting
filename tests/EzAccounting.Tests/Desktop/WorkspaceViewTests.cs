@@ -30,7 +30,11 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
         Find<TextBox>(window, "BusinessTaxIdBox").Text = "";
         Click(window, "FinishButton");
 
-        var vouchers = Page<VouchersViewModel>(window);
+        // 設定完成後先看到待辦
+        Assert.IsType<HomeViewModel>(Shell(window).SelectedPage);
+        var vouchers = Shell(window).Pages.OfType<VouchersViewModel>().Single();
+        Shell(window).SelectedPage = vouchers;
+        Settle(window);
         Assert.Equal("開業資本額", Assert.Single(vouchers.Items).Item.Description);
 
         Click(window, "NewButton");
@@ -288,9 +292,9 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
         foreach (var page in shell.Pages)
         {
             shell.SelectedPage = page;
-            if (page is VouchersViewModel vouchers)
+            if (page is VouchersViewModel list)
             {
-                vouchers.Selected = vouchers.Items[0];
+                list.Selected = list.Items[0];
             }
 
             Settle(window);
@@ -298,12 +302,13 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
             Snapshot(window, page.Title);
         }
 
-        shell.SelectedPage = shell.Pages[0];
+        var vouchers = shell.Pages.OfType<VouchersViewModel>().Single();
+        shell.SelectedPage = vouchers;
         foreach (var mode in VoucherEditorViewModel.Modes)
         {
-            ((VouchersViewModel)shell.Pages[0]).CancelEditCommand.Execute(null);
-            ((VouchersViewModel)shell.Pages[0]).NewCommand.Execute(null);
-            ((VouchersViewModel)shell.Pages[0]).Editor!.SelectedMode = mode;
+            vouchers.CancelEditCommand.Execute(null);
+            vouchers.NewCommand.Execute(null);
+            vouchers.Editor!.SelectedMode = mode;
             Settle(window);
             AssertFits(window, mode.Name);
             Snapshot(window, mode.Name);

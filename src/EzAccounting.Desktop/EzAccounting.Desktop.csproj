@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- 只有 Platform/ 用到，以呼叫 macOS 系統函式 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OutputType>WinExe</OutputType>
     <AssemblyName>EzAccounting</AssemblyName>
     <RootNamespace>EzAccounting.Desktop</RootNamespace>

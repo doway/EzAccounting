@@ -5,27 +5,55 @@ using EzAccounting.Application;
 
 namespace EzAccounting.Desktop;
 
-/// <summary>一張憑證的附件。憑證頁可以增減，傳票頁只能開啟。</summary>
+/// <summary>憑證的附件，或某一期營業稅的收執聯。</summary>
 public sealed partial class AttachmentsViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
-    private readonly string _documentId;
+    private readonly Func<IReadOnlyList<AttachmentItem>> _list;
+    private readonly Action<string> _add;
 
-    public AttachmentsViewModel(Workspace workspace, string documentId, bool canChange)
+    private AttachmentsViewModel(Workspace workspace, Func<IReadOnlyList<AttachmentItem>> list, Action<string> add)
     {
-        _workspace = workspace;
-        _documentId = documentId;
-        CanChange = canChange;
+        (_workspace, _list, _add) = (workspace, list, add);
         Reload();
     }
 
-    public bool CanChange { get; }
+    /// <param name="canChange">憑證頁可以增減，傳票頁只能開啟。</param>
+    public static AttachmentsViewModel ForDocument(Workspace workspace, string documentId, bool canChange) =>
+        new(workspace, () => workspace.Documents.Get(documentId).Attachments, path => workspace.Documents.AddAttachment(documentId, path))
+        {
+            CanChange = canChange,
+            Title = "附件",
+            Hint = "附上檔案是方便查閱，紙本憑證仍要保存至少 5 年，銷毀前須經國稅局核准。",
+            PickerTitle = "選擇憑證的 PDF 或照片",
+        };
+
+    /// <param name="taskId">營業稅的一期。</param>
+    public static AttachmentsViewModel ForFiling(Workspace workspace, string taskId) =>
+        new(workspace, () => workspace.Tasks.Get(taskId).Receipts, path => workspace.Tasks.AddReceipt(taskId, path))
+        {
+            CanChange = true,
+            Title = "收執聯與繳款證明",
+            Hint = "附上檔案是方便查閱，紙本的繳款證明仍要另外保存。",
+            PickerTitle = "選擇收執聯或繳款證明",
+        };
+
+    public required string Title { get; init; }
+
+    public required string Hint { get; init; }
+
+    public required string PickerTitle { get; init; }
+
+    public required bool CanChange { get; init; }
 
     public ObservableCollection<AttachmentItem> Items { get; } = [];
 
     /// <summary>無法加入或開啟時的說明。</summary>
     [ObservableProperty]
     public partial string? Error { get; set; }
+
+    /// <summary>加入或移除之後。</summary>
+    public event Action? Changed;
 
     public void Add(IEnumerable<string> paths)
     {
@@ -34,7 +62,7 @@ public sealed partial class AttachmentsViewModel : ObservableObject
         {
             try
             {
-                _workspace.Documents.AddAttachment(_documentId, path);
+                _add(path);
             }
             catch (UserErrorException exception)
             {
@@ -43,6 +71,7 @@ public sealed partial class AttachmentsViewModel : ObservableObject
         }
 
         Reload();
+        Changed?.Invoke();
     }
 
     /// <returns>可以開啟的檔案；檔案不見或內容改變時為 null，並設定 <see cref="Error"/>。</returns>
@@ -74,12 +103,13 @@ public sealed partial class AttachmentsViewModel : ObservableObject
         }
 
         Reload();
+        Changed?.Invoke();
     }
 
     private void Reload()
     {
         Items.Clear();
-        foreach (var item in _workspace.Documents.Get(_documentId).Attachments)
+        foreach (var item in _list())
         {
             Items.Add(item);
         }

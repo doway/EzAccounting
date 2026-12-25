@@ -10,11 +10,11 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）與營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉），下一步見 PRD 的子 issue。
+已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）與申報引導（#7：待辦、稅務行事曆、期限提醒），下一步見 PRD 的子 issue。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
-- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
+- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
 ## 常用指令
@@ -55,11 +55,13 @@ flowchart TD
 - **憑證**：欄位規則、期別與分錄在 `EzAccounting.Tax`（`DocumentRules`、`FilingPeriods`、`DocumentPosting`），解析 `.TXT` 在 `MediaFile`。每張憑證最多一張有效傳票，由 `DocumentStore` 在同一個交易內建立；由憑證產生的傳票不能在傳票頁修改，已過帳的要用 `Reopen`（沖銷後更正）。
 - **營業稅申報**：401 的計算在 `VatReturn`，兩種申報檔的寫出與解讀在 `MediaFile`、`ReturnFile`，流程在 `VatReturnService`。產生的檔案內容保存在 `vat_return`，再次輸出時用保存的內容，不重新計算；標示已申報時會重新計算並比對，不同就要求重新產生。改動計算或寫檔後，`VatReturnServiceTests` 的案例 1、3、4、5 必須仍和 `docs/vat-filing/testdata/` 逐位元組相同。
 - **申報後的鎖定**：標示已申報會在同一個交易內建立結轉傳票，並由 `0004_vat_return.sql` 的觸發器鎖住該期憑證與傳票，只有從最近一期開始取消才能更正。晚收到的進項改到下一期申報。
+- **待辦與引導**：期限在 `TaxCalendar`，待辦與 8 個步驟的狀態在 `TaskService`。能由資料判斷的步驟不另外記錄，`task_step` 只存使用者標示的步驟。引導文字要寫明哪些步驟沒有實測過。
+- **提醒**：通知清單由 `ReminderPlan` 計算，`ReminderViewModel` 在開啟程式與 `Workspace.TasksChanged` 時全部重排；會影響期限或完成狀態的新操作都要觸發這個事件。使用 `EZACCOUNTING_DATA_DIR` 時不可呼叫系統通知，否則會取代正式資料的提醒。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。
-- **macOS 專屬功能**（鑰匙圈、通知等）：介面定義放在 `EzAccounting.Application`，實作放在 `EzAccounting.Desktop`。
+- **macOS 專屬功能**（鑰匙圈、通知等）：介面定義放在 `EzAccounting.Application`，實作放在 `EzAccounting.Desktop/Platform/`，並確認在 Windows 上會回報不能使用。
 
 `tests/EzAccounting.Tests/Rules/` 會自動檢查憲章規則，違反時測試失敗並指出檔案與行號。新增套件或專案參考時，要同時更新 `ProjectRules.cs` 的允許清單。
 
