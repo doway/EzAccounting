@@ -7,12 +7,12 @@
 - [x] plan：憲章檢查通過；PDF 中文輸出已實測
 - [x] tasks：11 項
 - [x] analyze：11 項需求都有對應工作，沒有違反憲章的項目
-- [ ] implement
+- [x] implement：T001～T010 完成
 - [ ] 升版、PR、合併
 
 ## 下一步
 
-1. implement：依 `tasks.md` 的順序。
+1. 升版 0.6.0.0，push 並建立 PR。
 
 ## 已定案的決策與原因
 

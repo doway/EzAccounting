@@ -131,6 +131,17 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
         Selected = Items.FirstOrDefault(row => row.Item.Id == selectId);
     }
 
+    /// <summary>從其他頁面開啟一張傳票。</summary>
+    public void ShowVoucher(string id)
+    {
+        if (Editor is not null)
+        {
+            throw new UserErrorException("傳票頁還有沒存檔的內容。請先到傳票頁存檔或取消，再開啟這張傳票。");
+        }
+
+        Show(id, null);
+    }
+
     [RelayCommand(CanExecute = nameof(CanStartNew))]
     private void New() => Try(() => Editor = new VoucherEditorViewModel(workspace));
 
@@ -203,7 +214,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
     }
 
     /// <summary>重新讀取清單並選取指定的傳票；不在目前月份時改看全部。</summary>
-    private void Show(string? id, string notice)
+    private void Show(string? id, string? notice)
     {
         Reload(id);
         if (id is not null && Selected is null)

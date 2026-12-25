@@ -8,6 +8,8 @@
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- 必須和 Avalonia 相依的版本相同 -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
   </ItemGroup>
   <ItemGroup Label="測試">
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />

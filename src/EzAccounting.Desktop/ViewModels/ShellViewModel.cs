@@ -12,10 +12,11 @@ public sealed partial class ShellViewModel : ObservableObject
         var reminders = new ReminderViewModel(workspace, scheduler, data.IsCustomLocation);
         Pages =
         [
-            new HomeViewModel(workspace, reminders, Open),
+            new HomeViewModel(workspace, reminders, Open, OpenReport),
             new VouchersViewModel(workspace),
             new DocumentsViewModel(workspace),
             new VatReturnViewModel(workspace),
+            new ReportsViewModel(workspace, OpenVoucher),
             new AccountsViewModel(workspace),
             new PeriodsViewModel(workspace),
             new CompanyViewModel(workspace, data),
@@ -53,6 +54,21 @@ public sealed partial class ShellViewModel : ObservableObject
                 SelectedPage = Pages.OfType<PeriodsViewModel>().Single();
                 break;
         }
+    }
+
+    private void OpenReport(ReportRequest request)
+    {
+        var reports = Pages.OfType<ReportsViewModel>().Single();
+        reports.ShowReport(request);
+        SelectedPage = reports;
+    }
+
+    /// <summary>從報表開啟傳票。傳票頁有沒存檔的內容時會失敗，並留在報表頁。</summary>
+    private void OpenVoucher(string id)
+    {
+        var vouchers = Pages.OfType<VouchersViewModel>().Single();
+        vouchers.ShowVoucher(id);
+        SelectedPage = vouchers;
     }
 
     partial void OnSelectedPageChanged(PageViewModel value)

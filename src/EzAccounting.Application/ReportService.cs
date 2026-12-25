@@ -58,12 +58,17 @@ public sealed record ReportLink(ReportRequest? Report, string? VoucherId);
 public sealed record ReportRow(ReportRowStyle Style, IReadOnlyList<ReportCell> Cells, ReportLink? Link = null);
 
 /// <summary>五種報表共用的表格。畫面、PDF 與 CSV 都由它產生，內容才會相同。</summary>
+/// <param name="FileName">匯出時建議的檔名，不含副檔名。</param>
 /// <param name="Imbalance">借貸不相等或不平衡的說明；正常時為 null。</param>
 public sealed record Report(
-    ReportRequest Request, string Title, string CompanyName, string PeriodText, IReadOnlyList<ReportColumn> Columns, IReadOnlyList<ReportRow> Rows,
+    ReportRequest Request, string FileName, string Title, string CompanyName, string PeriodText, IReadOnlyList<ReportColumn> Columns, IReadOnlyList<ReportRow> Rows,
     IReadOnlyList<string> Notes, string? Imbalance)
 {
     public const string UnitText = "單位：新臺幣元";
+
+    /// <summary>列在標題下方的科目，要往右縮排。</summary>
+    public bool IsIndented(ReportRow row) =>
+        row.Style == ReportRowStyle.Normal && Request.Kind is ReportKind.IncomeStatement or ReportKind.BalanceSheet;
 
     public static string Format(decimal amount) => amount.ToString("#,0.##", CultureInfo.InvariantCulture);
 }
@@ -145,7 +150,7 @@ public sealed class ReportService
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
         return new Report(
-            request, Titles[request.Kind], company.Name,
+            request, FileName(request), Titles[request.Kind], company.Name,
             request.Kind == ReportKind.BalanceSheet ? $"{range.To:yyyy-MM-dd}" : range.ToString(), columns, rows, Notes(request, range, company), imbalance);
     });
 
@@ -172,6 +177,13 @@ public sealed class ReportService
 
         static decimal Sum(IEnumerable<AccountAmount> items) => items.Sum(item => item.Amount);
     });
+
+    private string FileName(ReportRequest request)
+    {
+        var account = request is { Kind: ReportKind.GeneralLedger, AccountId: { } id }
+            ? "_" + _ledger.Accounts.List().Single(usage => usage.Account.Id == Ulid.Parse(id)).Account.Code : "";
+        return Titles[request.Kind] + account + "_" + request.From + (request.From == request.To ? "" : "_" + request.To);
+    }
 
     private sealed record DateRange(DateOnly From, DateOnly To)
     {
@@ -223,7 +235,7 @@ public sealed class ReportService
             notes.Add($"比較的期間早於帳務開始日 {company.OpenedOn:yyyy-MM-dd}，沒有資料的部分是 0。");
         }
 
-        if (request.Kind != ReportKind.Journal)
+        if (request.Kind is ReportKind.BalanceSheet or ReportKind.TrialBalance or ReportKind.GeneralLedger)
         {
             notes.Add("損益每年從 0 開始計算，以前年度的損益自動併入累積盈虧，不需要輸入年底結帳分錄。");
         }
@@ -252,7 +264,7 @@ public sealed class ReportService
         return (Compared(Months(range), Months(compared)), rows, null);
 
         static string Months(DateRange range) => range.From.Month == range.To.Month && range.From.Year == range.To.Year
-            ? $"{range.To:yyyy-MM}" : $"{range.From:yyyy-MM} 至 {range.To:yyyy-MM}";
+            ? $"{range.To.Year} 年 {range.To.Month} 月" : $"{range.From:yyyy-MM} 至 {range.To:yyyy-MM}";
     }
 
     private (IReadOnlyList<ReportColumn> Columns, IReadOnlyList<ReportRow> Rows, string? Imbalance) BalanceSheet(ReportRequest request, DateRange range)

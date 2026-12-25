@@ -19,9 +19,32 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="2*,5*" Margin="16,12" ColumnSpacing="16">
+  <Grid RowDefinitions="Auto,*" ColumnDefinitions="2*,5*" Margin="16,12" ColumnSpacing="16" RowSpacing="12">
 
-    <ListBox Name="TaskList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+    <StackPanel Grid.ColumnSpan="2" Spacing="4">
+      <ItemsControl Name="SummaryTiles" ItemsSource="{Binding Summary}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="local:SummaryTile">
+            <Button Name="SummaryButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,4" CommandParameter="{Binding}"
+                    Command="{Binding $parent[local:HomeView].((local:HomeViewModel)DataContext).OpenSummaryCommand}">
+              <StackPanel>
+                <TextBlock Classes="label" FontSize="12" Text="{Binding Name}" />
+                <!-- 金額很大時縮小，不可截斷 -->
+                <Viewbox HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly">
+                  <TextBlock Name="SummaryAmount" FontSize="16" FontWeight="SemiBold" Text="{Binding Amount}" />
+                </Viewbox>
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Name="SummaryNote" Classes="label" FontSize="12" TextWrapping="Wrap" Text="{Binding SummaryNote}" />
+    </StackPanel>
+
+    <ListBox Name="TaskList" Grid.Row="1" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemTemplate>
         <DataTemplate DataType="local:TaskRow">
@@ -35,7 +58,7 @@
       </ListBox.ItemTemplate>
     </ListBox>
 
-    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+    <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*">
       <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
       <ScrollViewer Name="TaskScroll" Grid.Row="1" Classes="page">
         <StackPanel Spacing="12">

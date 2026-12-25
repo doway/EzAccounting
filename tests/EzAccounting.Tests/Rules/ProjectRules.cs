@@ -29,7 +29,7 @@ internal static class ProjectRules
         ["Tax"] = [],
         ["Data"] = ["Microsoft.Data.Sqlite"],
         ["Application"] = [],
-        ["Desktop"] = ["Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "CommunityToolkit.Mvvm"],
+        ["Desktop"] = ["Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "CommunityToolkit.Mvvm", "SkiaSharp"],
     };
 
     private static readonly IReadOnlyDictionary<string, string> RequiredProperties = new Dictionary<string, string>

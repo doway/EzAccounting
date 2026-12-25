@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.ReportsView"
+             x:DataType="local:ReportsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#ReportList ListBoxItem">
+      <Setter Property="Padding" Value="8,0,16,0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="16,12" RowSpacing="8">
+
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <ComboBox Name="ReportKindBox" AutomationProperties.Name="報表" ItemsSource="{x:Static local:ReportsViewModel.Kinds}" SelectedItem="{Binding SelectedKind}"
+                DisplayMemberBinding="{Binding Name, DataType=local:ReportKindOption}" />
+      <ComboBox Name="PresetBox" AutomationProperties.Name="期間" PlaceholderText="自訂期間" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}"
+                DisplayMemberBinding="{Binding Name, DataType=app:ReportPreset}" />
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <ComboBox Name="FromBox" AutomationProperties.Name="開始月份" ItemsSource="{Binding Months}" SelectedItem="{Binding From}" />
+        <TextBlock Text="至" VerticalAlignment="Center" />
+        <ComboBox Name="ToBox" AutomationProperties.Name="結束月份" ItemsSource="{Binding Months}" SelectedItem="{Binding To}" />
+      </StackPanel>
+      <ComboBox Name="ComparisonBox" AutomationProperties.Name="比較" ItemsSource="{x:Static local:ReportsViewModel.Comparisons}" SelectedItem="{Binding SelectedComparison}"
+                DisplayMemberBinding="{Binding Name, DataType=local:ComparisonOption}" IsVisible="{Binding HasComparison}" />
+      <ComboBox Name="LedgerAccountBox" AutomationProperties.Name="科目" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" MaxWidth="260"
+                DisplayMemberBinding="{Binding Name, DataType=local:AccountOption}" IsVisible="{Binding HasAccount}" />
+      <Button Name="BackButton" Content="返回上一張報表" Command="{Binding BackCommand}" IsVisible="{Binding $self.IsEffectivelyEnabled}" />
+      <Button Name="PdfButton" Content="匯出 PDF…" Click="OnPdfClick" IsEnabled="{Binding HasReport}" />
+      <Button Name="CsvButton" Content="匯出 CSV…" Click="OnCsvClick" IsEnabled="{Binding HasReport}" />
+    </WrapPanel>
+
+    <Border Grid.Row="1" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+
+    <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding HasReport}">
+      <TextBlock Name="ReportDescription" TextWrapping="Wrap" Text="{Binding Description}" />
+      <Border Classes="card error" IsVisible="{Binding Report.Imbalance, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+        <SelectableTextBlock Name="ImbalanceText" Text="{Binding Report.Imbalance, FallbackValue=''}" />
+      </Border>
+      <TextBlock Name="ReportNotes" Classes="label" FontSize="12" TextWrapping="Wrap" Text="{Binding NoteText}" IsVisible="{Binding NoteText.Length}" />
+    </StackPanel>
+
+    <!-- 金額太長放不下時左右捲動；上下捲動由清單處理，只建立看得到的列 -->
+    <ScrollViewer Name="ReportScroll" Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasReport}">
+      <Grid RowDefinitions="Auto,*" MinWidth="{Binding Table.MinWidth, FallbackValue=0}">
+        <local:ReportRowView x:Name="ReportHeader" Margin="8,0,16,0" DataContext="{Binding Table.Header, FallbackValue={x:Null}}" />
+        <ListBox Name="ReportList" Grid.Row="1" Background="Transparent" ItemsSource="{Binding Table.Lines, FallbackValue={x:Null}}" SelectedItem="{Binding SelectedLine}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" Tapped="OnRowTapped" KeyDown="OnRowKeyDown">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="local:ReportLine"><local:ReportRowView /></DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
