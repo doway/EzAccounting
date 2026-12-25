@@ -54,6 +54,7 @@
                 <TextBlock Text="類別" />
                 <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding NewType}" DisplayMemberBinding="{Binding Name}" />
               </StackPanel>
+              <TextBlock Classes="label" TextWrapping="Wrap" Text="資產負債表依編號分類：11、12 開頭是流動資產，21、22 開頭是流動負債，其他資產與負債是非流動。" />
               <Button Name="AddAccountButton" Classes="accent" Content="新增" Command="{Binding AddCommand}" />
             </StackPanel>
           </Border>

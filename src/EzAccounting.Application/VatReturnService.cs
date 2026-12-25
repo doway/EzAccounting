@@ -412,21 +412,13 @@ public sealed class VatReturnService
         try
         {
             Directory.CreateDirectory(target);
-            Replace(Path.Combine(target, businessTaxId + ".TXT"), mediaFile);
-            Replace(Path.Combine(target, businessTaxId + ".TET_U"), returnFile);
+            OutputFile.Replace(Path.Combine(target, businessTaxId + ".TXT"), mediaFile);
+            OutputFile.Replace(Path.Combine(target, businessTaxId + ".TET_U"), returnFile);
             return target;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new UserErrorException("無法寫入申報檔。請確認資料夾可以寫入、磁碟空間足夠，再重新輸出。", exception);
-        }
-
-        // 先寫到暫存檔再換名，中途失敗時不會留下只有一半的申報檔
-        static void Replace(string path, byte[] content)
-        {
-            var temporary = path + ".tmp";
-            File.WriteAllBytes(temporary, content);
-            File.Move(temporary, path, overwrite: true);
         }
     }
 

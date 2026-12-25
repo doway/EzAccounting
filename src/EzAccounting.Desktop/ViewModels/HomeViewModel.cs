@@ -44,15 +44,26 @@ public sealed record StepRow(GuideStep Step)
     };
 }
 
-/// <summary>待辦：稅務期限，以及每一期營業稅的申報引導。</summary>
+/// <summary>上方概況的一格，點選後看明細。</summary>
+public sealed record SummaryTile(string Name, string Amount, Action Open);
+
+/// <summary>待辦：公司概況、稅務期限，以及每一期營業稅的申報引導。</summary>
 /// <param name="open">前往操作的頁面並選好期別。</param>
-public sealed partial class HomeViewModel(Workspace workspace, ReminderViewModel reminders, Action<GuidePage, string> open) : PageViewModel
+/// <param name="openReport">開啟一張報表。</param>
+public sealed partial class HomeViewModel(
+    Workspace workspace, ReminderViewModel reminders, Action<GuidePage, string> open, Action<ReportRequest> openReport) : PageViewModel
 {
     public override string Title => "待辦";
 
     public ReminderViewModel Reminders => reminders;
 
     public ObservableCollection<TaskRow> Items { get; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SummaryTile> Summary { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string SummaryNote { get; private set; } = "";
 
     [ObservableProperty]
     public partial TaskRow? Selected { get; set; }
@@ -69,7 +80,11 @@ public sealed partial class HomeViewModel(Workspace workspace, ReminderViewModel
 
     public IReadOnlyList<StepRow> Steps => [.. (Detail?.Steps ?? []).Select(step => new StepRow(step))];
 
-    public override void Refresh() => Try(() => Reload(Selected?.Item.Id));
+    public override void Refresh() => Try(() =>
+    {
+        Reload(Selected?.Item.Id);
+        LoadSummary();
+    });
 
     partial void OnSelectedChanged(TaskRow? value)
     {
@@ -92,6 +107,22 @@ public sealed partial class HomeViewModel(Workspace workspace, ReminderViewModel
 
         Selected = Items.FirstOrDefault(row => row.Item.Id == id) ?? Items.FirstOrDefault();
     }
+
+    private void LoadSummary()
+    {
+        var summary = workspace.Reports.Summary();
+        Summary =
+        [
+            new("收入", InputText.Of(summary.Income), () => openReport(summary.Profit)),
+            new("支出", InputText.Of(summary.Expense), () => openReport(summary.Profit)),
+            new(summary.VatName, InputText.Of(summary.Vat), () => open(GuidePage.VatReturn, summary.VatPeriod)),
+            new("銀行餘額", InputText.Of(summary.BankBalance), () => openReport(summary.Bank)),
+        ];
+        SummaryNote = $"{summary.PeriodName}，只計已過帳的傳票；預估營業稅另含還沒過帳的憑證。";
+    }
+
+    [RelayCommand]
+    private static void OpenSummary(SummaryTile tile) => tile.Open();
 
     private void Load(string id)
     {
@@ -142,6 +173,7 @@ public sealed partial class HomeViewModel(Workspace workspace, ReminderViewModel
         var id = Detail!.Item.Id;
         action();
         Reload(id);
+        LoadSummary();
         Notice = notice;
     }
 }

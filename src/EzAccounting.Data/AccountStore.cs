@@ -73,7 +73,8 @@ public sealed class AccountStore
         ("$id", account.Id), ("$code", account.Code), ("$name", account.Name), ("$type", TypeCodes[account.Type]),
         ("$role", account.Role), ("$active", account.IsActive));
 
-    private static Account Read(SqliteDataReader reader) => new(
+    /// <summary>依 id、code、name、type、role、is_active 的順序讀取前 6 欄。</summary>
+    internal static Account Read(SqliteDataReader reader) => new(
         reader.GetUlid(0), reader.GetString(1), reader.GetString(2), Types[reader.GetString(3)], reader.GetStringOrNull(4), reader.GetBoolean(5));
 
     private static void EnsureFound(int affected)

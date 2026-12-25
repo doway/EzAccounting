@@ -25,6 +25,26 @@ internal static class FilePicker
         return [.. files.Select(file => file.TryGetLocalPath()).OfType<string>()];
     }
 
+    /// <param name="extension">不含句點的副檔名。</param>
+    /// <returns>要存檔的路徑；取消時為 null。</returns>
+    public static async Task<string?> PickSaveFileAsync(this Control control, string title, string typeName, string extension, string suggestedName)
+    {
+        if (TopLevel.GetTopLevel(control) is not { } window)
+        {
+            return null;
+        }
+
+        var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = extension,
+            ShowOverwritePrompt = true,
+            FileTypeChoices = [new FilePickerFileType(typeName) { Patterns = ["*." + extension] }],
+        });
+        return file?.TryGetLocalPath();
+    }
+
     /// <returns>選取的資料夾路徑；取消時為 null。</returns>
     public static async Task<string?> PickFolderAsync(this Control control, string title) =>
         TopLevel.GetTopLevel(control) is { } window
