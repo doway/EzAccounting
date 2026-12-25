@@ -1,50 +1,80 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# EzAccounting 憲章
 
-## Core Principles
+## 核心原則
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. 主鍵由應用程式以 ULID 產生（不可妥協）
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- 所有 `uniqueidentifier` 主鍵 MUST 由應用程式產生 ULID，轉換為 GUID 後以參數傳入 stored
+  procedure 寫入。
+- MUST NOT 使用 `NEWID()`、`NEWSEQUENTIALID()`、`Guid.NewGuid()` 或 `Guid.CreateVersion7()`
+  產生主鍵；資料表 MUST NOT 以 `DEFAULT` 條件約束自動產生 GUID。
+- ULID 轉 GUID MUST 依 SQL Server 的 `uniqueidentifier` 比較順序重排位元組：ULID 的第 `i`
+  個位元組（big-endian，`i` 由 0 起）放入 GUID 位元組陣列的 `order[i]` 位置，
+  `order = {10,11,12,13,14,15,8,9,6,7,4,5,0,1,2,3}`。
+- MUST NOT 直接使用函式庫預設的 `ToGuid()` 或 `new Guid(bytes)` 轉換。
+- 轉換邏輯 MUST 只有一份共用實作，並以測試驗證：依時間遞增的 ULID，轉換後以 `SqlGuid`
+  比較仍嚴格遞增。
+- 同一行程在同一毫秒內產生的 ULID SHOULD 單調遞增。
+- 對外公開的權杖（例如分享連結的金鑰）MUST 使用密碼學亂數，MUST NOT 使用 ULID 主鍵，
+  因為 ULID 含時間戳記且可能被推測。
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**理由：** 避免主鍵索引破碎。SQL Server 比較 `uniqueidentifier` 時以最後 6 個位元組為最高位，
+若直接轉換，ULID 的時間戳記會落在低位，索引順序等同隨機。
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. 資料庫存取僅限 stored procedure（不可妥協）
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- 應用程式所有資料庫操作 MUST 透過 stored procedure（`CommandType.StoredProcedure`）與參數。
+- 程式內 MUST NOT 撰寫 inline SQL，MUST NOT 直接讀寫任何 table 或 view。
+- 資料存取 MUST 使用 ADO.NET 或 Dapper；MUST NOT 使用 EF Core（含 LINQ 查詢、`FromSql` 與
+  Migrations）。
+- 會自行存取資料表的套件（例如 Hangfire、ASP.NET Core Identity 的 EF store）MUST NOT 引入。
+- 正式機的應用程式資料庫帳號 MUST 只取得 stored procedure 所在 schema 的 `EXECUTE` 權限；
+  MUST NOT 有任何 table 或 view 權限，也 MUST NOT 加入 `db_datareader`、`db_datawriter`、
+  `db_owner` 等角色。
+- Stored procedure 與資料表的 schema MUST 同一擁有者（ownership chaining）；stored procedure
+  內 MUST NOT 使用動態 SQL，否則會要求呼叫者具備資料表權限。
+- 結構與 stored procedure 的變更 MUST 以版本控管的 `.sql` 腳本管理，並由獨立的部署帳號執行，
+  不得由應用程式帳號執行。
+- 備份等維運作業 MUST 使用獨立帳號，MUST NOT 擴大應用程式帳號的權限。
+- 開發與整合測試 MUST 使用同樣只有 `EXECUTE` 權限的帳號連線。
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+**理由：** 將資料庫權限降到最低，應用程式帳號即使外洩也看不到任何資料表；開發時就用相同權限，
+違規才不會到正式機才被發現。
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+## 技術與部署限制
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- 後端採用 ASP.NET Core（.NET 10）；資料庫為 Azure SQL（Docker，`mcr.microsoft.com/azure-sql-edge`）。
+- 所有服務架設於自有 Mac，不部署到 Azure 雲端；檔案直接存放在本機磁碟目錄。
+- 背景工作由獨立的命令列專案搭配 `launchd` 執行，不使用 Hangfire、訊息代理或常駐 worker。
+- 文件、issue 工單與回覆一律使用繁體中文（zh-TW）；圖表一律使用 mermaid。
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+## 開發流程與品質關卡
 
-## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+- 大功能 MUST 依 Spec Kit 流程：specify → clarify → plan → tasks → analyze → implement。
+  使用者指定走 SDD 的一律視為大功能。
+- 小功能與 bug fix 開 issue 與分支即可，不必建立 `specs/` 目錄，但仍 MUST 遵守本憲章的原則與
+  以下品質關卡。
+- 使用者下 `/speckit-specify` 後，AI 代理 MUST 自行做完整條流程直到建立 PR，各步驟間不請示；
+  clarify 一律採最佳建議並記錄於 `clarify-log.md`。每步 commit 並更新 `handoff.md`，全部完成
+  才 push。
+- 其他 Agent 交辦的工作 MUST 先建 issue，之後可自行走流程，但 push 與建立 PR 前 MUST 先經使用者同意。
+- 遇到無法自行解決的阻礙 MUST 停止回報，不得 push 未完成的工作。修法會改變已定案行為時 MUST
+  先提方案等使用者選擇。部署、刪除資料等對外或不可逆的操作 MUST 先問使用者。
+- 建立 PR 前 MUST 建置 0 錯誤、0 警告，相關測試通過，並以獨立 commit 升版。程式、測試與升版 MUST
+  在建立 PR 前到齊，之後只補推文件。
+- PR 的 approve 與 merge MUST 由使用者決定。
+- 每份 plan MUST 通過憲章檢查；違反原則 I 或 II 的設計不得進入實作。
+- Code review MUST 確認：沒有資料庫端或隨機方式產生的主鍵、沒有 inline SQL、新的資料操作都有
+  對應的 stored procedure 腳本。
+- 以上流程的操作細節見 `CLAUDE.md`。
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+## 治理
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+- 優先順序：使用者的最新決定 → 本憲章 → 規格與其他文件及慣例。前後衝突時以前者為準。
+- 使用者的決定與本憲章牴觸時，MUST 同時修訂本憲章，不可只改程式或其他文件。
+- 修訂 MUST 經使用者同意，並更新版本號與修訂日期。
+- 版本規則：移除或重新定義原則為 MAJOR；新增原則或章節為 MINOR；文字澄清為 PATCH。
+- 本憲章以 PageSnap 憲章 v1.2.0 為底本，暫時沿用。會計領域原則（金額精度、借貸平衡、帳務紀錄的
+  更正方式、稅務規則）尚未訂定，待使用者決定後以修訂方式加入。
+
+**版本**: 1.0.0 | **制定日期**: 2026-12-25 | **最後修訂**: 2026-12-25
