@@ -5,13 +5,13 @@
 - [x] specify：規格完成，沒有待釐清標記
 - [x] clarify：兩輪共 9 題，見 `clarify-log.md`
 - [x] plan：見 `plan.md`、`research.md`；憲章檢查通過
-- [ ] tasks
+- [x] tasks：31 項，見 `tasks.md`
 - [ ] analyze
 - [ ] implement
 
 ## 下一步
 
-執行 tasks，拆出實作工作。
+執行 analyze，核對規格、計畫與工作清單是否一致。
 
 ## 已定案的決策與原因
 
