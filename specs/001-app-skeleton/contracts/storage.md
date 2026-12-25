@@ -20,7 +20,7 @@
 ## 資料表
 
 - 必須是 `STRICT`。（自動檢查）
-- 主鍵只有一欄，型別 `BLOB`、`NOT NULL`，並有 `CHECK (length(欄位) = 16)`；不可有 `DEFAULT`。（自動檢查）
+- 主鍵只有一欄，型別 `BLOB`，並有 `CHECK (length(欄位) = 16)`；不可有 `DEFAULT`。（自動檢查；STRICT 資料表的主鍵一定不可為 NULL）
 - 不可使用 `AUTOINCREMENT` 與 `randomblob()`。（自動檢查）
 - 不可有 `REAL` 或 `ANY` 型別的欄位。（自動檢查）
 - 金額欄位用 `INTEGER` 存最小單位，並另外存幣別代碼。

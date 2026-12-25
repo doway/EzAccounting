@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>EzAccounting</string>
+  <key>CFBundleDisplayName</key>
+  <string>EzAccounting</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.doway.ezaccounting</string>
+  <!-- 必須等於 EzAccounting.Desktop.csproj 的 AssemblyName -->
+  <key>CFBundleExecutable</key>
+  <string>EzAccounting</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <!-- 版本號由 scripts/build-app.sh 填入 -->
+  <key>CFBundleShortVersionString</key>
+  <string>0.0.0</string>
+  <key>CFBundleVersion</key>
+  <string>0.0.0</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh-Hant</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>zh-Hant</string>
+  </array>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.finance</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>14.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>

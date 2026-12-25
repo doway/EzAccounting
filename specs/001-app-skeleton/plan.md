@@ -36,7 +36,7 @@
 | I. 不可由資料庫產生主鍵 | 測試查詢實際建立的資料庫結構，檢查型別、預設值與長度限制；腳本不得出現 `AUTOINCREMENT`、`randomblob()` | 通過 |
 | I. 同毫秒單調遞增（SHOULD） | 時間沒有前進時改用上一個值加 1 | 通過 |
 | I. 公開權杖不可用 ULID | 本功能沒有公開權杖 | 不適用 |
-| II. SQL 集中於資料存取層 | SQL 只出現在 `EzAccounting.Data`；其他專案沒有 SQLite 套件，也拿不到間接參考。測試檢查 | 通過 |
+| II. SQL 集中於資料存取層 | SQL 只出現在 `EzAccounting.Data`；其他專案編譯時看不到 SQLite 型別（專案間接參考已停用，套件以 `PrivateAssets` 擋下）。測試檢查 | 通過 |
 | II. SQL 全部參數化 | 測試檢查資料存取層的 SQL 沒有字串內插或拼接 | 通過 |
 | II. 只用 ADO.NET 或 Dapper | 使用 `Microsoft.Data.Sqlite`；套件採允許清單 | 通過 |
 | II. 結構變更以 `.sql` 腳本管理 | `Migrations/NNNN_名稱.sql`，內嵌於程式並比對指紋 | 通過 |
@@ -72,7 +72,7 @@ Directory.Build.props            # 共同設定：警告視為錯誤、禁用間
 Directory.Build.targets          # 關閉 Avalonia 建置遙測
 Directory.Packages.props         # 集中管理套件版本
 src/
-├── Directory.Build.props        # 產品版本號（四段）
+├── Directory.Build.props        # 產品版本號（四段），並匯入根目錄設定
 ├── EzAccounting.Core/           # 會計核心：Ulid、Currency、MinorUnits
 ├── EzAccounting.Tax/            # 稅務模組：目前沒有內容
 ├── EzAccounting.Data/           # 資料存取層：DatabaseInitializer、Migrations/*.sql

@@ -40,8 +40,8 @@
 
 - [X] T010 [US1] 建立 `src/EzAccounting.Desktop/Program.cs`、`App.axaml`、`App.axaml.cs`：跟隨系統外觀、選單與文字框右鍵選單使用繁體中文
 - [X] T011 [US1] 建立 `src/EzAccounting.Desktop/MainWindow.axaml`、`MainWindow.axaml.cs`、`MainWindowViewModel.cs`：載入中、就緒、失敗三種畫面，以及不儲存內容的中文輸入測試欄
-- [ ] T012 [P] [US1] 建立 `packaging/macos/Info.plist` 與圖示 `packaging/macos/AppIcon.icns`（產生程式 `packaging/macos/make-icon.swift`）
-- [ ] T013 [US1] 建立 `scripts/build-app.sh`：self-contained 發佈、組成 bundle、逐一臨時簽章並驗證，輸出 `artifacts/EzAccounting.app`
+- [X] T012 [P] [US1] 建立 `packaging/macos/Info.plist` 與圖示 `packaging/macos/AppIcon.icns`（產生程式 `packaging/macos/make-icon.swift`）
+- [X] T013 [US1] 建立 `scripts/build-app.sh`：self-contained 發佈、組成 bundle、逐一臨時簽章並驗證，輸出 `artifacts/EzAccounting.app`
 
 **檢查點**：`.app` 可以雙擊開啟。若 Avalonia 有無法接受的問題，在此停止並回報。
 
@@ -112,13 +112,13 @@
 
 **獨立測試**：執行 `scripts/build-windows.sh`，兩種版本都是 0 錯誤、0 警告。
 
-- [ ] T028 [US5] 建立 `scripts/build-windows.sh`：平行建置 `win-arm64` 與 `win-x64`，任一有錯誤或警告就失敗
+- [X] T028 [US5] 建立 `scripts/build-windows.sh`：平行建置 `win-arm64` 與 `win-x64`，任一有錯誤或警告就失敗
 
 ---
 
 ## 階段 8：收尾
 
-- [ ] T029 更新 `CLAUDE.md`：以實際的建置、執行、測試、單一測試、打包指令與架構說明取代「目前狀態」的過時內容
+- [X] T029 更新 `CLAUDE.md`：以實際的建置、執行、測試、單一測試、打包指令與架構說明取代「目前狀態」的過時內容
 - [ ] T030 依 quickstart.md 執行全部自動驗證與實機驗證，並量測啟動時間（SC-001）；指令逐一照 `CLAUDE.md` 的文字執行，確認不需要其他說明（SC-008）。結果記入 `specs/001-app-skeleton/handoff.md`
 - [ ] T031 以獨立 commit 將 `src/Directory.Build.props` 升版為 0.1.0.0，push 並建立 PR
 

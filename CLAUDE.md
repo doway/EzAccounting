@@ -10,14 +10,61 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-此 repo 尚無任何應用程式原始碼，只有基本文件與 Spec Kit 骨架。目前沒有專案檔，也沒有建置、lint 或測試指令，更沒有既定架構，請勿假設它們存在。
+專案骨架已完成（issue #3），還沒有任何會計或稅務功能，下一步見 PRD 的子 issue。
 
-- **技術棧**：.NET 10 與 SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。介面框架暫定 Avalonia，尚未實測。限制見 `.specify/memory/constitution.md`。
-- **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。
+- **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
+- **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
 - **會計原則**：見憲章原則 III～V。稅務規則（例如營業稅、統一發票）尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
-建立第一個專案後，請更新本檔：以實際的建置、執行、測試（含執行單一測試）指令與整體架構說明，取代本節。
+## 常用指令
+
+需要 .NET SDK 10.0.4xx；打包另外需要 Xcode Command Line Tools。以下都在 repo 根目錄執行。
+
+```bash
+dotnet build                                              # 建置，必須 0 錯誤、0 警告
+dotnet test                                               # 全部測試
+dotnet test --filter "FullyQualifiedName~UlidTests"       # 單一測試類別
+dotnet test --filter "FullyQualifiedName~UlidTests.系統時間倒退時仍然遞增"   # 單一測試
+scripts/build-app.sh                                      # 打包成 artifacts/EzAccounting.app
+scripts/build-windows.sh                                  # 確認 win-arm64、win-x64 可建置
+
+# 執行。開發時一定要指定測試用的資料位置，否則會建立或升級使用者的正式資料庫
+EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccounting.Desktop
+open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccounting.app
+```
+
+正式資料在 `~/Library/Application Support/EzAccounting`，升級前的備份在其中的 `Backups`。
+
+## 架構
+
+```mermaid
+flowchart TD
+    D[EzAccounting.Desktop<br/>介面] --> A[EzAccounting.Application<br/>應用服務]
+    A --> C[EzAccounting.Core<br/>會計核心]
+    A --> T[EzAccounting.Tax<br/>稅務模組]
+    A --> S[EzAccounting.Data<br/>資料存取層]
+    T --> C
+    S --> C
+```
+
+- 只能依箭頭方向參考。會計核心不知道資料怎麼存，兩者由應用服務串接。
+- **啟動流程**：視窗先出現，再由 `StartupService` 於背景呼叫 `DatabaseInitializer` 檢查、備份並升級資料庫；失敗時轉成中文說明，使用者可以重試。
+- **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
+- **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。
+- **macOS 專屬功能**（鑰匙圈、通知等）：介面定義放在 `EzAccounting.Application`，實作放在 `EzAccounting.Desktop`。
+
+`tests/EzAccounting.Tests/Rules/` 會自動檢查憲章規則，違反時測試失敗並指出檔案與行號。新增套件或專案參考時，要同時更新 `ProjectRules.cs` 的允許清單。
+
+## 新增資料表
+
+在 `src/EzAccounting.Data/Migrations/` 新增下一個編號的 `NNNN_小寫英文名稱.sql`，規則見 `specs/001-app-skeleton/contracts/storage.md`。**已合併到 `main` 的腳本不可修改**，既有資料庫會因為指紋不符而拒絕開啟。
+
+## 容易踩到的問題
+
+- `SqliteCommand.ExecuteNonQuery()` 執行多個語句時，只要其中一句回傳資料列，後面語句的錯誤就會被默默忽略。多語句的 SQL 要逐一讀完每個結果，做法見 `DatabaseInitializer.ExecuteScript`。
+- 在 `EzAccounting.Desktop` 內，`Application` 會被解讀成命名空間，要寫 `Avalonia.Application`。
+- `src/Directory.Build.props` 必須明確匯入根目錄的同名檔案，否則產品專案會失去「警告視為錯誤」等設定。
 
 ## 開發流程：從 issue 到 PR
 

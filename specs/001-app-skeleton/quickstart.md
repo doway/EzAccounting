@@ -21,7 +21,7 @@ macOS（Apple Silicon）、.NET SDK 10.0.4xx。打包另外需要 Xcode Command 
 先指定測試用的資料位置，避免碰到正式資料：
 
 ```bash
-open --env EZACCOUNTING_DATA_DIR=/tmp/ezacc-check artifacts/EzAccounting.app
+open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccounting.app
 ```
 
 | # | 操作 | 預期結果 |
