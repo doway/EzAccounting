@@ -4,6 +4,7 @@ using EzAccounting.Application;
 using EzAccounting.Data;
 using EzAccounting.Desktop;
 using EzAccounting.Tests.Tax;
+using DocumentType = EzAccounting.Core.DocumentType;
 
 namespace EzAccounting.Tests.Desktop;
 
@@ -39,6 +40,7 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
         page.Attachments!.Add([file, MediaFileTests.CasePath("case1_ok")]);
         Settle(window);
         Assert.Contains("只能附加", Find<SelectableTextBlock>(window, "AttachmentError").Text);
+        Assert.Contains("附件 1", page.Selected!.Status);
         Click(window, "PostDocumentButton");
         Assert.Equal("傳票 2026-0001", Find<TextBlock>(window, "DocumentVoucher").Text);
 
@@ -119,7 +121,7 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
     {
         var window = await OpenDocumentsAsync();
         var page = Page<DocumentsViewModel>(window);
-        await AddPostedAsync(window);
+        AddPosted(window);
 
         Click(window, "EditDocumentButton");
         Assert.True(Find<TextBlock>(window, "LockedText").IsVisible);
@@ -157,6 +159,176 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
         Assert.Equal("已移除", Assert.Single(page.Items).Item.StatusName);
         Assert.False(page.CanEdit);
         Assert.False(page.Attachments!.CanChange);
+    }
+
+    /// <summary>報稅時輸入的多半是上一期的發票，期別沒有跟著日期改變就會漏報進項。</summary>
+    [AvaloniaFact]
+    public async Task 申報期別跟著憑證日期改變而且保留刻意延後的選擇()
+    {
+        var window = await OpenDocumentsAsync();
+        var page = Page<DocumentsViewModel>(window);
+        Click(window, "NewDocumentButton");
+        Assert.Equal("2026-12", page.Editor!.FilingPeriod?.Code);
+        page.Editor.Date = new DateTime(2026, 9, 20);
+        Settle(window);
+        Assert.Equal("2026-10", page.Editor.FilingPeriod?.Code);
+        Type(window, "NumberBox", "AB00000001");
+        Type(window, "CounterpartTaxIdBox", Documents.Other);
+        Type(window, "DocumentAmountBox", "1000");
+        Click(window, "SaveDocumentButton");
+        Assert.Contains(new DetailField("申報期別", "2026 年 9–10 月"), page.Detail!.Fields);
+
+        Click(window, "EditDocumentButton");
+        page.Editor!.FilingPeriod = page.Editor.PeriodChoices.Single(choice => choice.Code == "2026-12");
+        page.Editor.Date = new DateTime(2026, 9, 21);
+        Settle(window);
+        Assert.Equal("2026-12", page.Editor.FilingPeriod?.Code);
+        Click(window, "SaveDocumentButton");
+        Assert.Equal(("2026-12", new DateOnly(2026, 9, 21)), (page.Detail!.Input.FilingPeriod, page.Detail.Input.IssuedOn!.Value));
+
+        // 換成銷項後只能在當期申報
+        Click(window, "EditDocumentButton");
+        page.Editor!.SelectedType = DocumentEditorViewModel.Types.Single(type => type.Code == "35");
+        Settle(window);
+        Assert.Equal("2026-10", page.Editor.FilingPeriod?.Code);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("case1_ok")]
+    [InlineData("case2_bad")]
+    [InlineData("case3_carry")]
+    [InlineData("case5_foreign")]
+    [InlineData("case6_map")]
+    [InlineData("case7_mismatch")]
+    public async Task 開啟匯入的憑證後原樣儲存不會改變內容(string name)
+    {
+        var window = await OpenDocumentsAsync();
+        var page = Page<DocumentsViewModel>(window);
+        page.PreviewImport(MediaFileTests.CasePath(name));
+        page.ConfirmImportCommand.Execute(null);
+        Assert.NotEmpty(page.Items);
+        AssertUnchangedAfterSaving(window);
+    }
+
+    [AvaloniaFact]
+    public async Task 開啟每一種憑證後原樣儲存不會改變內容()
+    {
+        var window = await OpenDocumentsAsync();
+        var page = Page<DocumentsViewModel>(window);
+        var sequence = 10_000_000;
+        var documents = OpenWorkspace().Documents;
+        foreach (var type in DocumentService.Types)
+        {
+            var document = Documents.Of(DocumentType.FromCode(type.Code));
+            var accounts = documents.Accounts(type.Code);
+            documents.Save(null, new DocumentInput
+            {
+                Type = type.Code, Number = document.Number.StartsWith("AB", StringComparison.Ordinal) ? $"AB{sequence++}" : document.Number,
+                IssuedOn = document.IssuedOn, CounterpartTaxId = document.CounterpartTaxId ?? "", CounterpartName = "某公司",
+                Amount = document.Amount, Tax = document.Tax, Description = "說明",
+                AccountId = accounts.Purposes[^1].Id, SettlementAccountId = accounts.Settlements[^1].Id,
+            });
+        }
+
+        // 特別的內容：固定資產、不可扣抵、只填含稅總額、稅額有尾差、零稅率、免稅、作廢與連續發票
+        var purchase = new DocumentInput { Type = "21", IssuedOn = new DateOnly(2026, 9, 15), CounterpartTaxId = Documents.Other, Amount = 1_000, Tax = 50 };
+        var sale = new DocumentInput { Type = "35", IssuedOn = new DateOnly(2026, 9, 15), Amount = 1_000 };
+        DocumentInput[] inputs =
+        [
+            purchase with { Number = "CD00000001", IsFixedAsset = true, FilingPeriod = "2026-12" },
+            purchase with { Number = "CD00000002", NonDeductible = "Entertainment" },
+            purchase with { Number = "CD00000003", Tax = 49 },
+            purchase with { Number = "CD00000004", Treatment = "Exempt", Tax = 0 },
+            purchase with { Type = "22", Number = "Z999", Tax = 0 },
+            sale with { Number = "EF00000001", Treatment = "ZeroRated", Customs = DocumentService.CustomsChoices[^1].Code },
+            sale with { Number = "EF00000002", Treatment = "Void", Amount = 0 },
+            sale with { Number = "EF00000003", NumberEnd = "00000009" },
+            sale with { Number = "EF00000010", NumberEnd = "00000050", Treatment = "Unused", Amount = 0 },
+        ];
+        foreach (var input in inputs)
+        {
+            documents.Save(null, input);
+        }
+
+        page.Refresh();
+        AssertUnchangedAfterSaving(window);
+
+        // 全部過帳後，開啟再儲存也不會被拒絕
+        documents.PostDrafts(page.Items.Select(row => row.Item.Id));
+        page.Refresh();
+        Assert.Contains(page.Items, row => row.Item.StatusName == "已過帳");
+        AssertUnchangedAfterSaving(window);
+    }
+
+    [AvaloniaFact]
+    public async Task 科目停用後修改其他欄位不會遺失分類()
+    {
+        var window = await OpenDocumentsAsync();
+        var page = Page<DocumentsViewModel>(window);
+        AddPosted(window);
+        Click(window, "NewDocumentButton");
+        Type(window, "NumberBox", "AB00000002");
+        Type(window, "CounterpartTaxIdBox", Documents.Other);
+        Type(window, "DocumentAmountBox", "1000");
+        Click(window, "SaveDocumentButton");
+        Assert.Equal("草稿", page.Detail!.StatusName);
+        var workspace = OpenWorkspace();
+        var stationery = workspace.Accounts.List().Single(account => account.Code == "6113");
+        workspace.Accounts.SetActive(stationery.Id, false);
+
+        foreach (var row in page.Items.ToList())
+        {
+            page.Selected = page.Items.Single(item => item.Item.Id == row.Item.Id);
+            var before = page.Detail!.Input;
+            Assert.Equal(stationery.Id, before.AccountId);
+            Click(window, "EditDocumentButton");
+            Assert.Equal("6113 文具用品（已停用）", page.Editor!.Purpose?.Display);
+            Type(window, "CounterpartNameBox", "新名稱");
+            Click(window, "SaveDocumentButton");
+
+            // 已過帳的可以只改名稱；草稿不能再用停用的科目，但要說明原因並保留輸入
+            if (page.Editor is { } editor)
+            {
+                Assert.Contains("停用", page.Error);
+                Assert.Equal(stationery.Id, editor.Purpose?.Id);
+                Click(window, "CancelDocumentButton");
+                Assert.Equal(before, page.Detail!.Input);
+            }
+            else
+            {
+                Assert.Equal(before with { CounterpartName = "新名稱" }, page.Detail!.Input);
+            }
+        }
+
+        Assert.Contains(page.Items, row => row.Item.StatusName == "已過帳" && row.Heading == "新名稱");
+    }
+
+    [AvaloniaFact]
+    public async Task 改變種類後不會留下看不到的欄位內容()
+    {
+        var window = await OpenDocumentsAsync();
+        var page = Page<DocumentsViewModel>(window);
+        Click(window, "NewDocumentButton");
+        var editor = page.Editor!;
+        editor.Date = new DateTime(2026, 9, 15);
+        Type(window, "NumberBox", "AB00000001");
+        Type(window, "CounterpartTaxIdBox", Documents.Other);
+        Type(window, "DocumentAmountBox", "1000");
+        editor.IsFixedAsset = true;
+        editor.NonDeductible = DocumentEditorViewModel.NonDeductibleChoices.Single(choice => choice.Code == "Entertainment");
+        editor.SelectedType = DocumentEditorViewModel.Types.Single(type => type.Code == "35");
+        editor.Treatment = editor.TreatmentChoices.Single(choice => choice.Code == "ZeroRated");
+        editor.Customs = DocumentEditorViewModel.CustomsChoices[^1];
+        editor.Treatment = editor.TreatmentChoices.Single(choice => choice.Code == "Taxable");
+        Click(window, "SaveDocumentButton");
+        Assert.Equal(("", false, ""), (page.Detail!.Input.Customs, page.Detail.Input.IsFixedAsset, page.Detail.Input.NonDeductible));
+
+        Click(window, "EditDocumentButton");
+        page.Editor!.Amount = "不是數字";
+        page.Editor.Treatment = page.Editor.TreatmentChoices.Single(choice => choice.Code == "Void");
+        Click(window, "SaveDocumentButton");
+        Assert.Null(page.Error);
+        Assert.Equal(("作廢", 0m, 0m, ""), (page.Detail!.StatusName, page.Detail.Input.Amount, page.Detail.Input.Tax, page.Detail.Input.CounterpartTaxId));
     }
 
     [AvaloniaFact]
@@ -268,7 +440,7 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
         return (T)shell.SelectedPage;
     }
 
-    private static Task AddPostedAsync(MainWindow window)
+    private static void AddPosted(MainWindow window)
     {
         Click(window, "NewDocumentButton");
         Type(window, "NumberBox", "AB00000001");
@@ -278,6 +450,23 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
         Choose(window, "SettlementBox", "1113 銀行存款");
         Click(window, "SaveDocumentButton");
         Click(window, "PostDocumentButton");
-        return Task.CompletedTask;
+    }
+
+    /// <summary>逐一開啟、不做任何修改就儲存，內容、狀態與傳票都必須和原本相同。</summary>
+    private static void AssertUnchangedAfterSaving(MainWindow window)
+    {
+        var page = Page<DocumentsViewModel>(window);
+        foreach (var id in page.Items.Where(row => !row.Item.IsRemoved).Select(row => row.Item.Id).ToList())
+        {
+            page.Selected = page.Items.Single(row => row.Item.Id == id);
+            var before = page.Detail!;
+            page.EditCommand.Execute(null);
+            Settle(window);
+            page.SaveCommand.Execute(null);
+            Settle(window);
+
+            Assert.True(page.Error is null, $"{before.Input.Type} {before.Input.Number}：{page.Error}");
+            Assert.Equal((before.Input, before.StatusName, before.VoucherNumber), (page.Detail!.Input, page.Detail.StatusName, page.Detail.VoucherNumber));
+        }
     }
 }

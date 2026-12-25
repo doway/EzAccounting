@@ -138,19 +138,28 @@ public sealed class DocumentService
         _ledger.Documents.List().Select(stored => stored.Document.FilingPeriod)
             .Append(FilingPeriods.Of(AccountingMonth.Of(Today))).Distinct().OrderDescending().Select(ToChoice).ToList());
 
-    public DocumentAccounts Accounts(string type)
+    /// <param name="accountId">已經選取的用途。科目停用後仍會列出，避免修改其他欄位時遺失原本的分類。</param>
+    /// <param name="settlementAccountId">已經選取的收付方式，規則相同。</param>
+    public DocumentAccounts Accounts(string type, string accountId = "", string settlementAccountId = "") => UserErrorException.Translate(() =>
     {
         var found = DocumentType.FromCode(type);
         var choices = new VoucherService(_ledger, _timeProvider).Choices(found.IsPurchase ? EntryMode.Expense : EntryMode.Income);
         if (found.IsPurchase)
         {
-            return new DocumentAccounts(choices.To, choices.From);
+            return new DocumentAccounts(Keep(choices.To, accountId), Keep(choices.From, settlementAccountId));
         }
 
         // 折讓單把「銷貨折讓」排在最前面，發票則排在最後面
-        var allowance = UserErrorException.Translate(() => _ledger.Accounts.ByRole(AccountRole.SalesAllowance)).Id.ToString();
-        return new DocumentAccounts([.. choices.From.OrderBy(item => (item.Id == allowance) != found.IsAllowance)], choices.To);
-    }
+        var allowance = _ledger.Accounts.ByRole(AccountRole.SalesAllowance).Id.ToString();
+        return new DocumentAccounts(
+            Keep([.. choices.From.OrderBy(item => (item.Id == allowance) != found.IsAllowance)], accountId), Keep(choices.To, settlementAccountId));
+
+        IReadOnlyList<AccountItem> Keep(IReadOnlyList<AccountItem> active, string id) =>
+            id.Length == 0 || active.Any(item => item.Id == id)
+                || _ledger.Accounts.List().FirstOrDefault(usage => usage.Account.Id.ToString() == id && !usage.Account.IsActive) is not { } usage
+                ? active
+                : [.. active, AccountService.ToItem(usage) with { Name = $"{usage.Account.Name}（已停用）" }];
+    });
 
     /// <param name="filingPeriod">例如 2026-10；空字串代表全部。</param>
     public IReadOnlyList<DocumentListItem> List(string filingPeriod = "") => UserErrorException.Translate(() =>

@@ -8,6 +8,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 {
     private readonly Workspace _workspace;
     private readonly string _month;
+    private readonly DocumentInput _original;
     private bool _isTaxManual;
     private bool _isLoading = true;
 
@@ -19,6 +20,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         IsLocked = document?.IsPosted == true;
         var input = document?.Input ?? new DocumentInput { Type = Types[0].Code, IssuedOn = workspace.Documents.Today };
         _month = document?.Input.IssuedOn is null ? input.Month : "";
+        _original = input;
 
         SelectedType = Types.Single(type => type.Code == input.Type);
         Date = InputText.Date(input.IssuedOn);
@@ -32,9 +34,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         NonDeductible = NonDeductibleChoices.Single(choice => choice.Code == input.NonDeductible);
         IsFixedAsset = input.IsFixedAsset;
         Description = input.Description;
-        ReloadChoices();
-        Purpose = PurposeChoices.FirstOrDefault(item => item.Id == input.AccountId);
-        Settlement = SettlementChoices.FirstOrDefault(item => item.Id == input.SettlementAccountId);
+        LoadChoices(input.AccountId, input.SettlementAccountId);
         ReloadPeriods();
         FilingPeriod = PeriodChoices.FirstOrDefault(choice => choice.Code == input.FilingPeriod) ?? FilingPeriod;
         Tax = InputText.Of(input.Tax);
@@ -167,13 +167,14 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     /// <summary>儲存。欄位有問題時丟出 <see cref="UserErrorException"/>，已輸入的內容不變。</summary>
     public (string Id, IReadOnlyList<string> Warnings) Save() => _workspace.Documents.Save(
-        Id, ToInput(InputText.Amount(Amount, AmountLabel), HasTaxBox ? InputText.Amount(Tax, "稅額") : 0));
+        Id, ToInput(HasAmount ? InputText.Amount(Amount, AmountLabel) : 0, HasTaxBox ? InputText.Amount(Tax, "稅額") : 0));
 
     /// <summary>重新讀取可以選的科目，保留已經選取的。</summary>
-    public void ReloadChoices()
+    public void ReloadChoices() => LoadChoices(Purpose?.Id ?? "", Settlement?.Id ?? "");
+
+    private void LoadChoices(string purposeId, string settlementId)
     {
-        var (purposeId, settlementId) = (Purpose?.Id, Settlement?.Id);
-        var accounts = _workspace.Documents.Accounts(SelectedType.Code);
+        var accounts = _workspace.Documents.Accounts(SelectedType.Code, purposeId, settlementId);
         (PurposeChoices, SettlementChoices) = (accounts.Purposes, accounts.Settlements);
         Purpose = PurposeChoices.FirstOrDefault(item => item.Id == purposeId);
         Settlement = SettlementChoices.FirstOrDefault(item => item.Id == settlementId);
@@ -280,30 +281,33 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     private void ReloadPeriods()
     {
-        var selected = FilingPeriod?.Code;
+        // 沒有特別選期別時，要跟著憑證日期改變；特別延後申報的則保留
+        var selected = FilingPeriod?.Code == PeriodChoices.FirstOrDefault()?.Code ? null : FilingPeriod?.Code;
         var month = InputText.Date(Date)?.ToString("yyyy-MM") ?? _month;
         PeriodChoices = month.Length > 0 ? _workspace.Documents.FilingPeriodChoices(SelectedType.Code, month) : [];
         FilingPeriod = PeriodChoices.FirstOrDefault(choice => choice.Code == selected) ?? PeriodChoices.FirstOrDefault();
     }
 
-    private DocumentInput ToInput(decimal amount, decimal tax) => new()
-    {
-        Type = SelectedType.Code,
-        Number = Number,
-        NumberEnd = HasRange ? NumberEnd : "",
-        IssuedOn = InputText.Date(Date),
-        Month = _month,
-        FilingPeriod = FilingPeriod?.Code ?? "",
-        CounterpartTaxId = HasTaxId ? CounterpartTaxId : "",
-        CounterpartName = CounterpartName,
-        Amount = amount,
-        Tax = tax,
-        Treatment = Treatment?.Code ?? "Taxable",
-        Customs = Customs?.Code ?? "",
-        IsFixedAsset = IsFixedAsset,
-        NonDeductible = HasDeduction ? NonDeductible?.Code ?? "" : "",
-        Description = Description,
-        AccountId = Purpose?.Id ?? "",
-        SettlementAccountId = Settlement?.Id ?? "",
-    };
+    private DocumentInput ToInput(decimal amount, decimal tax) => IsLocked
+        ? _original with { CounterpartName = CounterpartName, FilingPeriod = FilingPeriod?.Code ?? _original.FilingPeriod, Description = Description }
+        : new DocumentInput
+        {
+            Type = SelectedType.Code,
+            Number = Number,
+            NumberEnd = HasRange ? NumberEnd : "",
+            IssuedOn = InputText.Date(Date),
+            Month = _month,
+            FilingPeriod = FilingPeriod?.Code ?? "",
+            CounterpartTaxId = HasTaxId ? CounterpartTaxId : "",
+            CounterpartName = CounterpartName,
+            Amount = amount,
+            Tax = tax,
+            Treatment = Treatment?.Code ?? "Taxable",
+            Customs = Customs?.Code ?? "",
+            IsFixedAsset = IsFixedAsset,
+            NonDeductible = HasDeduction ? NonDeductible?.Code ?? "" : "",
+            Description = Description,
+            AccountId = Purpose?.Id ?? "",
+            SettlementAccountId = Settlement?.Id ?? "",
+        };
 }

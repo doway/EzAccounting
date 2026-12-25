@@ -10,11 +10,11 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-已完成專案骨架（#3）與會計核心（#4：公司設定、科目、傳票、沖銷、關帳），還沒有任何稅務功能，下一步見 PRD 的子 issue。
+已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）與進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票），還不能產生營業稅申報檔，下一步見 PRD 的子 issue。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
-- **會計原則**：見憲章原則 III～V。稅務規則（例如營業稅、統一發票）尚未訂定，不可自行假設，需先與使用者確認。
+- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
 ## 常用指令
@@ -52,6 +52,8 @@ flowchart TD
 - **啟動流程**：視窗先出現，再由 `StartupService` 於背景呼叫 `DatabaseInitializer` 檢查、備份並升級資料庫；失敗時轉成中文說明，使用者可以重試。
 - **帳務資料**：`Ledger` 是資料存取層唯一的入口，每次寫入是一個交易。介面只透過 `Workspace` 的各個服務使用，拿到的是應用服務自己的型別，識別碼一律是字串。
 - **不可竄改的規則寫在觸發器**（`0002_accounting_core.sql`）：觸發器用 `RAISE(ABORT, '代碼')` 回報，由 `LedgerDatabase` 轉成 `AccountingError`，再由 `UserErrorException` 轉成中文。新增一種錯誤時三處都要加，少了會有測試失敗。
+- **憑證**：欄位規則、期別與分錄在 `EzAccounting.Tax`（`DocumentRules`、`FilingPeriods`、`DocumentPosting`），解析 `.TXT` 在 `MediaFile`。每張憑證最多一張有效傳票，由 `DocumentStore` 在同一個交易內建立；由憑證產生的傳票不能在傳票頁修改，已過帳的要用 `Reopen`（沖銷後更正）。
+- **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。
@@ -63,10 +65,13 @@ flowchart TD
 
 在 `src/EzAccounting.Data/Migrations/` 新增下一個編號的 `NNNN_小寫英文名稱.sql`，規則見 `specs/001-app-skeleton/contracts/storage.md`。**已合併到 `main` 的腳本不可修改**，既有資料庫會因為指紋不符而拒絕開啟。
 
+有新腳本時，用上一版程式建立一個有資料的資料庫，存成 `tests/EzAccounting.Tests/Data/ezaccounting-<版本>.db`（只放假資料），並加進 `UpgradeTests`。
+
 ## 容易踩到的問題
 
 - `SqliteCommand.ExecuteNonQuery()` 執行多個語句時，只要其中一句回傳資料列，後面語句的錯誤就會被默默忽略。多語句的 SQL 要逐一讀完每個結果，做法見 `DatabaseInitializer.ExecuteScript`。
 - 在 `EzAccounting.Desktop` 內，`Application` 會被解讀成命名空間，要寫 `Avalonia.Application`。
+- 螢幕休眠時，打包後的程式會因 Avalonia 無法啟動 RenderTimer（-6661）而直接結束，要在螢幕亮著時測試。
 - `src/Directory.Build.props` 必須明確匯入根目錄的同名檔案，否則產品專案會失去「警告視為錯誤」等設定。
 
 ## 開發流程：從 issue 到 PR

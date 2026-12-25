@@ -20,6 +20,9 @@ public abstract class WindowTest(string now) : IDisposable
 
     protected string DataDirectory => _directory.Path;
 
+    /// <summary>不經過畫面直接操作同一個資料庫，用來準備資料與檢查結果。</summary>
+    protected Workspace OpenWorkspace() => new(new DatabaseInitializer(DataDirectory).Initialize().DatabasePath, _clock);
+
     public void Dispose()
     {
         _directory.Dispose();

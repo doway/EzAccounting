@@ -5,13 +5,19 @@ using EzAccounting.Application;
 
 namespace EzAccounting.Desktop;
 
-public sealed record DocumentRow(DocumentListItem Item)
+public sealed partial class DocumentRow(DocumentListItem item) : ObservableObject
 {
+    public DocumentListItem Item { get; } = item;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    public partial int AttachmentCount { get; set; } = item.AttachmentCount;
+
     public string Heading => Item.Counterpart.Length > 0 ? Item.Counterpart : Item.Number.Length > 0 ? Item.Number : Item.TypeName;
 
     public string Amount => InputText.Of(Item.Total);
 
-    public string Status => $"{Item.DirectionName}　{Item.StatusName}{(Item.AttachmentCount > 0 ? $"　附件 {Item.AttachmentCount}" : "")}";
+    public string Status => $"{Item.DirectionName}　{Item.StatusName}{(AttachmentCount > 0 ? $"　附件 {AttachmentCount}" : "")}";
 
     public double Opacity => Item.IsRemoved ? 0.5 : 1;
 }
@@ -107,6 +113,10 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
     {
         Detail = value is null ? null : workspace.Documents.Get(value.Item.Id);
         Attachments = Detail is { } detail ? new AttachmentsViewModel(workspace, detail.Id, canChange: !detail.IsRemoved) : null;
+        if (Attachments is { } attachments)
+        {
+            attachments.Items.CollectionChanged += (_, _) => value!.AttachmentCount = attachments.Items.Count;
+        }
     });
 
     private void Reload(string? selectId)
