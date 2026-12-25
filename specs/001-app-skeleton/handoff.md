@@ -6,12 +6,12 @@
 - [x] clarify：兩輪共 9 題，見 `clarify-log.md`
 - [x] plan：見 `plan.md`、`research.md`；憲章檢查通過
 - [x] tasks：31 項，見 `tasks.md`
-- [ ] analyze
+- [x] analyze：4 個涵蓋缺口已修正，沒有違反憲章的項目
 - [ ] implement
 
 ## 下一步
 
-執行 analyze，核對規格、計畫與工作清單是否一致。
+執行 implement，先做階段 1～3，確認 Avalonia 在 macOS 27 實際可用後再繼續。
 
 ## 已定案的決策與原因
 

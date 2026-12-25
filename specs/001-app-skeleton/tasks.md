@@ -55,7 +55,7 @@
 
 ### 測試
 
-- [ ] T014 [P] [US2] 撰寫 `tests/EzAccounting.Tests/Data/DatabaseInitializerTests.cs`：全新建立、已是最新版不變更、舊版升級且資料保留、失敗時復原到原內容、指紋不符、版本較新、損毀檔、非本程式資料庫、備份失敗不升級、同名備份不覆蓋、兩份程式同時升級、等待逾時、路徑含中文與空白
+- [ ] T014 [P] [US2] 撰寫 `tests/EzAccounting.Tests/Data/DatabaseInitializerTests.cs`：全新建立、已是最新版不變更、舊版升級且資料保留、失敗時復原到原內容、指紋不符、版本較新、損毀檔、非本程式資料庫、備份內容等於升級前、備份失敗不升級、同名備份不覆蓋、資料夾無法寫入、磁碟空間不足、兩份程式同時升級、等待逾時、路徑含中文與空白
 - [ ] T015 [P] [US2] 撰寫 `tests/EzAccounting.Tests/Application/StartupServiceTests.cs`：環境變數改變資料位置、相對路徑拒絕、每種錯誤都有中文標題與說明、失敗後可重試、失敗不刪除原檔
 - [ ] T016 [P] [US2] 撰寫 `tests/EzAccounting.Tests/Desktop/StartupViewTests.cs`：就緒畫面顯示版本與位置、自訂位置有明確標示、失敗畫面有「重試」與「開啟資料夾」且沒有刪除重建
 
@@ -98,7 +98,7 @@
 
 ### 檢查函式（違規樣本與檢查函式一起寫，先確認樣本會失敗）
 
-- [ ] T025 [P] [US4] 建立 `tests/EzAccounting.Tests/Rules/SourceRules.cs` 與 `SourceRulesTests.cs`：資料存取層以外的 SQL 與資料庫命名空間、SQL 內插或拼接、浮點數、`Guid`、macOS 專屬功能（原生呼叫、作業系統判斷、啟動外部程式、系統路徑）
+- [ ] T025 [P] [US4] 建立 `tests/EzAccounting.Tests/Rules/SourceRules.cs` 與 `SourceRulesTests.cs`：資料存取層以外的 SQL 與資料庫命名空間、SQL 內插或拼接、會計核心與稅務模組及資料存取層的浮點數、`Guid`，以及介面以外各層（含應用服務）的 macOS 專屬功能（原生呼叫、作業系統判斷、啟動外部程式、系統路徑）
 - [ ] T026 [P] [US4] 建立 `tests/EzAccounting.Tests/Rules/ProjectRules.cs` 與 `ProjectRulesTests.cs`：專案參考方向、套件允許清單、目標框架不含平台、`AvaloniaStats` 覆寫仍有效
 - [ ] T027 [P] [US4] 建立 `tests/EzAccounting.Tests/Rules/SchemaRules.cs` 與 `SchemaRulesTests.cs`：腳本命名與禁用語法、實際資料庫的 STRICT、主鍵、預設值、`REAL` 與 `ANY` 欄位（contracts/storage.md「資料表」）
 
@@ -119,7 +119,7 @@
 ## 階段 8：收尾
 
 - [ ] T029 更新 `CLAUDE.md`：以實際的建置、執行、測試、單一測試、打包指令與架構說明取代「目前狀態」的過時內容
-- [ ] T030 依 quickstart.md 執行全部自動驗證與實機驗證，並量測啟動時間（SC-001），結果記入 `specs/001-app-skeleton/handoff.md`
+- [ ] T030 依 quickstart.md 執行全部自動驗證與實機驗證，並量測啟動時間（SC-001）；指令逐一照 `CLAUDE.md` 的文字執行，確認不需要其他說明（SC-008）。結果記入 `specs/001-app-skeleton/handoff.md`
 - [ ] T031 以獨立 commit 將 `src/Directory.Build.props` 升版為 0.1.0.0，push 並建立 PR
 
 ---
