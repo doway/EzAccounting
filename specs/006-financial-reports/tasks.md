@@ -12,6 +12,6 @@
 - [x] T008 [US2] `src/EzAccounting.Desktop/`：報表頁、點到傳票、匯出
 - [x] T009 [US4] 待辦頁的摘要（FR-010）
 - [x] T010 更新 `CLAUDE.md`；全部測試、打包與 Windows 建置通過
-- [ ] T011 升版 0.6.0.0（獨立 commit）、建立 PR
+- [x] T011 升版 0.6.0.0（獨立 commit）、建立 PR
 
 **相依**：T001、T002 → T003、T004 → T005～T009。
