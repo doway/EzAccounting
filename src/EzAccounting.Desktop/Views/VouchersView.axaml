@@ -32,50 +32,61 @@
       </Panel>
     </DockPanel>
 
-    <ScrollViewer Grid.Column="1" Classes="page">
-      <StackPanel Spacing="12">
-        <local:MessageBar />
-
-        <ContentControl Name="EditorHost" Content="{Binding Editor}">
-          <ContentControl.ContentTemplate>
-            <DataTemplate DataType="local:VoucherEditorViewModel"><local:VoucherEditorView /></DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
-        <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Button Name="SaveAndPostButton" Classes="accent" Content="過帳" Command="{Binding SaveAndPostCommand}" />
-          <Button Name="SaveDraftButton" Content="存成草稿" Command="{Binding SaveDraftCommand}" />
-          <Button Name="CancelEditButton" Content="取消" Command="{Binding CancelEditCommand}" />
-        </WrapPanel>
-
-        <StackPanel Name="DetailView" Spacing="12" IsVisible="{Binding IsDetailVisible}">
-          <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Detail.Description, FallbackValue=''}" />
-          <WrapPanel ItemSpacing="16">
-            <TextBlock Text="{Binding Detail.KindName, FallbackValue=''}" />
-            <TextBlock Text="{Binding Detail.Date, StringFormat='{}{0:yyyy-MM-dd}', FallbackValue=''}" />
-            <TextBlock Name="DetailNumber" Text="{Binding Detail.Number, StringFormat='號碼 {0}', FallbackValue=''}" IsVisible="{Binding !CanEdit}" />
-            <TextBlock Text="草稿" IsVisible="{Binding CanEdit}" />
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <!-- 放在捲動區外，按下方的按鈕後才看得到訊息 -->
+      <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+      <ScrollViewer Grid.Row="1" Classes="page">
+        <StackPanel Spacing="12">
+          <ContentControl Name="EditorHost" Content="{Binding Editor}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate DataType="local:VoucherEditorViewModel"><local:VoucherEditorView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Name="SaveAndPostButton" Classes="accent" Content="過帳" Command="{Binding SaveAndPostCommand}" />
+            <Button Name="SaveDraftButton" Content="存成草稿" Command="{Binding SaveDraftCommand}" />
+            <Button Name="CancelEditButton" Content="取消" Command="{Binding CancelEditCommand}" />
           </WrapPanel>
-          <TextBlock Name="DetailLinks" FontWeight="SemiBold" Text="{Binding DetailLinks}" IsVisible="{Binding DetailLinks, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <local:LinesView Name="DetailLinesList" Lines="{Binding DetailLines}" />
 
-          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanEdit}">
-            <Button Name="PostButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}" />
-            <Button Name="EditButton" Content="修改" Command="{Binding EditCommand}" />
-            <Button Name="DeleteButton" Content="刪除" Command="{Binding DeleteCommand}" />
-          </WrapPanel>
-          <Border Classes="card" IsVisible="{Binding Detail.CanReverse, FallbackValue=False}">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="label" TextWrapping="Wrap" Text="已過帳的傳票不能修改。有錯時先沖銷，再重新輸入正確的一張。" />
-              <WrapPanel ItemSpacing="8" LineSpacing="8">
-                <CalendarDatePicker SelectedDate="{Binding ReverseDate}" />
-                <Button Name="ReverseButton" Content="沖銷" Command="{Binding ReverseCommand}" />
-              </WrapPanel>
+          <StackPanel Name="DetailView" Spacing="12" IsVisible="{Binding IsDetailVisible}">
+            <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Detail.Description, FallbackValue=''}" />
+            <WrapPanel ItemSpacing="16">
+              <TextBlock Text="{Binding Detail.KindName, FallbackValue=''}" />
+              <TextBlock Text="{Binding Detail.Date, StringFormat='{}{0:yyyy-MM-dd}', FallbackValue=''}" />
+              <TextBlock Name="DetailNumber" Text="{Binding Detail.Number, StringFormat='號碼 {0}', FallbackValue=''}" IsVisible="{Binding !CanPost}" />
+              <TextBlock Text="草稿" IsVisible="{Binding CanPost}" />
+            </WrapPanel>
+            <TextBlock Name="DetailLinks" FontWeight="SemiBold" Text="{Binding DetailLinks}" IsVisible="{Binding DetailLinks, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <local:LinesView Name="DetailLinesList" Lines="{Binding DetailLines}" />
+
+            <StackPanel Name="DocumentLink" Spacing="8" IsVisible="{Binding IsFromDocument}">
+              <TextBlock Classes="label" TextWrapping="Wrap" Text="這張傳票由憑證產生。要修改金額或分類，請到「憑證」頁。" />
+              <ContentControl Content="{Binding Attachments}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate DataType="local:AttachmentsViewModel"><local:AttachmentsView /></DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
             </StackPanel>
-          </Border>
-        </StackPanel>
 
-        <TextBlock Name="HintText" Classes="label" Text="從左邊選一張傳票查看內容。" TextWrapping="Wrap" IsVisible="{Binding IsHintVisible}" />
-      </StackPanel>
-    </ScrollViewer>
+            <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanPost}">
+              <Button Name="PostButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}" />
+              <Button Name="EditButton" Content="修改" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />
+              <Button Name="DeleteButton" Content="刪除" Command="{Binding DeleteCommand}" IsVisible="{Binding CanEdit}" />
+            </WrapPanel>
+            <Border Classes="card" IsVisible="{Binding Detail.CanReverse, FallbackValue=False}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="label" TextWrapping="Wrap" Text="已過帳的傳票不能修改。有錯時先沖銷，再重新輸入正確的一張。" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <CalendarDatePicker SelectedDate="{Binding ReverseDate}" />
+                  <Button Name="ReverseButton" Content="沖銷" Command="{Binding ReverseCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <TextBlock Name="HintText" Classes="label" Text="從左邊選一張傳票查看內容。" TextWrapping="Wrap" IsVisible="{Binding IsHintVisible}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
   </Grid>
 </UserControl>

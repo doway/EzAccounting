@@ -1,0 +1,126 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using EzAccounting.Application;
+using EzAccounting.Data;
+using EzAccounting.Desktop;
+using EzAccounting.Tests.Data;
+
+namespace EzAccounting.Tests.Desktop;
+
+/// <summary>開啟使用真正資料庫的主視窗，並像使用者一樣點選與輸入。</summary>
+/// <param name="now">固定的現在時間，台灣時間。</param>
+public abstract class WindowTest(string now) : IDisposable
+{
+    private readonly TestDirectory _directory = new();
+    private readonly TestClock _clock = new(now);
+
+    protected string DataDirectory => _directory.Path;
+
+    public void Dispose()
+    {
+        _directory.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    protected static void AssertFits(Window window, string page)
+    {
+        var controls = window.GetVisualDescendants().OfType<Control>().Where(control =>
+            control.IsEffectivelyVisible && control is Button or TextBox or ComboBox or CalendarDatePicker && control.Bounds.Width > 0
+            && control.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>() is null);
+        foreach (var control in controls)
+        {
+            var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
+            Assert.True(right <= window.Width + 0.5, $"{page}：{control.GetType().Name} {control.Name} 超出右邊 {right}");
+        }
+
+        // 金額被截斷會讓人看錯數字：文字需要的寬度不可大於實際分到的寬度
+        foreach (var text in window.GetVisualDescendants().OfType<TextBlock>().Where(text =>
+            text.IsEffectivelyVisible && text.Text is { Length: > 0 } value && char.IsAsciiDigit(value[^1])))
+        {
+            var ancestors = text.GetVisualAncestors().OfType<Control>().Where(control => control.Bounds.Width > 0);
+            Assert.All(ancestors, ancestor =>
+                Assert.True(text.TranslatePoint(new Point(text.Bounds.Width, 0), ancestor)!.Value.X <= ancestor.Bounds.Width + 0.5, $"{page}：{text.Text} 被截斷"));
+        }
+    }
+
+    /// <summary>設定環境變數時把畫面存成圖片，供人工檢查版面。</summary>
+    protected static void Snapshot(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
+        {
+            Directory.CreateDirectory(directory);
+            window.CaptureRenderedFrame()!.Save(Path.Combine(directory, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
+
+    /// <param name="company">預設是還沒有統一編號、2026-01-15 開始記帳的公司。</param>
+    protected async Task<MainWindow> OpenAsync(bool setUp = true, decimal capital = 0, CompanyProfile? company = null)
+    {
+        if (setUp)
+        {
+            var ready = new DatabaseInitializer(DataDirectory).Initialize();
+            new Ledger(ready.DatabasePath, _clock).Company.SetUp(company ?? new CompanyProfile("測試有限公司", new DateOnly(2026, 1, 15)), capital);
+        }
+
+        var service = new StartupService(DataLocation.Resolve(DataDirectory), directory => new DatabaseInitializer(directory).Initialize(), _clock);
+        var window = new MainWindow { DataContext = new MainWindowViewModel(service) };
+        window.Show();
+        await MainWindowTests.WaitUntilStarted(window);
+        Settle(window);
+        return window;
+    }
+
+    protected static ShellViewModel Shell(MainWindow window) => (ShellViewModel)((MainWindowViewModel)window.DataContext!).Content!;
+
+    protected static T Page<T>(MainWindow window)
+        where T : PageViewModel => (T)Shell(window).SelectedPage;
+
+    protected static AccountItem Account(VouchersViewModel vouchers, string code) => vouchers.Editor!.ToChoices.Single(item => item.Code == code);
+
+    protected static void Settle(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    protected static T Find<T>(Window window, string name)
+        where T : Control => window.GetVisualDescendants().OfType<T>().First(control => control.Name == name && control.IsEffectivelyVisible);
+
+    protected static T Find<TParent, T>(Window window, string name)
+        where TParent : Control
+        where T : Control =>
+        window.GetVisualDescendants().OfType<TParent>().Single().GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+
+    protected static void Type(Window window, string name, string text)
+    {
+        var box = Find<TextBox>(window, name);
+        box.Focus();
+        box.SelectAll();
+        window.KeyTextInput(text);
+        Settle(window);
+        Assert.Equal(text, box.Text);
+    }
+
+    protected static void Choose(Window window, string name, string display)
+    {
+        var box = Find<ComboBox>(window, name);
+        box.SelectedItem = box.ItemsSource!.Cast<AccountItem>().Single(item => item.Display == display);
+        Settle(window);
+    }
+
+    protected static void Click(Window window, string name)
+    {
+        var button = Find<Button>(window, name);
+        button.BringIntoView();
+        Settle(window);
+        var center = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Settle(window);
+    }
+}

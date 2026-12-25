@@ -12,6 +12,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Pages =
         [
             new VouchersViewModel(workspace),
+            new DocumentsViewModel(workspace),
             new AccountsViewModel(workspace),
             new PeriodsViewModel(workspace),
             new CompanyViewModel(workspace, data),

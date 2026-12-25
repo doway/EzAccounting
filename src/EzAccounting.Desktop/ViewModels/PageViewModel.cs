@@ -13,13 +13,18 @@ public abstract partial class PageViewModel : ObservableObject
     public abstract string Title { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Error { get; protected set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string? Notice { get; protected set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial Confirmation? Pending { get; private set; }
+
+    public bool HasMessage => Error is not null || Notice is not null || Pending is not null;
 
     /// <summary>切換到這個頁面時重新讀取資料。</summary>
     public virtual void Refresh()

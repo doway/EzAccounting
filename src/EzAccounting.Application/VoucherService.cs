@@ -31,9 +31,10 @@ public sealed record VoucherLineView(string AccountId, string AccountName, decim
 /// <param name="Mode">沖銷等由系統產生的傳票為 null，不能在畫面上編輯。</param>
 /// <param name="ReversesNumber">這張是沖銷傳票時，原傳票的號碼。</param>
 /// <param name="ReversedByNumber">這張已被沖銷時，沖銷傳票的號碼。</param>
+/// <param name="DocumentId">由憑證產生的傳票（含它的沖銷傳票）才有值。</param>
 public sealed record VoucherDetail(
     string Id, EntryMode? Mode, string KindName, DateOnly Date, string Description, string Number,
-    string? ReversesNumber, string? ReversedByNumber, IReadOnlyList<VoucherLineView> Lines)
+    string? ReversesNumber, string? ReversedByNumber, IReadOnlyList<VoucherLineView> Lines, string? DocumentId)
 {
     public bool IsPosted => Number.Length > 0;
 
@@ -64,6 +65,7 @@ public sealed class VoucherService
         [VoucherKind.General] = "一般分錄",
         [VoucherKind.Opening] = "開帳",
         [VoucherKind.Reversal] = "沖銷",
+        [VoucherKind.Document] = "憑證",
     };
 
     // 收付款時最常用的科目排在最前面
@@ -98,7 +100,8 @@ public sealed class VoucherService
             KindName(voucher.Content.Kind), voucher.Content.Date, voucher.Content.Description, voucher.Number?.ToString() ?? "",
             NumberOf(voucher.ReversesId), NumberOf(voucher.ReversedById),
             [.. voucher.Content.Lines.Select(line => new VoucherLineView(
-                line.AccountId.ToString(), names[line.AccountId], line.Debit, line.Credit, line.Memo))]);
+                line.AccountId.ToString(), names[line.AccountId], line.Debit, line.Credit, line.Memo))],
+            _ledger.Documents.FindByVoucher(voucher.Id)?.ToString());
     });
 
     /// <summary>啟用中的科目，常用的收付方式排在前面。</summary>

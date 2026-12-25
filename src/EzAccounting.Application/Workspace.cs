@@ -12,6 +12,7 @@ public sealed class Workspace
         Accounts = new AccountService(ledger);
         Vouchers = new VoucherService(ledger, timeProvider);
         Periods = new PeriodService(ledger, timeProvider);
+        Documents = new DocumentService(ledger, timeProvider);
     }
 
     public CompanyService Company { get; }
@@ -21,4 +22,6 @@ public sealed class Workspace
     public VoucherService Vouchers { get; }
 
     public PeriodService Periods { get; }
+
+    public DocumentService Documents { get; }
 }

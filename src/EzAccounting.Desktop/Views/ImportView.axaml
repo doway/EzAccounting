@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.ImportView"
+             x:DataType="local:ImportViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="title" Text="匯入預覽" />
+    <TextBlock Text="{Binding Preview.FileName}" TextTrimming="CharacterEllipsis" />
+    <SelectableTextBlock Name="ImportSummary" Text="{Binding Summary}" />
+    <StackPanel Grid.IsSharedSizeScope="True">
+      <TextBlock Classes="label" FontSize="12" TextWrapping="Wrap" Text="檔案合計，請和平台上的數字核對" />
+      <ItemsControl Name="ImportTotals" ItemsSource="{Binding Totals}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="local:ImportTotalRow">
+            <Border BorderThickness="0,1,0,0" Padding="0,6" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+              <StackPanel>
+                <TextBlock Text="{Binding Name}" />
+                <WrapPanel ItemSpacing="12">
+                  <TextBlock Classes="label" Text="{Binding Count, StringFormat='張數 {0}'}" />
+                  <TextBlock Classes="label" Text="{Binding Amount, StringFormat='銷售額 {0}'}" />
+                  <TextBlock Classes="label" Text="{Binding Tax, StringFormat='稅額 {0}'}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <ListBox Name="ImportRows" ItemsSource="{Binding Rows}" MaxHeight="360" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="local:ImportRowDisplay">
+          <StackPanel>
+            <TextBlock FontWeight="SemiBold" Text="{Binding Heading}" />
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding Summary.Length}" />
+            <TextBlock Classes="label" Text="{Binding Amounts}" IsVisible="{Binding Amounts.Length}" />
+            <TextBlock Text="{Binding Row.Message}" TextWrapping="Wrap" IsVisible="{Binding Row.Message.Length}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>

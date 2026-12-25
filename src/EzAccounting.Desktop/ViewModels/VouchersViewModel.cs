@@ -36,7 +36,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
     public partial VoucherRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailLines), nameof(DetailLinks), nameof(CanEdit), nameof(IsDetailVisible))]
+    [NotifyPropertyChangedFor(nameof(DetailLines), nameof(DetailLinks), nameof(CanEdit), nameof(CanPost), nameof(IsFromDocument), nameof(IsDetailVisible))]
     public partial VoucherDetail? Detail { get; private set; }
 
     /// <summary>正在新增或修改時才有值。</summary>
@@ -55,7 +55,16 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
 
     public bool IsHintVisible => Editor is null && Detail is null;
 
-    public bool CanEdit => Detail is { IsPosted: false };
+    public bool CanPost => Detail is { IsPosted: false };
+
+    /// <summary>由憑證產生的傳票只能到憑證頁修改。</summary>
+    public bool CanEdit => CanPost && !IsFromDocument;
+
+    public bool IsFromDocument => Detail?.DocumentId is not null;
+
+    /// <summary>來源憑證的附件；不是由憑證產生時為 null。</summary>
+    [ObservableProperty]
+    public partial AttachmentsViewModel? Attachments { get; private set; }
 
     public IReadOnlyList<LineDisplay> DetailLines =>
         [.. (Detail?.Lines ?? []).Select(line => new LineDisplay(line.AccountName, InputText.OrBlank(line.Debit), InputText.OrBlank(line.Credit), line.Memo))];
@@ -105,7 +114,11 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
         });
     }
 
-    partial void OnDetailChanged(VoucherDetail? value) => OnPropertyChanged(nameof(IsHintVisible));
+    partial void OnDetailChanged(VoucherDetail? value)
+    {
+        OnPropertyChanged(nameof(IsHintVisible));
+        Attachments = value?.DocumentId is { } documentId ? new AttachmentsViewModel(workspace, documentId, canChange: false) : null;
+    }
 
     private void Reload(string? selectId)
     {

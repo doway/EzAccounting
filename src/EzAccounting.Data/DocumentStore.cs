@@ -69,7 +69,18 @@ public sealed class DocumentStore
     });
 
     /// <summary>更新憑證並重建傳票草稿。傳票已過帳時，影響分錄的內容會被拒絕。</summary>
-    public void Update(Ulid id, DocumentEntry entry) => _database.Write(connection =>
+    public void Update(Ulid id, DocumentEntry entry) => UpdateAll([(id, entry)]);
+
+    /// <summary>更新多張憑證，任何一張失敗時全部不生效。</summary>
+    public void UpdateAll(IReadOnlyList<(Ulid Id, DocumentEntry Entry)> changes) => _database.Write(connection =>
+    {
+        foreach (var (id, entry) in changes)
+        {
+            Update(connection, id, entry);
+        }
+    });
+
+    private void Update(SqliteConnection connection, Ulid id, DocumentEntry entry)
     {
         var current = Get(connection, id);
         if (!current.IsPosted)
@@ -91,7 +102,7 @@ public sealed class DocumentStore
         {
             AddDraft(connection, id, entry.Voucher);
         }
-    });
+    }
 
     /// <summary>移除登錄，並刪除還沒過帳的傳票草稿。資料仍保留，但不能再修改。</summary>
     public void Remove(Ulid id) => _database.Write(connection =>

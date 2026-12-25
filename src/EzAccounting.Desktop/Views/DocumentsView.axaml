@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.DocumentsView"
+             x:DataType="local:DocumentsViewModel">
+  <Grid ColumnDefinitions="2*,3*" Margin="16,12" ColumnSpacing="16">
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+        <ComboBox Name="PeriodBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}"
+                  DisplayMemberBinding="{Binding Name}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Name="NewDocumentButton" Classes="accent" Content="新增" Command="{Binding NewCommand}" />
+          <Button Name="ImportButton" Content="匯入…" Click="OnImportClick" IsEnabled="{Binding IsIdle}" />
+        </WrapPanel>
+      </StackPanel>
+      <ListBox Name="DocumentList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsIdle}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="local:DocumentRow">
+            <StackPanel Opacity="{Binding Opacity}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Amount}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="label" FontSize="12" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="label" FontSize="12" Text="{Binding Item.DateText}" />
+              </Grid>
+              <TextBlock Classes="label" FontSize="12" Text="{Binding Item.Note}" TextWrapping="Wrap" IsVisible="{Binding Item.Note.Length}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <!-- 放在捲動區外，按下方的按鈕後才看得到訊息 -->
+      <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+      <ScrollViewer Grid.Row="1" Classes="page">
+        <StackPanel Spacing="12">
+          <ContentControl Content="{Binding Editor}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate DataType="local:DocumentEditorViewModel"><local:DocumentEditorView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button Name="SaveDocumentButton" Classes="accent" Content="儲存" Command="{Binding SaveCommand}" />
+            <Button Name="CancelDocumentButton" Content="取消" Command="{Binding CancelEditCommand}" />
+          </WrapPanel>
+
+          <StackPanel Spacing="12" IsVisible="{Binding Import, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl Content="{Binding Import}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="local:ImportViewModel"><local:ImportView /></DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="ConfirmImportButton" Classes="accent" Content="{Binding Import.ImportText, FallbackValue=''}"
+                      IsEnabled="{Binding Import.CanImport, FallbackValue=False}" Command="{Binding ConfirmImportCommand}" />
+              <Button Name="CancelImportButton" Content="取消" Command="{Binding CancelEditCommand}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Name="DocumentDetailView" Spacing="12" IsVisible="{Binding IsDetailVisible}">
+            <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Selected.Heading, FallbackValue=''}" />
+            <WrapPanel ItemSpacing="16">
+              <TextBlock Name="DocumentStatus" FontWeight="SemiBold" Text="{Binding Detail.StatusName, FallbackValue=''}" />
+              <TextBlock Text="{Binding Selected.Item.Number, FallbackValue=''}" />
+              <TextBlock Name="DocumentVoucher" Text="{Binding Detail.VoucherNumber, StringFormat='傳票 {0}', FallbackValue=''}" IsVisible="{Binding CanReopen}" />
+            </WrapPanel>
+            <Border Classes="card" Padding="12" IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <SelectableTextBlock Name="DocumentWarnings" Text="{Binding WarningText}" />
+            </Border>
+            <ItemsControl Name="DocumentFields" ItemsSource="{Binding Detail.Fields}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="app:DetailField">
+                  <Grid ColumnDefinitions="110,*" ColumnSpacing="8" Margin="0,2">
+                    <TextBlock Classes="label" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="PostDocumentButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}" IsVisible="{Binding CanPost}" />
+              <Button Name="EditDocumentButton" Content="修改" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />
+              <Button Name="ReopenButton" Content="沖銷後更正" Command="{Binding ReopenCommand}" IsVisible="{Binding CanReopen}" />
+              <Button Name="RemoveDocumentButton" Content="移除登錄" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+            </WrapPanel>
+            <ContentControl Content="{Binding Attachments}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="local:AttachmentsViewModel"><local:AttachmentsView /></DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </StackPanel>
+
+          <StackPanel Spacing="12" IsVisible="{Binding IsSummaryVisible}">
+            <TextBlock Name="SummaryText" Classes="label" Text="{Binding SummaryText}" TextWrapping="Wrap" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="ClassifyAllButton" Content="帶入過去的分類" Command="{Binding ClassifyAllCommand}" IsVisible="{Binding UnclassifiedCount}" />
+              <Button Name="PostAllButton" Content="草稿全部過帳" Command="{Binding PostAllCommand}" IsVisible="{Binding DraftCount}" />
+            </WrapPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

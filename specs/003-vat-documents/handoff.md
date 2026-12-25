@@ -3,7 +3,7 @@
 ## 目前進度
 
 - [x] specify
-- [x] clarify：兩輪共 12 題，見 `clarify-log.md`
+- [x] clarify：三輪共 16 題，見 `clarify-log.md`
 - [x] plan：憲章檢查通過
 - [x] tasks：15 項
 - [x] analyze：20 項需求都有對應工作，沒有違反憲章的項目
