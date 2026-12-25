@@ -58,7 +58,12 @@ public sealed class VoucherStore
         EnsureFound(connection.Execute("DELETE FROM voucher WHERE id = $id", ("$id", id)));
     });
 
-    public VoucherNumber Post(Ulid id) => _database.Write(connection => Post(connection, _database.TimeProvider, id));
+    /// <summary>科目可能在存成草稿之後才停用，因此過帳時再檢查一次。</summary>
+    public VoucherNumber Post(Ulid id) => _database.Write(connection =>
+    {
+        EnsureAccountsActive(connection, Get(connection, id).Content.Lines);
+        return Post(connection, _database.TimeProvider, id);
+    });
 
     /// <summary>新增借貸相反的傳票並過帳，原傳票不會有任何改變。</summary>
     public Ulid Reverse(Ulid id, DateOnly date, string description) => _database.Write(connection =>
@@ -92,7 +97,10 @@ public sealed class VoucherStore
         return id;
     }
 
-    /// <summary>過帳並配給號碼。號碼與過帳在同一個交易內，失敗時一起復原，因此不會跳號。</summary>
+    /// <summary>
+    /// 過帳並配給號碼。號碼與過帳在同一個交易內，失敗時一起復原，因此不會跳號。
+    /// 不檢查停用的科目，因為沖銷必須照原分錄反向；其他用途要先呼叫 <see cref="EnsureAccountsActive"/>。
+    /// </summary>
     internal static VoucherNumber Post(SqliteConnection connection, TimeProvider timeProvider, Ulid id)
     {
         var voucher = Get(connection, id);
@@ -163,7 +171,7 @@ public sealed class VoucherStore
     }
 
     /// <summary>新傳票不可使用已停用的科目；沖銷必須照原分錄反向，不受限制。</summary>
-    private static void EnsureAccountsActive(SqliteConnection connection, IReadOnlyList<JournalLine> lines)
+    internal static void EnsureAccountsActive(SqliteConnection connection, IReadOnlyList<JournalLine> lines)
     {
         foreach (var id in lines.Select(line => line.AccountId).Distinct())
         {

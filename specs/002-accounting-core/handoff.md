@@ -7,7 +7,7 @@
 - [x] plan：憲章檢查通過
 - [x] tasks：20 項，見 `tasks.md`
 - [x] analyze：需求都有對應工作，沒有違反憲章的項目
-- [x] implement：T001～T019 完成，328 項測試通過
+- [x] implement：T001～T019 完成，340 項測試通過
 - [ ] 升版、PR、合併
 
 ## 下一步

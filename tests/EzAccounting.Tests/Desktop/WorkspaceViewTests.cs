@@ -76,6 +76,109 @@ public sealed class WorkspaceViewTests : IDisposable
         Assert.Equal("2026-0001", Assert.Single(vouchers.Items).Item.Number);
     }
 
+    [AvaloniaTheory]
+    [InlineData(EntryMode.General)]
+    [InlineData(EntryMode.Expense)]
+    public async Task 記帳途中去新增科目再回來時輸入還在而且可以選到新科目(EntryMode mode)
+    {
+        var window = await OpenAsync();
+        var shell = Shell(window);
+        var vouchers = Page<VouchersViewModel>(window);
+        Click(window, "NewButton");
+        var editor = vouchers.Editor!;
+        editor.SelectedMode = VoucherEditorViewModel.Modes.Single(option => option.Mode == mode);
+        Settle(window);
+        if (mode == EntryMode.General)
+        {
+            (editor.Lines[0].Account, editor.Lines[0].Debit) = (Account(vouchers, "6113"), "5");
+            (editor.Lines[1].Account, editor.Lines[1].Credit) = (Account(vouchers, "1113"), "5");
+        }
+        else
+        {
+            Choose(window, "ToBox", "6113 文具用品");
+            Choose(window, "FromBox", "1113 銀行存款");
+        }
+
+        Settle(window);
+        Assert.False(vouchers.NewCommand.CanExecute(null));
+
+        shell.SelectedPage = shell.Pages.OfType<AccountsViewModel>().Single();
+        Settle(window);
+        var accounts = Page<AccountsViewModel>(window);
+        (accounts.NewCode, accounts.NewName, accounts.NewType) = ("611301", "印表機耗材", accounts.Types.Single(type => type.Name == "營業費用"));
+        accounts.AddCommand.Execute(null);
+        Assert.Null(accounts.Error);
+        shell.SelectedPage = vouchers;
+        Settle(window);
+
+        Assert.Same(editor, vouchers.Editor);
+        Assert.Contains(editor.ToChoices, item => item.Code == "611301");
+        if (mode == EntryMode.General)
+        {
+            Assert.Equal(["6113", "1113"], editor.Lines.Select(line => line.Account?.Code));
+            Assert.Contains(editor.Lines[0].Choices, item => item.Code == "611301");
+            editor.SelectedMode = VoucherEditorViewModel.Modes.Single(option => option.Mode == EntryMode.Opening);
+            Settle(window);
+            Assert.Equal(["6113", "1113"], editor.Lines.Select(line => line.Account?.Code));
+        }
+        else
+        {
+            Assert.Equal(("6113", "1113"), (editor.To?.Code, editor.From?.Code));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("1.234")]
+    [InlineData("99999999999999999999")]
+    [InlineData("99999999999999999999999999999999999999")]
+    [InlineData("-5")]
+    [InlineData("abc")]
+    public async Task 金額不正確時顯示中文說明並保留輸入(string amount)
+    {
+        var window = await OpenAsync();
+        var vouchers = Page<VouchersViewModel>(window);
+        Click(window, "NewButton");
+        Choose(window, "ToBox", "6113 文具用品");
+        Choose(window, "FromBox", "1113 銀行存款");
+        Type(window, "AmountBox", amount);
+        Click(window, "SaveAndPostButton");
+        AssertRejected();
+        Assert.Equal(amount, vouchers.Editor!.Amount);
+
+        vouchers.Editor.SelectedMode = VoucherEditorViewModel.Modes.Single(option => option.Mode == EntryMode.General);
+        var lines = vouchers.Editor.Lines;
+        (lines[0].Account, lines[0].Debit) = (Account(vouchers, "6113"), amount);
+        (lines[1].Account, lines[1].Credit) = (Account(vouchers, "1113"), amount);
+        Settle(window);
+        vouchers.ClearMessages();
+        Click(window, "SaveAndPostButton");
+        AssertRejected();
+        Assert.Equal(amount, lines[0].Debit);
+
+        void AssertRejected()
+        {
+            Assert.Matches(@"\p{IsCJKUnifiedIdeographs}", vouchers.Error);
+            Assert.NotNull(vouchers.Editor);
+            Assert.DoesNotContain(vouchers.Items, row => row.Item.IsPosted);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("1.234")]
+    [InlineData("99999999999999999999")]
+    [InlineData("-5")]
+    [InlineData("abc")]
+    public async Task 資本額不正確時留在設定引導(string capital)
+    {
+        var window = await OpenAsync(setUp: false);
+        Type(window, "NameBox", "測試有限公司");
+        Type(window, "CapitalBox", capital);
+        Click(window, "FinishButton");
+
+        Assert.Matches(@"\p{IsCJKUnifiedIdeographs}", Find<SelectableTextBlock>(window, "ErrorText").Text);
+        Assert.Equal(capital, Find<TextBox>(window, "CapitalBox").Text);
+    }
+
     [AvaloniaFact]
     public async Task 沖銷前先確認並顯示互相連結()
     {
@@ -203,6 +306,7 @@ public sealed class WorkspaceViewTests : IDisposable
         shell.SelectedPage = shell.Pages[0];
         foreach (var mode in VoucherEditorViewModel.Modes)
         {
+            ((VouchersViewModel)shell.Pages[0]).CancelEditCommand.Execute(null);
             ((VouchersViewModel)shell.Pages[0]).NewCommand.Execute(null);
             ((VouchersViewModel)shell.Pages[0]).Editor!.SelectedMode = mode;
             Settle(window);

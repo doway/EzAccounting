@@ -42,10 +42,14 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
     /// <summary>正在新增或修改時才有值。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsHintVisible))]
+    [NotifyCanExecuteChangedFor(nameof(NewCommand))]
     public partial VoucherEditorViewModel? Editor { get; private set; }
 
     [ObservableProperty]
     public partial DateTime? ReverseDate { get; set; }
+
+    /// <summary>編輯中不能再開新的一張，避免遺失已輸入的內容。</summary>
+    private bool CanStartNew => Editor is null;
 
     public bool IsDetailVisible => Editor is null && Detail is not null;
 
@@ -75,6 +79,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
 
         SelectedMonth = Months.FirstOrDefault(option => option.Month == month?.Month) ?? AllMonths;
         Reload(Selected?.Item.Id);
+        Editor?.ReloadChoices();
     });
 
     partial void OnSelectedMonthChanged(MonthOption? value)
@@ -113,7 +118,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
         Selected = Items.FirstOrDefault(row => row.Item.Id == selectId);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanStartNew))]
     private void New() => Try(() => Editor = new VoucherEditorViewModel(workspace));
 
     [RelayCommand]

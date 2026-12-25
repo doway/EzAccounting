@@ -113,6 +113,21 @@ public sealed class WorkspaceTests : IDisposable
     }
 
     [Fact]
+    public void 存成草稿後才停用的科目不能過帳但已過帳的仍可沖銷()
+    {
+        SetUp();
+        var choices = _workspace.Vouchers.Choices(EntryMode.Expense);
+        var (from, to) = (choices.From.Single(item => item.Code == "1113"), choices.To.Single(item => item.Code == "6113"));
+        var posted = Save(EntryMode.Expense, VoucherService.BuildSimple(EntryMode.Expense, 5, from.Id, to.Id));
+        _workspace.Vouchers.Post(posted);
+        var draft = Save(EntryMode.Expense, VoucherService.BuildSimple(EntryMode.Expense, 5, from.Id, to.Id));
+        _workspace.Accounts.SetActive(to.Id, false);
+
+        Assert.Contains("已停用", Assert.Throws<UserErrorException>(() => _workspace.Vouchers.Post(draft)).Message);
+        _workspace.Vouchers.Reverse(posted, new DateOnly(2026, 3, 10));
+    }
+
+    [Fact]
     public void 程式需要的科目不能停用或刪除()
     {
         SetUp();

@@ -48,7 +48,7 @@
             <Border Classes="card" Margin="0,0,0,8" Padding="10">
               <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="6">
                 <ComboBox Grid.ColumnSpan="2" HorizontalAlignment="Stretch" PlaceholderText="科目"
-                          ItemsSource="{Binding #Root.((local:VoucherEditorViewModel)DataContext).ToChoices}"
+                          ItemsSource="{Binding Choices}"
                           SelectedItem="{Binding Account}" DisplayMemberBinding="{Binding Display}" />
                 <Button Grid.Column="2" Content="移除"
                         Command="{Binding #Root.((local:VoucherEditorViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />

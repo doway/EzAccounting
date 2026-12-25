@@ -14,6 +14,10 @@ public sealed record LineDisplay(string AccountName, string Debit, string Credit
 /// <summary>自行輸入分錄時的一列。</summary>
 public sealed partial class LineEditor : ObservableObject
 {
+    /// <summary>可以選的科目。放在這裡，讓下拉選單的選項與選取值來自同一個物件。</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<AccountItem> Choices { get; private set; } = [];
+
     [ObservableProperty]
     public partial AccountItem? Account { get; set; }
 
@@ -25,6 +29,14 @@ public sealed partial class LineEditor : ObservableObject
 
     [ObservableProperty]
     public partial string Memo { get; set; } = "";
+
+    /// <summary>更換選項並保留原本選取的科目。</summary>
+    public void SetChoices(IReadOnlyList<AccountItem> choices)
+    {
+        var selectedId = Account?.Id;
+        Choices = choices;
+        Account = choices.FirstOrDefault(item => item.Id == selectedId);
+    }
 }
 
 /// <summary>新增或修改草稿。收入、支出、轉帳只填金額與科目，其他方式自行輸入分錄。</summary>
@@ -180,11 +192,23 @@ public sealed partial class VoucherEditorViewModel : ObservableObject
         return DraftId;
     }
 
+    /// <summary>重新讀取可以選的科目，保留已經輸入的內容。</summary>
+    public void ReloadChoices()
+    {
+        var (fromId, toId) = (From?.Id, To?.Id);
+        var choices = _workspace.Vouchers.Choices(SelectedMode.Mode);
+        (FromChoices, ToChoices) = (choices.From, choices.To);
+        From = FromChoices.FirstOrDefault(item => item.Id == fromId);
+        To = ToChoices.FirstOrDefault(item => item.Id == toId);
+        foreach (var line in Lines)
+        {
+            line.SetChoices(ToChoices);
+        }
+    }
+
     partial void OnSelectedModeChanged(EntryModeOption value)
     {
-        var choices = _workspace.Vouchers.Choices(value.Mode);
-        (From, To) = (null, null);
-        (FromChoices, ToChoices) = (choices.From, choices.To);
+        ReloadChoices();
         if (IsManual && Lines.Count == 0)
         {
             Append(new LineEditor());
@@ -231,6 +255,7 @@ public sealed partial class VoucherEditorViewModel : ObservableObject
 
     private void Append(LineEditor line)
     {
+        line.SetChoices(ToChoices);
         line.PropertyChanged += OnLineChanged;
         Lines.Add(line);
         OnPropertyChanged(nameof(Totals));
