@@ -1,0 +1,5 @@
+<Project>
+  <!-- 以同名的空目標覆寫 Avalonia 的建置遙測，任何人在任何電腦建置都不會送出統計。
+       升級 Avalonia 時若目標改名，ProjectRulesTests 會失敗。 -->
+  <Target Name="AvaloniaStats" />
+</Project>

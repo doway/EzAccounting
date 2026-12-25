@@ -1,0 +1,3 @@
+# 升級腳本會比對內容指紋、shell 腳本不能有 CRLF
+*.sql text eol=lf
+*.sh  text eol=lf

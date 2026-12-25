@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\EzAccounting.Core\EzAccounting.Core.csproj" />
+  </ItemGroup>
+</Project>

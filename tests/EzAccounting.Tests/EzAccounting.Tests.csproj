@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EzAccounting.Core\EzAccounting.Core.csproj" />
+    <ProjectReference Include="..\..\src\EzAccounting.Tax\EzAccounting.Tax.csproj" />
+    <ProjectReference Include="..\..\src\EzAccounting.Data\EzAccounting.Data.csproj" />
+    <ProjectReference Include="..\..\src\EzAccounting.Application\EzAccounting.Application.csproj" />
+    <ProjectReference Include="..\..\src\EzAccounting.Desktop\EzAccounting.Desktop.csproj" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <AssemblyMetadata Include="RepositoryRoot" Value="$(MSBuildThisFileDirectory)../../" />
+  </ItemGroup>
+</Project>
