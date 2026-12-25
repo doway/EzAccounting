@@ -20,7 +20,7 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style Selector="Border.card">
-      <Setter Property="Padding" Value="20" />
+      <Setter Property="Padding" Value="16" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
@@ -28,7 +28,7 @@
   </Window.Styles>
 
   <ScrollViewer Name="Scroller">
-    <StackPanel MaxWidth="760" Margin="32,24" Spacing="16">
+    <StackPanel MaxWidth="760" Margin="32,16" Spacing="12">
 
       <StackPanel>
         <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
@@ -36,7 +36,7 @@
       </StackPanel>
 
       <Border Classes="card">
-        <StackPanel Spacing="12">
+        <StackPanel Spacing="10">
 
           <StackPanel Name="LoadingView" Spacing="12" IsVisible="{Binding IsLoading}">
             <TextBlock Classes="title" Text="正在準備資料…" />
