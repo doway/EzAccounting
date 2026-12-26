@@ -53,7 +53,7 @@ flowchart TD
 - **帳務資料**：`Ledger` 是資料存取層唯一的入口，每次寫入是一個交易。介面只透過 `Workspace` 的各個服務使用，拿到的是應用服務自己的型別，識別碼一律是字串。
 - **不可竄改的規則寫在觸發器**（`0002_accounting_core.sql`）：觸發器用 `RAISE(ABORT, '代碼')` 回報，由 `LedgerDatabase` 轉成 `AccountingError`，再由 `UserErrorException` 轉成中文。新增一種錯誤時三處都要加，少了會有測試失敗。
 - **憑證**：欄位規則、期別與分錄在 `EzAccounting.Tax`（`DocumentRules`、`FilingPeriods`、`DocumentPosting`），解析 `.TXT` 在 `MediaFile`。每張憑證最多一張有效傳票，由 `DocumentStore` 在同一個交易內建立；由憑證產生的傳票不能在傳票頁修改，已過帳的要用 `Reopen`（沖銷後更正）。
-- **營業稅申報**：401 的計算在 `VatReturn`，兩種申報檔的寫出與解讀在 `MediaFile`、`ReturnFile`，流程在 `VatReturnService`。產生的檔案內容保存在 `vat_return`，再次輸出時用保存的內容，不重新計算；標示已申報時會重新計算並比對，不同就要求重新產生。改動計算或寫檔後，`VatReturnServiceTests` 的案例 1、3、4、5 必須仍和 `docs/vat-filing/testdata/` 逐位元組相同。
+- **營業稅申報**：401 的計算在 `VatReturn`，兩種申報檔的寫出與解讀在 `MediaFile`、`ReturnFile`，流程在 `VatReturnService`。產生的檔案內容保存在 `vat_return`，再次輸出時用保存的內容，不重新計算；標示已申報時會重新計算並比對，不同就要求重新產生。改動計算或寫檔後，`VatReturnServiceTests` 比對的案例（1、3、4、5、8–12、14）必須仍和 `docs/vat-filing/testdata/` 逐位元組相同；這些檔案是官方軟體審核過的原檔，不可為了讓測試通過而重新產生。
 - **申報後的鎖定**：標示已申報會在同一個交易內建立結轉傳票，並由 `0004_vat_return.sql` 的觸發器鎖住該期憑證與傳票，只有從最近一期開始取消才能更正。晚收到的進項改到下一期申報。
 - **待辦與引導**：期限在 `TaxCalendar`，待辦與 8 個步驟的狀態在 `TaskService`。能由資料判斷的步驟不另外記錄，`task_step` 只存使用者標示的步驟。引導文字要寫明哪些步驟沒有實測過。
 - **提醒**：通知清單由 `ReminderPlan` 計算，`ReminderViewModel` 在開啟程式與 `Workspace.TasksChanged` 時全部重排；會影響期限或完成狀態的新操作都要觸發這個事件。使用 `EZACCOUNTING_DATA_DIR` 時不可呼叫系統通知，否則會取代正式資料的提醒。

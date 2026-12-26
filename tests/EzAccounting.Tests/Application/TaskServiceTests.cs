@@ -242,6 +242,25 @@ public sealed class TaskServiceTests : IDisposable
         Assert.Contains(Step("review").Instructions, text => text.Contains("11600.00", StringComparison.Ordinal));
     }
 
+    /// <summary>官方軟體沒有清單檔時勾稽審核會失敗，而且中途離開要全部重審，所以登錄要排在審核之前。</summary>
+    [Fact]
+    public void 有退稅時先登錄退稅清單再審核()
+    {
+        Assert.DoesNotContain(Service.Get(Vat).Steps.SelectMany(step => step.Instructions), text => text.Contains("退稅", StringComparison.Ordinal));
+
+        _workspace.Documents.Save(null, new DocumentInput
+        {
+            Type = "25", Number = "AB10000001", IssuedOn = new DateOnly(2026, 9, 10), Amount = 60_000, Tax = 3_000, CounterpartTaxId = "10000200",
+            IsFixedAsset = true, AccountId = AccountId("1431"), SettlementAccountId = AccountId("1113"),
+        });
+
+        var review = Step("review").Instructions.ToList();
+        var register = review.FindIndex(text => text.Contains("登錄固定資產退稅清單", StringComparison.Ordinal));
+        Assert.InRange(register, 0, review.FindIndex(text => text.Contains("營業稅離線審核程式", StringComparison.Ordinal)) - 1);
+        Assert.Contains("還沒有實際", review[register]);
+        Assert.Contains(Step("file").Instructions, text => text.Contains("證明文件的 PDF", StringComparison.Ordinal));
+    }
+
     // 收執聯
 
     [Fact]

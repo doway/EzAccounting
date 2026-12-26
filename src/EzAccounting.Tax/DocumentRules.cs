@@ -29,6 +29,15 @@ public static class DocumentRules
     /// <summary>沒有稅額可言：國外勞務與沒有營業稅的收據。</summary>
     public static bool HasNoTax(DocumentType type) => !type.IsInMediaFile;
 
+    /// <summary>
+    /// 官方申報軟體會把這個憑證號碼當成發票字軌，並標示錯誤。官方說明只禁止「2 碼英文加 8 碼數字」，
+    /// 但 BLR 11600.00 實測格式 22 與 24 只要前 2 碼都是英文就會標示；格式 34 與 36 不會。
+    /// </summary>
+    public static bool IsNumberMistakenForInvoice(TaxDocument document) =>
+        (document.Type == DocumentType.PurchaseOther || document.Type == DocumentType.PurchaseOtherAllowance)
+        && !DocumentType.IsInvoiceNumber(document.Number)
+        && document.Number.Length >= 2 && char.IsAsciiLetter(document.Number[0]) && char.IsAsciiLetter(document.Number[1]);
+
     /// <summary>依規則應有的稅額。</summary>
     public static decimal ExpectedTax(TaxDocument document) =>
         TaxMustBeZero(document) ? 0 : VatRules.For(document.Month).TaxOn(document.Amount);
@@ -208,6 +217,11 @@ public static class DocumentRules
         if (expected != document.Tax && expected != 0 && !(document.Type == DocumentType.PurchaseOther && document.Tax == 0))
         {
             yield return $"稅額 {document.Tax:#,0} 元和銷售額的 5%（{expected:#,0} 元）不同，請核對憑證。";
+        }
+
+        if (IsNumberMistakenForInvoice(document))
+        {
+            yield return "號碼的前 2 碼都是英文，官方申報軟體會當成發票字軌而標示錯誤，請核對憑證上的號碼。";
         }
 
         if (document.NonDeductible == NonDeductibleReason.Unspecified)
