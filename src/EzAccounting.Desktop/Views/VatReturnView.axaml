@@ -68,7 +68,7 @@
             <Border Name="RefundCard" Classes="card" Padding="12" IsVisible="{Binding HasRefund}">
               <StackPanel Spacing="8">
                 <TextBlock FontWeight="SemiBold" Text="固定資產退稅清單" />
-                <TextBlock TextWrapping="Wrap" Text="退稅時，審核之前要先用官方的「營業稅離線建檔」逐筆登錄以下內容，並自行填寫數量與用途。沒有清單時，官方軟體的勾稽審核會失敗。登錄清單的步驟還沒有實測過，請以官方軟體的說明為準。" />
+                <TextBlock TextWrapping="Wrap" Text="退稅時，要先在官方的「營業稅離線建檔」登錄以下清單再審核，否則勾稽審核會失敗。號碼、金額與稅額可以由匯入的進項帶入，請和這裡核對，並補上日期、名稱、數量與用途。操作步驟見「待辦」頁。" />
                 <ItemsControl ItemsSource="{Binding Return.RefundItems}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="app:RefundItem">

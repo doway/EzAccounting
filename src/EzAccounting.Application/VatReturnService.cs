@@ -351,7 +351,7 @@ public sealed class VatReturnService
         if (sources.Documents.Where(stored => DocumentRules.IsNumberMistakenForInvoice(stored.Document)).ToList() is { Count: > 0 } mistaken)
         {
             warnings.Add($"官方軟體會把前 2 碼都是英文的憑證號碼當成發票字軌而標示錯誤，請核對憑證：{NumbersOf(mistaken)}。"
-                + "號碼沒有錯時，官方軟體註明經核對無誤仍可上傳，但還沒有實際驗證過。");
+                + "號碼沒有錯時可以繼續：官方軟體註明經核對無誤仍可上傳，後面的申報書審核與勾稽審核也不受影響。實際上傳還沒有驗證過。");
         }
 
         if (UntestedNegativeBoxes.Any(box => result[box] < 0))
