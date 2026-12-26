@@ -8,11 +8,14 @@
         WindowStartupLocation="CenterOwner">
   <StackPanel Margin="24" Spacing="14">
 
-    <StackPanel Spacing="2">
-      <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
-      <TextBlock Name="VersionText" Classes="label" Text="{Binding Source={x:Static local:DataInfo.AppVersion}, StringFormat='版本 {0}'}" />
-      <SelectableTextBlock Text="給台灣一人公司使用的簡易會計系統" />
-    </StackPanel>
+    <DockPanel HorizontalSpacing="12">
+      <Image Name="AppIcon" Source="/Assets/AppIcon.png" Width="88" Height="88" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <StackPanel Spacing="2" VerticalAlignment="Center">
+        <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
+        <TextBlock Name="VersionText" Classes="label" Text="{Binding Source={x:Static local:DataInfo.AppVersion}, StringFormat='版本 {0}'}" />
+        <SelectableTextBlock Text="給台灣一人公司使用的簡易會計系統" />
+      </StackPanel>
+    </DockPanel>
 
     <Border Classes="card">
       <StackPanel Spacing="8">
