@@ -62,37 +62,26 @@ func draw(_ context: CGContext, pixels: Int) {
     context.translateBy(x: 0, y: CGFloat(pixels))
     context.scaleBy(x: scale, y: -scale)
 
-    // 小尺寸看不清楚細節，改用較粗的線條與較大的勾選
-    let isSmall = pixels <= 32
-
     // 依 macOS 圖示的格線：四周各留 100，圓角 185
     let tile = RoundedRectangle(cornerRadius: 185, style: .continuous).path(in: CGRect(x: 100, y: 100, width: 824, height: 824))
     fill(context, tile.cgPath, top: 0x23907F, bottom: 0x0A3F4D)
 
-    let badge = isSmall ? CGPoint(x: 686, y: 686) : CGPoint(x: 656, y: 682)
-    let radius: CGFloat = isSmall ? 190 : 144
+    let badge = CGPoint(x: 656, y: 682)
+    let radius: CGFloat = 144
 
     context.saveGState()
-    if !isSmall {
-        // 陰影的位移不受座標轉換影響，以像素計算
-        context.setShadow(offset: CGSize(width: 0, height: -14 * scale), blur: 36 * scale, color: color(0x04252E, alpha: 0.45))
-    }
+    // 陰影的位移不受座標轉換影響，以像素計算
+    context.setShadow(offset: CGSize(width: 0, height: -14 * scale), blur: 36 * scale, color: color(0x04252E, alpha: 0.45))
     context.beginTransparencyLayer(auxiliaryInfo: nil)
-    if isSmall {
-        fill(context, invoice(CGRect(x: 250, y: 208, width: 440, height: 600), teeth: 4, depth: 60), top: 0xFFFFFF, bottom: 0xEAF3F1)
-        line(context, x: 324, y: 316, width: 290, height: 64, darkGreen)
-        line(context, x: 324, y: 452, width: 170, height: 64, 0x8FBBB4)
-    } else {
-        fill(context, invoice(CGRect(x: 252, y: 208, width: 416, height: 584), teeth: 5, depth: 44), top: 0xFFFFFF, bottom: 0xEAF3F1)
-        line(context, x: 310, y: 280, width: 188, height: 42, darkGreen)
-        for (y, width) in [(380, 156), (456, 122)] as [(CGFloat, CGFloat)] {
-            line(context, x: 310, y: y, width: width, height: 30, lightGreen)
-            line(context, x: 536, y: y, width: 74, height: 30, lightGreen)
-        }
-        // 會計結總的雙底線
-        line(context, x: 310, y: 552, width: 156, height: 15, darkGreen)
-        line(context, x: 310, y: 582, width: 156, height: 15, darkGreen)
+    fill(context, invoice(CGRect(x: 252, y: 208, width: 416, height: 584), teeth: 5, depth: 44), top: 0xFFFFFF, bottom: 0xEAF3F1)
+    line(context, x: 310, y: 280, width: 188, height: 42, darkGreen)
+    for (y, width) in [(380, 156), (456, 122)] as [(CGFloat, CGFloat)] {
+        line(context, x: 310, y: y, width: width, height: 30, lightGreen)
+        line(context, x: 536, y: y, width: 74, height: 30, lightGreen)
     }
+    // 會計結總的雙底線
+    line(context, x: 310, y: 552, width: 156, height: 15, darkGreen)
+    line(context, x: 310, y: 582, width: 156, height: 15, darkGreen)
 
     // 勾選外圍挖空，和發票分開
     context.setBlendMode(.clear)
@@ -121,7 +110,8 @@ func png(pixels: Int) -> Data {
 
 let iconset = FileManager.default.temporaryDirectory.appendingPathComponent("EzAccounting-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
-for points in [16, 32, 128, 256, 512] {
+// 不放 16 與 32 的小圖：在 macOS 27 實測，有小圖時系統會判定外形不符，墊上黑色底框。由系統從大圖縮小即可
+for points in [128, 256, 512] {
     try png(pixels: points).write(to: iconset.appendingPathComponent("icon_\(points)x\(points).png"))
     try png(pixels: points * 2).write(to: iconset.appendingPathComponent("icon_\(points)x\(points)@2x.png"))
 }
