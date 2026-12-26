@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using EzAccounting.Application;
@@ -281,6 +282,39 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
         Type(window, "BusinessTaxIdBox", "04595257");
         Click(window, "SaveCompanyButton");
         Assert.Equal("已儲存公司資料。", Find<SelectableTextBlock>(window, "NoticeText").Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task 每一頁都有操作手冊與教學影片的連結(string theme)
+    {
+        var window = await OpenAsync();
+        window.RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        var shell = Shell(window);
+        foreach (var page in shell.Pages)
+        {
+            shell.SelectedPage = page;
+            Settle(window);
+            Check("ManualLink", "操作手冊", "https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md");
+            Check("VideoLink", "教學影片", "https://www.youtube.com/watch?v=FHpYG_bzw7E");
+        }
+
+        Snapshot(window, $"連結 {theme}");
+        var list = Find<ListBox>(window, "PageList");
+        var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.True(scroll.Extent.Height <= scroll.Viewport.Height + 0.5, $"頁面清單需要 {scroll.Extent.Height}，只有 {scroll.Viewport.Height}");
+
+        void Check(string name, string text, string address)
+        {
+            var link = Find<HyperlinkButton>(window, name);
+            Assert.Equal(text, link.Content);
+            Assert.Equal(address, link.NavigateUri!.AbsoluteUri);
+            Assert.True(link.IsEffectivelyVisible);
+            var bounds = link.GetTransformedBounds()!.Value;
+            Assert.True(bounds.Bounds.Width <= bounds.Clip.Width + 0.5 && bounds.Bounds.Height <= bounds.Clip.Height + 0.5, $"{text}沒有完整顯示");
+        }
     }
 
     [AvaloniaFact]
