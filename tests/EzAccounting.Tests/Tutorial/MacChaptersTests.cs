@@ -47,7 +47,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
     private async Task Introduction(MainWindow window)
     {
         Chapter(1, "認識與安裝", "這套軟體能做什麼", "下載與安裝", "第一次開啟");
-        string[] flow = ["收集發票", "整理憑證", "產生申報檔", "官方軟體審核上傳", "標示已申報"];
+        string[] flow = ["收集發票", "整理憑證", "產生申報檔", "官方軟體\n審核上傳", "標示已申報"];
         await Card(1, "EzAccounting 是給台灣一人公司使用的簡易會計系統，讓您自己記帳、自己報營業稅。", new TutorialCard(
             "自己記帳，自己報營業稅", ["記錄收入、支出與統一發票", "計算營業稅 401，並產生申報檔", "提醒每一期的申報期限", "資料只存在您自己的電腦"]));
         await Card(1, "營業稅每兩個月申報一次。前三個步驟在 Mac 上完成，審核和上傳要用財政部的申報軟體。", new TutorialCard(
@@ -72,7 +72,6 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             await Press("CloseButton");
         });
         Assert.Empty(window.OwnedWindows);
-        Use(window);
         await Say(3, "接著就會進入公司設定。下一章，我們來填寫公司資料。");
     }
 
@@ -126,7 +125,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         });
         await Say(1, "輸入金額。", () => Enter("AmountBox", "3,600"));
         await Say(1, "「用途」選擇「保險費」。", () => Pick<AccountItem>("ToBox", account => account.Code == "6120"));
-        await Say(1, "「付款方式」選擇「銀行存款」。如果是自己先墊付，就選「業主往來」。", () => Pick<AccountItem>("FromBox", account => account.Code == "1113"));
+        await Say(1, "「付款方式」選擇「銀行存款」。如果是自己先墊付，就選「業主（股東）往來」。", () => Pick<AccountItem>("FromBox", account => account.Code == "1113"));
         await Say(1, "下方會列出對應的借貸分錄。看不懂也沒關係，程式會確保兩邊相等。", async () =>
         {
             var lines = Find<Control>(window, "PreviewList");
@@ -169,10 +168,13 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             await PauseAsync(0.4);
             await Highlight(modes.ContainerFromIndex(4)!);
             await PauseAsync(2.4);
-            modes.IsDropDownOpen = false;
-            await CaptureAsync();
         });
-        await Say(3, "這裡先不用輸入，按「取消」離開。有統一發票的收支，要到「憑證」頁處理，我們下一章說明。", () => Press("CancelEditButton"));
+        await Say(3, "這裡先不用輸入，按「取消」離開。有統一發票的收支，要到「憑證」頁處理，我們下一章說明。", async () =>
+        {
+            Find<ComboBox>(window, "ModeBox").IsDropDownOpen = false;
+            await CaptureAsync();
+            await Press("CancelEditButton");
+        });
     }
 
     private async Task Documents(MainWindow window)
@@ -218,7 +220,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             await PickRow(DocumentList(window), Row(window, "EJ10000001"));
             await Press("EditDocumentButton");
         });
-        await Say(2, "填上客戶名稱，「收入項目」選「勞務收入」，「收款方式」選「銀行存款」，然後儲存。", async () =>
+        await Say(2, "填上客戶名稱，「收入項目」選「勞務收入」，「收到哪裡」選「銀行存款」，然後儲存。還沒收到錢的，就選「應收帳款」。", async () =>
         {
             await ScrollTo(Find<TextBox>(window, "CounterpartNameBox"));
             await Enter("CounterpartNameBox", "示範客戶甲公司");
@@ -270,7 +272,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
 
         var photo = Path.Combine(Folder, "文具發票.pdf");
         await File.WriteAllBytesAsync(photo, "%PDF-1.4\n%%EOF\n"u8.ToArray(), TestContext.Current.CancellationToken);
-        await Say(4, "可以把發票的照片或 PDF 附在憑證上，按「加入檔案」選擇。", async () =>
+        await Say(4, "可以把發票的照片或 PDF 附在憑證上，按「附上檔案」選擇。", async () =>
         {
             await ScrollTo(Find<Button>(window, "AddAttachmentButton"));
             await PressToPickFile("AddAttachmentButton");
@@ -286,7 +288,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
     {
         Chapter(5, "營業稅申報檔", "核對金額", "查看來源", "產生申報檔");
         await Say(1, "發票都過帳之後，到「營業稅」頁。程式會自動選擇這一次要申報的期別。", () => OpenPage("營業稅"));
-        await Say(1, "最上面是計算結果，這一期要繳一萬六千三百五十元。", async () =>
+        await Say(1, "最上面是計算結果，這一期應繳 16,350 元。", async () =>
         {
             Assert.Equal("應繳 16,350 元", Page<VatReturnViewModel>(window).ResultText);
             await Highlight(Find<TextBlock>(window, "VatResult"));
@@ -318,6 +320,8 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             await PressToPickFile("GenerateButton");
             await PickFile("選擇存放申報檔的資料夾", "打開", "營業稅申報", "公司文件", "營業稅申報");
             Page<VatReturnViewModel>(window).Generate(output);
+            await CaptureAsync();
+            await Highlight(Find<SelectableTextBlock>(window, "NoticeText"));
         });
         AssertNoError(window);
         var files = Directory.GetFiles(Path.Combine(output, "11510")).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
@@ -378,10 +382,20 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         await Say(4, "關帳之後，這個月就不能再新增或修改任何傳票，也沒辦法重新開放。請先確認銀行往來都已經輸入。", () => Highlight(Find<ItemsControl>(window, "PeriodList")));
         await Say(4, "從九月開始，按「關帳」，再按一次確認。", () => CloseMonth(window, "2026-09"));
         await Say(4, "十月也用同樣的方式關閉。", () => CloseMonth(window, "2026-10"));
-        await Say(4, "回到「待辦」，可以看到這一期剩下的工作。別忘了把收執聯和繳款證明附在這裡，方便以後查閱。", async () =>
+        await Say(4, "回到「待辦」，可以看到這一期完成的進度。繳完稅之後，在「繳稅」這一步按「標示完成」。", async () =>
         {
             await OpenPage("待辦");
-            await Highlight(Find<ItemsControl>(window, "StepList"));
+            var button = Find<ItemsControl>(window, "StepList").GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "MarkStepButton" && button.IsEffectivelyVisible);
+            await ScrollTo(button);
+            await Press(button);
+        });
+        AssertNoError(window);
+        await Say(4, "最後，把收執聯和繳款證明附在這裡，方便以後查閱。這一期的工作就全部完成了。", async () =>
+        {
+            var button = Find<Button>(window, "AddAttachmentButton");
+            await ScrollTo(button);
+            await Highlight(button);
         });
     }
 
@@ -442,7 +456,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         await Card(4, "以上就是 EzAccounting 的完整流程。每兩個月照著「待辦」頁一步一步完成，就能自己報營業稅。", new TutorialCard(
             "每一期只要做這些事", ["匯入發票，補上紙本憑證，分類並過帳", "核對 401，產生申報檔", "在官方軟體審核、繳稅並上傳", "標示已申報、記下繳款、關帳"])
         {
-            Flow = ["收集發票", "整理憑證", "產生申報檔", "官方軟體審核上傳", "標示已申報"],
+            Flow = ["收集發票", "整理憑證", "產生申報檔", "官方軟體\n審核上傳", "標示已申報"],
         });
     }
 

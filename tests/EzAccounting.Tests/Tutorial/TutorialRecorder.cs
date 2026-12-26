@@ -39,6 +39,7 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
     private TutorialChapter? _chapter;
     private TutorialStep? _step;
     private Window? _window;
+    private Window? _main;
     private byte[]? _lastFrame;
     private int _frameCount;
     private double _time;
@@ -64,7 +65,7 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
             _backdrop = (FrameName(), over.ClientSize);
         }
 
-        _window = window;
+        (_window, _main) = (window, over ?? window);
         window.RequestedThemeVariant = ThemeVariant.Light;
         window.SetRenderScaling(FrameScale);
 
@@ -164,19 +165,6 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
         return PauseAsync(0.6);
     }
 
-    /// <summary>放大到這些控制項附近，直到 <see cref="ZoomOut"/>。</summary>
-    protected Task Zoom(params Control[] controls)
-    {
-        Add(new TutorialEvent("zoom") { Rect = Bounds(controls) });
-        return PauseAsync(0.7);
-    }
-
-    protected Task ZoomOut()
-    {
-        Add(new TutorialEvent("zoomOut"));
-        return PauseAsync(0.6);
-    }
-
     protected async Task Press(Control control)
     {
         await MoveTo(control);
@@ -188,6 +176,11 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
         Current.MouseMove(point);
         Current.MouseDown(point, MouseButton.Left);
         Current.MouseUp(point, MouseButton.Left);
+        if (!Current.IsVisible && _main is not null)
+        {
+            Use(_main);         // 按下的是彈窗的「關閉」
+        }
+
         await CaptureAsync();
         await PauseAsync(0.5);
     }

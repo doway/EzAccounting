@@ -1,6 +1,7 @@
 """把錄製的時間軸合成教學影片：版面、游標、標示、旁白與字幕。
 
 用法：python3 docs/tutorial/compose.py <錄製資料夾> <輸出資料夾> [--chapters 2,3] [--voice "Meijia (Premium)" | --voice-dir <資料夾>]
+      加上 --join 把輸出資料夾裡的各章接成完整版；加上 --stills 輸出操作手冊用的截圖，不合成影片。
 
 需要 Python 3.10 以上、Pillow、numpy、ffmpeg 與 macOS（字型與試聽用的語音）。
 macOS 內建語音的授權只允許個人非商業用途，用它合成的影片只能自己試聽，不可公開。
@@ -47,6 +48,8 @@ def font(size, weight="Regular"):
 
 def wrap(text, face, width):
     """中文逐字換行，標點不放在行首，英數字不拆開。"""
+    if "\n" in text:
+        return [line for part in text.split("\n") for line in wrap(part, face, width)]
     lines, line = [], ""
     for token in re.findall(r"[A-Za-z0-9_./:%+-]+|.", text):
         if line and face.getlength(line + token) > width and token not in "，。、；：？！）」』":
@@ -199,9 +202,12 @@ def draw_card(image, card, title=None):
         for index, name in enumerate(title["sections"]):
             draw.text((x, 580 + index * 52), name, font=font(32), fill=MUTED, anchor="mm")
         return
-    draw.text((left, 90), card["heading"], font=font(56, "Semibold"), fill=INK)
-    draw.line([(left, 176), (left + 96, 176)], fill=ORANGE, width=6)
-    y = 220
+    rows = sum(len(wrap(line, font(36), right - left - 44)) for line in card["lines"])
+    height = 130 + (90 if card.get("notice") else 0) + (200 if card.get("flow") else 0) + rows * 54 + len(card["lines"]) * 20
+    top = max(60, 470 - height / 2)
+    draw.text((left, top), card["heading"], font=font(56, "Semibold"), fill=INK)
+    draw.line([(left, top + 86), (left + 96, top + 86)], fill=ORANGE, width=6)
+    y = top + 130
     if card.get("notice"):
         face = font(28, "Medium")
         width = face.getlength(card["notice"])
@@ -289,7 +295,7 @@ class Composer:
 
     def schedule(self):
         """依旁白長度排出每一步的起訖時間。"""
-        intro = {"section": 0, "caption": f"第{self.chapter['number']}章，{self.chapter['title']}。", "events": [], "length": 0, "title": self.chapter}
+        intro = {"section": 0, "caption": f"第 {self.chapter['number']} 章，{self.chapter['title']}。", "events": [], "length": 0, "title": self.chapter}
         steps = [intro] + self.chapter["steps"]
         with ThreadPoolExecutor(6) as pool:
             audio = list(pool.map(lambda step: narrate(spoken(step["caption"]), self.args, self.cache), steps))
@@ -297,11 +303,23 @@ class Composer:
         for step, samples in zip(steps, audio):
             voice = len(samples) / RATE
             step["audio"], step["voice"], step["start"] = samples, voice, start
-            step["offset"] = min(2.2, max(0.15, (voice + 0.25 - step["length"]) * 0.4))
+            if step.get("anchors"):         # 等旁白講到指定的地方，才繼續後面的動作
+                self.align(step)
+            step["offset"] = 0.15 if step.get("anchors") else min(2.2, max(0.15, (voice + 0.25 - step["length"]) * 0.4))
             step["duration"] = round(max(voice + 0.75, step["offset"] + step["length"] + 0.5) * FPS) / FPS + (0.8 if "title" in step else 0)
             start += step["duration"]
         steps[-1]["duration"] += 0.8
         return steps
+
+    @staticmethod
+    def align(step):
+        shift, begin = 0.0, 0
+        for anchor in [*step["anchors"], {"event": len(step["events"]), "time": step["length"], "part": 0}]:
+            for event in step["events"][begin: anchor["event"]]:
+                event["at"] += shift
+            begin = anchor["event"]
+            shift += max(0.0, step["voice"] * anchor["part"] - 0.05 - anchor["time"] - shift)
+        step["length"] += shift
 
     def geometry(self):
         width, height = self.frame["width"], self.frame["height"]
@@ -315,15 +333,66 @@ class Composer:
         vx, vy, vw, vh = self.view
         return left + (x - vx) / vw * w, top + (y - vy) / vh * h
 
-    def zoom_view(self, rect):
-        """把要看的範圍放大到畫面中間，最多 1.7 倍，並保持原來的長寬比例。"""
-        fw, fh = self.frame["width"], self.frame["height"]
+    @staticmethod
+    def zoom_view(rect, size):
+        """把要看的範圍放大到畫面中間，最多 1.5 倍，並保持原來的長寬比例。"""
+        fw, fh = size
         x, y, w, h = rect
-        ratio = min(1.7, fw / (w + 80), fh / (h + 80))
-        if ratio <= 1.02:
+        ratio = min(1.5, fw / (w + 60), fh / (h + 60))
+        if ratio <= 1.08:
             return (0, 0, fw, fh)
         vw, vh = fw / ratio, fh / ratio
         return (min(max(0, x + w / 2 - vw / 2), fw - vw), min(max(0, y + h / 2 - vh / 2), fh - vh), vw, vh)
+
+    def changed(self, before, after):
+        """兩張畫面不同的範圍，用視窗座標表示。"""
+        width, height = self.frame_size
+        small = [np.asarray(self.picture(name).resize((round(width / 4), round(height / 4)), Image.BOX), np.int16) for name in (before, after)]
+        if small[0].shape != small[1].shape:
+            return None
+        rows, columns = np.nonzero(np.abs(small[0] - small[1]).max(axis=2) > 10)
+        return None if len(rows) == 0 else (columns.min() * 4, rows.min() * 4, columns.max() * 4 + 4, rows.max() * 4 + 4)
+
+    def plan_camera(self, steps):
+        """每一步放大到操作與變動的範圍；目前的鏡頭看得到就不動，避免畫面一直晃。"""
+        previous, shot, view = None, None, None
+        for step in steps:
+            if step.get("card") or "title" in step:
+                continue
+            segments = []                       # 同一種取景算一段，換取景時直接切換
+            for event in step["events"]:
+                kind = event["kind"]
+                if kind == "frame":
+                    if not segments or self.shot_of(event) != self.shot_of(segments[-1][0]):
+                        segments.append((event, []))
+                    self.frame_size = (event["width"], event["height"])
+                    if previous and previous != event["file"] and self.shot_of(event) == shot:
+                        if (box := self.changed(previous, event["file"])) is not None:
+                            segments[-1][1].append(box)
+                    previous, shot = event["file"], self.shot_of(event)
+                elif kind == "highlight":
+                    x, y, w, h = event["rect"]
+                    segments[-1][1].append((x, y, x + w, y + h))
+                elif kind == "click":
+                    segments[-1][1].append((event["x"] - 30, event["y"] - 20, event["x"] + 30, event["y"] + 20))
+            for first, boxes in segments:
+                size = (first["width"], first["height"])
+                current = view[1] if view and view[0] == self.shot_of(first) else None
+                target = current or (0, 0, *size)
+                if boxes:
+                    x0, y0 = min(box[0] for box in boxes), min(box[1] for box in boxes)
+                    x1, y1 = max(box[2] for box in boxes), max(box[3] for box in boxes)
+                    target = self.zoom_view((x0, y0, x1 - x0, y1 - y0), size)
+                    if current:
+                        vx, vy, vw, vh = current
+                        if vx <= max(0, x0 - 10) and vy <= max(0, y0 - 10) and vx + vw >= min(size[0], x1 + 10) and vy + vh >= min(size[1], y1 + 10) and vw < target[2] * 1.3:
+                            target = current
+                view = (self.shot_of(first), target)
+                first["view"] = target
+
+    @staticmethod
+    def shot_of(event):
+        return event.get("shot") or (event["width"], event["height"])
 
     @lru_cache(maxsize=8)
     def window(self, section, name, view, size, title):
@@ -334,7 +403,8 @@ class Composer:
         image.paste((20, 50, 50), (left - 60, top - bar - 48), shadow.filter(ImageFilter.GaussianBlur(22)))
         picture = self.picture(name)
         ratio = picture.width / self.frame["width"]
-        content = picture.resize((w, h), Image.LANCZOS, box=tuple(value * ratio for value in (view[0], view[1], view[0] + view[2], view[1] + view[3])))
+        content = picture.resize((w, h), Image.LANCZOS, box=(
+            max(0, view[0] * ratio), max(0, view[1] * ratio), min(picture.width, (view[0] + view[2]) * ratio), min(picture.height, (view[1] + view[3]) * ratio)))
         panel = Image.new("RGB", (w, h + bar), (236, 238, 238))
         draw = ImageDraw.Draw(panel)
         if self.chapter.get("platform", "mac") == "mac":
@@ -369,10 +439,14 @@ class Composer:
                     position += 1
                     kind = event["kind"]
                     if kind == "frame":
-                        if self.frame is None or (self.frame["width"], self.frame["height"]) != (event["width"], event["height"]):
-                            self.view = (0, 0, event["width"], event["height"])
+                        if self.frame is None or self.shot_of(self.frame) != self.shot_of(event):
+                            self.view, camera = event.get("view") or (0, 0, event["width"], event["height"]), None
                             self.cursor = self.cursor or (event["width"] / 2, event["height"] / 2)
+                        elif event.get("view") and tuple(event["view"]) != tuple(self.view):
+                            camera = (self.view, event["view"], t)
                         self.frame = event
+                        if "cursor" in event:       # 取景不同時，游標換算成新的座標
+                            self.cursor, motion = tuple(event["cursor"]), None
                     elif kind == "highlight":
                         highlight = (event["rect"], event["at"], None)
                     elif kind == "move":
@@ -380,11 +454,7 @@ class Composer:
                     elif kind == "click":
                         click = event["at"]
                         if highlight:
-                            highlight = (highlight[0], highlight[1], event["at"] + 0.45)
-                    elif kind == "zoom":
-                        camera = (self.view, self.zoom_view(event["rect"]), event["at"])
-                    elif kind == "zoomOut":
-                        camera = (self.view, (0, 0, self.frame["width"], self.frame["height"]), event["at"])
+                            highlight = (highlight[0], highlight[1], event["at"] + 0.12)
                     elif kind == "dialog":
                         dialog = event
                     elif kind == "dialogEnd":
@@ -394,7 +464,7 @@ class Composer:
                     mix = ease((t - at) / seconds)
                     self.cursor = tuple(a + (b - a) * mix for a, b in zip(begin, end))
                 if camera:
-                    mix = ease((t - camera[2]) / 0.6)
+                    mix = ease((t - camera[2]) / 0.8)
                     self.view = tuple(a + (b - a) * mix for a, b in zip(camera[0], camera[1]))
                 if highlight and highlight[2] is not None and t > highlight[2]:
                     highlight = None
@@ -454,13 +524,69 @@ class Composer:
              "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
              "-vf", "scale=out_color_matrix=bt709", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "160k", "-ar", str(RATE), "-movflags", "+faststart", str(video)],
             stdin=subprocess.PIPE)
+        self.plan_camera(steps)
         self.render(steps, encoder.stdin.write)
         encoder.stdin.close()
         if encoder.wait():
             sys.exit(f"{name} 合成失敗")
         entries = [cue for step in steps for cue in step["cues"]]
-        (output / f"{name}.srt").write_text("".join(f"{i}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n" for i, (a, b, text) in enumerate(entries, 1)), "utf-8")
+        write_subtitles(output / f"{name}.srt", entries)
         print(f"{name}：{total:.1f} 秒，{len(steps)} 步", flush=True)
+
+
+    def stills(self, output):
+        """每個有標示的動作存一張截圖：沒有字幕與游標，保留錄製時的解析度。"""
+        count = 0
+        for number, step in enumerate(self.chapter["steps"], 1):
+            name = part = None
+            marks = [event for event in step["events"] if event["kind"] in ("frame", "highlight")]
+            for index, event in enumerate(marks):
+                if event["kind"] == "frame":
+                    name = event["file"]
+                    if index + 1 < len(marks):
+                        continue
+                image = self.picture(name).copy()
+                if event["kind"] == "highlight":
+                    ratio = image.width / self.frames[name]["width"]
+                    x, y, w, h = (value * ratio for value in event["rect"])
+                    box = (max(2, x - 8), max(2, y - 8), min(image.width - 3, x + w + 8), min(image.height - 3, y + h + 8))
+                    if box[2] > box[0] and box[3] > box[1]:
+                        rounded(ImageDraw.Draw(image), box, 12, outline=ORANGE, width=round(3 * ratio))
+                part = (part or 0) + 1
+                image.save(output / f"{self.chapter['number']:02d}-{number:02d}-{part}.png", optimize=True)
+                count += 1
+        print(f"第 {self.chapter['number']} 章：{count} 張截圖", flush=True)
+
+
+def join(output):
+    """把各章接成完整版，字幕的時間一起往後移，並加上章節標記。"""
+    videos = sorted(output.glob("0?-*.mp4"))
+    listing, marks = output / ".cache" / "join.txt", output / ".cache" / "chapters.txt"
+    listing.write_text("".join(f"file '{path.resolve()}'\n" for path in videos), "utf-8")
+    start, entries, metadata = 0.0, [], [";FFMETADATA1\n"]
+    for path in videos:
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
+        length = float(probe.stdout)
+        for begin, end, text in re.findall(r"(\S+) --> (\S+)\n(.+)\n", path.with_suffix(".srt").read_text("utf-8")):
+            entries.append((start + seconds_of(begin), start + seconds_of(end), text))
+        metadata.append(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={round(start * 1000)}\nEND={round((start + length) * 1000)}\ntitle={path.stem}\n")
+        print(stamp(start)[:8], path.stem)
+        start += length
+    marks.write_text("".join(metadata), "utf-8")
+    full = output / "EzAccounting 操作教學（完整版）.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(marks), "-map", "0", "-map_metadata", "1", "-map_chapters", "1",
+                    "-c", "copy", "-movflags", "+faststart", str(full)], check=True)
+    write_subtitles(full.with_suffix(".srt"), entries)
+    print(f"完整版 {stamp(start)[:8]}")
+
+
+def write_subtitles(path, entries):
+    path.write_text("".join(f"{i}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n" for i, (a, b, text) in enumerate(entries, 1)), "utf-8")
+
+
+def seconds_of(text):
+    hours, minutes, seconds = text.replace(",", ".").split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
 def stamp(seconds):
@@ -477,17 +603,24 @@ def main():
     parser.add_argument("--rate", type=int, default=185, help="macOS 語音每分鐘的字數")
     parser.add_argument("--voice-dir", type=Path, help="正式旁白的錄音資料夾")
     parser.add_argument("--list-lines", action="store_true", help="列出每句旁白的代碼與讀法")
+    parser.add_argument("--stills", action="store_true", help="輸出操作手冊用的截圖，不合成影片")
+    parser.add_argument("--join", action="store_true", help="把輸出資料夾裡的各章接成完整版")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     cache = args.output / ".cache"
     cache.mkdir(exist_ok=True)
+    if args.join:
+        return join(args.output)
     wanted = {int(value) for value in args.chapters.split(",")} if args.chapters else None
     for directory in sorted(args.recording.glob("chapter*")):
         if wanted is None or int(directory.name[-2:]) in wanted:
             composer = Composer(directory, args, cache)
             if args.list_lines:
-                for step in composer.chapter["steps"]:
-                    print(line_key(spoken(step["caption"])), spoken(step["caption"]), sep="\t")
+                title = f"第 {composer.chapter['number']} 章，{composer.chapter['title']}。"
+                for caption in [title, *(step["caption"] for step in composer.chapter["steps"])]:
+                    print(line_key(spoken(caption)), spoken(caption), sep="\t")
+            elif args.stills:
+                composer.stills(args.output)
             else:
                 composer.run(args.output)
 
