@@ -1,5 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using EzAccounting.Application;
 using EzAccounting.Data;
 using EzAccounting.Desktop;
@@ -28,6 +33,54 @@ public sealed class HomeViewTests() : WindowTest("2026-11-05 10:00")
         Assert.Equal("已逾期 1 天", Find<TextBlock>(window, "TaskStatus").Text);
         Assert.Contains("滯報金", Find<SelectableTextBlock>(window, "TaskAlert").Text);
         Snapshot(window, "待辦-逾期");
+    }
+
+    /// <summary>逾期的工作一開啟就被選取，紅字疊在選取的底色上會看不清楚。標準是 WCAG AA 的 4.5:1。</summary>
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public async Task 逾期的文字在選取與未選取時都清楚(string theme)
+    {
+        Now = "2026-11-17 08:00";
+        var window = await OpenAsync(company: Company, startOnHome: true);
+        window.RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        var home = Page<HomeViewModel>(window);
+        Settle(window);
+        Snapshot(window, $"待辦-逾期 {theme} 選取");
+        var selected = OverdueColors(window);
+        Assert.True(Contrast(selected) >= 4.5, $"{theme} 選取：{selected}，對比 {Contrast(selected):0.00}");
+
+        home.Selected = home.Items[1];
+        Settle(window);
+        Snapshot(window, $"待辦-逾期 {theme} 未選取");
+        var unselected = OverdueColors(window);
+        Assert.True(Contrast(unselected) >= 4.5, $"{theme} 未選取：{unselected}，對比 {Contrast(unselected):0.00}");
+        Assert.True(unselected.Text.R > unselected.Text.G + 40 && unselected.Text.R > unselected.Text.B + 40, $"不是紅色：{unselected.Text}");
+    }
+
+    /// <summary>逾期文字的顏色，以及畫面上這一列實際的底色。</summary>
+    private static (Color Text, Color Background) OverdueColors(Window window)
+    {
+        var text = Find<ListBox>(window, "TaskList").GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("overdue"));
+        var row = text.FindAncestorOfType<ListBoxItem>()!;
+        var point = row.TranslatePoint(new Point(4, row.Bounds.Height / 2), window)!.Value;
+        using var frame = window.CaptureRenderedFrame()!;
+        using var buffer = frame.Lock();
+        var scale = buffer.Size.Width / window.Bounds.Width;
+        var pixel = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(
+            buffer.Address + ((int)(point.Y * scale) * buffer.RowBytes) + ((int)(point.X * scale) * 4), pixel, 0, 4);
+        var isBgra = buffer.Format == Avalonia.Platform.PixelFormat.Bgra8888;
+        return (((ISolidColorBrush)text.Foreground!).Color, Color.FromRgb(pixel[isBgra ? 2 : 0], pixel[1], pixel[isBgra ? 0 : 2]));
+    }
+
+    private static double Contrast((Color Text, Color Background) colors)
+    {
+        var (text, background) = (Luminance(colors.Text), Luminance(colors.Background));
+        return (Math.Max(text, background) + 0.05) / (Math.Min(text, background) + 0.05);
+
+        static double Luminance(Color color) => (0.2126 * Linear(color.R)) + (0.7152 * Linear(color.G)) + (0.0722 * Linear(color.B));
+        static double Linear(byte value) => value / 255.0 is var part && part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
     }
 
     [AvaloniaFact]
