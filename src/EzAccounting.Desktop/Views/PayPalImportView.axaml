@@ -16,6 +16,9 @@
       <ComboBox Name="TimeZoneBox" ItemsSource="{x:Static local:PayPalImportViewModel.TimeZones}" SelectedItem="{Binding TimeZone}" DisplayMemberBinding="{Binding Name}"
                 PlaceholderText="請選擇" />
     </StackPanel>
+    <Border Classes="card error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <SelectableTextBlock Name="PayPalImportError" Text="{Binding Error}" />
+    </Border>
     <SelectableTextBlock Name="PayPalImportSummary" Text="{Binding Summary}" />
     <TextBlock Classes="label" Text="{Binding NoteText}" TextWrapping="Wrap" IsVisible="{Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <ListBox Name="PayPalImportRows" ItemsSource="{Binding Preview.Rows}" MaxHeight="360" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

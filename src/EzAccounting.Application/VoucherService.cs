@@ -32,13 +32,14 @@ public sealed record VoucherLineView(string AccountId, string AccountName, decim
 /// <param name="ReversesNumber">這張是沖銷傳票時，原傳票的號碼。</param>
 /// <param name="ReversedByNumber">這張已被沖銷時，沖銷傳票的號碼。</param>
 /// <param name="DocumentId">由憑證產生的傳票（含它的沖銷傳票）才有值。</param>
+/// <param name="IsFromPayPal">由 PayPal 頁入帳的傳票，也要在那裡取消。</param>
 public sealed record VoucherDetail(
     string Id, EntryMode? Mode, string KindName, DateOnly Date, string Description, string Number,
-    string? ReversesNumber, string? ReversedByNumber, IReadOnlyList<VoucherLineView> Lines, string? DocumentId)
+    string? ReversesNumber, string? ReversedByNumber, IReadOnlyList<VoucherLineView> Lines, string? DocumentId, bool IsFromPayPal)
 {
     public bool IsPosted => Number.Length > 0;
 
-    public bool CanReverse => IsPosted && ReversesNumber is null && ReversedByNumber is null;
+    public bool CanReverse => IsPosted && ReversesNumber is null && ReversedByNumber is null && !IsFromPayPal;
 }
 
 /// <summary>簡易輸入可以選的科目。</summary>
@@ -104,7 +105,7 @@ public sealed class VoucherService
             NumberOf(voucher.ReversesId), NumberOf(voucher.ReversedById),
             [.. voucher.Content.Lines.Select(line => new VoucherLineView(
                 line.AccountId.ToString(), names[line.AccountId], line.Debit, line.Credit, line.Memo))],
-            _ledger.Documents.FindByVoucher(voucher.Id)?.ToString());
+            _ledger.Documents.FindByVoucher(voucher.Id)?.ToString(), voucher.Content.Kind == VoucherKind.PayPal);
     });
 
     /// <summary>啟用中的科目，常用的收付方式排在前面。</summary>

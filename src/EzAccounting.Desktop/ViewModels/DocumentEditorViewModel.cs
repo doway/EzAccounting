@@ -10,6 +10,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     private readonly Workspace _workspace;
     private readonly string _month;
     private readonly DocumentInput _original;
+    private readonly bool _isPaid;
     private bool _isTaxManual;
     private bool _isLoading = true;
 
@@ -20,6 +21,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         _workspace = workspace;
         Id = document?.Id;
         IsFiled = document?.IsFiled == true;
+        _isPaid = document?.IsPaid == true;
         IsLocked = IsFiled || document?.IsPosted == true;
         var input = document?.Input ?? template ?? new DocumentInput { Type = Types[0].Code, IssuedOn = workspace.Documents.Today };
         _month = document?.Input.IssuedOn is null ? input.Month : "";
@@ -74,6 +76,7 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     public string LockText => IsFiled
         ? "這一期的營業稅已經申報，這裡只能改名稱與說明。"
+        : _isPaid ? "已經對應到 PayPal 收款，這裡只能改名稱、申報期別與說明。要改金額或分類，請先到「PayPal」頁取消入帳。"
         : "傳票已過帳，這裡只能改名稱、申報期別與說明。要改金額或分類，請取消後按「沖銷後更正」。";
 
     public bool CanEditAll => !IsLocked;

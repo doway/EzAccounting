@@ -27,6 +27,11 @@ public sealed partial class PayPalImportViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Summary), nameof(CanImport), nameof(ImportText), nameof(NoteText))]
     public partial PayPalImportPreview Preview { get; private set; }
 
+    /// <summary>重新讀取檔案失敗的原因，例如檔案已經移走。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanImport))]
+    public partial string? Error { get; private set; }
+
     [ObservableProperty]
     public partial Choice? DateOrder { get; set; }
 
@@ -60,7 +65,7 @@ public sealed partial class PayPalImportViewModel : ObservableObject
 
     public string? NoteText => Preview.Notes.Count > 0 ? string.Join('\n', Preview.Notes) : null;
 
-    public bool CanImport => Preview.NewCount > 0;
+    public bool CanImport => Error is null && Preview.NewCount > 0;
 
     public string ImportText => $"匯入 {Preview.NewCount} 筆";
 
@@ -68,5 +73,17 @@ public sealed partial class PayPalImportViewModel : ObservableObject
 
     partial void OnTimeZoneChanged(Choice? value) => Reload();
 
-    private void Reload() => Preview = _service.PreviewImport(_path, DateOrder?.Code ?? "", TimeZone?.Code ?? "");
+    /// <summary>由選單觸發，錯誤要在這裡處理。沿用舊的預覽會和選擇的格式不同，因此不能匯入。</summary>
+    private void Reload()
+    {
+        try
+        {
+            Preview = _service.PreviewImport(_path, DateOrder?.Code ?? "", TimeZone?.Code ?? "");
+            Error = null;
+        }
+        catch (UserErrorException exception)
+        {
+            Error = exception.Message;
+        }
+    }
 }

@@ -39,7 +39,7 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
     public partial DocumentRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(IsPosted), nameof(IsFiled), nameof(WarningText))]
+    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(IsPaid), nameof(IsPosted), nameof(IsFiled), nameof(WarningText))]
     public partial DocumentDetail? Detail { get; private set; }
 
     [ObservableProperty]
@@ -70,7 +70,10 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
 
     public bool CanRemove => Detail is { IsRemoved: false, IsPosted: false, IsFiled: false };
 
-    public bool CanReopen => Detail is { IsPosted: true, IsFiled: false };
+    public bool CanReopen => Detail is { IsPosted: true, IsFiled: false, IsPaid: false };
+
+    /// <summary>要先取消收款才能更正。</summary>
+    public bool IsPaid => Detail is { IsPaid: true, IsFiled: false };
 
     public bool IsPosted => Detail is { IsPosted: true };
 

@@ -11,6 +11,9 @@
       <TextBlock Text="年度" />
       <ComboBox Name="RevaluationYearBox" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" />
     </StackPanel>
+    <Border Classes="card error" IsVisible="{Binding !IsReady}">
+      <SelectableTextBlock Name="RevaluationProblem" Text="{Binding Problem}" />
+    </Border>
     <TextBlock TextWrapping="Wrap" IsVisible="{Binding IsRepeated}" Text="這一年已經評價過，這次只會記錄差額。之前排除的憑證要再取消勾選一次。" />
     <StackPanel>
       <TextBlock Text="年底的外幣" />
@@ -28,7 +31,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </StackPanel>
-    <ItemsControl Name="RevaluationRates" ItemsSource="{Binding Rates}">
+    <ItemsControl Name="RevaluationRates" ItemsSource="{Binding Rates}" IsVisible="{Binding IsReady}">
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="local:RevaluationRateViewModel">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,0,0,10">

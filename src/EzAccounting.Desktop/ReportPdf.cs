@@ -76,7 +76,7 @@ internal static class ReportPdf
     }
 
     /// <summary>金額與日期欄依內容決定寬度，剩下的給文字欄。</summary>
-    private static (float Size, float[] Widths) Columns(Report report, FontSet fonts)
+    internal static (float Size, float[] Widths) Columns(Report report, FontSet fonts)
     {
         var fixedColumns = report.Columns.Select((column, index) => (column.Kind, Longest: column.Kind == ReportColumnKind.Text ? [] : Longest(report, index))).ToList();
 
@@ -94,9 +94,9 @@ internal static class ReportPdf
         }
     }
 
-    /// <summary>字數最多的幾個，用來估計寬度；每個數字一樣寬，不必量每一列。</summary>
+    /// <summary>標題與字數最多的幾個，用來估計寬度；每個數字一樣寬，不必量每一列。標題的中文字較寬，字數少也一定要量。</summary>
     private static string[] Longest(Report report, int column) =>
-        [.. report.Rows.Select(row => row.Cells[column].Text).Append(report.Columns[column].Name).Distinct().OrderByDescending(text => text.Length).Take(20)];
+        [.. report.Rows.Select(row => row.Cells[column].Text).Distinct().OrderByDescending(text => text.Length).Take(20), report.Columns[column].Name];
 
     private static IEnumerable<Block> Blocks(Report report, FontSet fonts, float size, float[] widths)
     {
@@ -190,7 +190,7 @@ internal static class ReportPdf
     }
 
     /// <summary>繁體中文字型。蘋方沒有的字（例如韓文），逐字改用系統建議的字型。</summary>
-    private sealed class FontSet : IDisposable
+    internal sealed class FontSet : IDisposable
     {
         /// <summary>不可放在行首的標點。</summary>
         private const string ClosingMarks = "，。、；：？！）」』》…";

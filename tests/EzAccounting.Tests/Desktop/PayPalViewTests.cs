@@ -69,12 +69,25 @@ public sealed class PayPalViewTests() : WindowTest("2026-11-05 09:00")
         Fits(window, "PayPal 已入帳");
         Click(window, "OpenPayPalVoucherButton");
         Assert.Equal("PayPal", Page<VouchersViewModel>(window).Detail!.KindName);
+
+        // 傳票頁與憑證頁都只說明要回到 PayPal 頁取消，不提供沖銷
+        Assert.False(Find<Button>(window, "ReverseButton", mustBeVisible: false).IsEffectivelyVisible);
+        Assert.Contains("取消入帳", Find<TextBlock>(window, "PayPalVoucherText").Text);
+        Shell(window).SelectedPage = documents;
+        Settle(window);
+        Assert.False(documents.CanReopen);
+        Assert.Contains("取消入帳", Find<TextBlock>(window, "PaidText").Text);
+        Click(window, "EditDocumentButton");
+        Assert.Contains("先到「PayPal」頁", Find<TextBlock>(window, "LockedText").Text);
+        Click(window, "CancelDocumentButton");
         Shell(window).SelectedPage = page;
         Settle(window);
         Click(window, "UndoPayPalButton");
         Click(window, "ConfirmButton");
         Assert.True(page.Detail!.Item.IsPending);
         Assert.Contains("已沖銷", Find<SelectableTextBlock>(window, "NoticeText").Text);
+        documents.Refresh();
+        Assert.True(documents.CanReopen);
     }
 
     [AvaloniaFact]
@@ -94,6 +107,15 @@ public sealed class PayPalViewTests() : WindowTest("2026-11-05 09:00")
             Settle(window);
             Assert.Equal(row.Item.Kind, page.SelectedKind?.Code ?? row.Item.Kind);
             Assert.Equal(page.SelectedKind, Find<ComboBox>(window, "PayPalKindBox", mustBeVisible: false).SelectedItem);
+
+            // 對應的內容也不可沿用上一筆
+            if (page.Entry is { } entry)
+            {
+                var suggestion = page.Detail!.Suggestion;
+                Assert.Equal((suggestion.DocumentId, suggestion.PairId, suggestion.AccountId), (entry.Document?.Id ?? "", entry.Pair?.Id ?? "", entry.Account?.Id ?? ""));
+                Assert.Equal(entry.Pair, Find<ComboBox>(window, "PayPalPairBox", mustBeVisible: false).SelectedItem);
+                Assert.Equal(entry.Account, Find<ComboBox>(window, "PayPalAccountBox", mustBeVisible: false).SelectedItem);
+            }
         }
 
         Assert.Equal(before, OpenWorkspace().PayPal.List().Select(item => (item.Id, item.Kind)));
@@ -127,7 +149,15 @@ public sealed class PayPalViewTests() : WindowTest("2026-11-05 09:00")
         Assert.False(Find<Button>(window, "ConfirmPayPalImportButton").IsEnabled);
         Fits(window, "PayPal 匯入 選擇格式");
 
-        page.Import!.DateOrder = PayPalImportViewModel.DateOrders[0];
+        // 檔案在選擇格式之前被移走
+        File.Move(path, path + ".bak");
+        page.Import!.DateOrder = PayPalImportViewModel.DateOrders[1];
+        Settle(window);
+        Assert.NotEqual("", Find<SelectableTextBlock>(window, "PayPalImportError").Text);
+        Assert.False(page.Import.CanImport);
+        File.Move(path + ".bak", path);
+
+        page.Import.DateOrder = PayPalImportViewModel.DateOrders[0];
         page.Import.TimeZone = PayPalImportViewModel.TimeZones[0];
         Settle(window);
         Click(window, "ConfirmPayPalImportButton");
@@ -179,19 +209,50 @@ public sealed class PayPalViewTests() : WindowTest("2026-11-05 09:00")
     }
 
     [AvaloniaFact]
+    public async Task 新臺幣收款也能帶入新憑證()
+    {
+        var (window, page) = await OpenPayPalAsync(Row("T1", "09/20/2026", "1,050.00", ("Currency", "TWD")));
+        page.Selected = page.Items[0];
+        Settle(window);
+        Click(window, "CreateDocumentButton");
+        var documents = Page<DocumentsViewModel>(window);
+        Assert.Equal(("1,050", "", false), (documents.Editor!.Amount, documents.Editor.Currency.Code, documents.Editor.HasForeign));
+        Type(window, "NumberBox", "AB12345678");
+        Click(window, "SaveDocumentButton");
+        Click(window, "PostDocumentButton");
+
+        Shell(window).SelectedPage = page;
+        Settle(window);
+        Assert.False(page.Entry!.HasRate);
+        Click(window, "PostPayPalButton");
+        Assert.Empty(page.Items);
+        Assert.Equal(("1,050.00", "0.00"), (page.Balances[0].Book, page.Balances[0].Pending));
+    }
+
+    [AvaloniaFact]
+    public async Task 還不能評價時先說明原因而不要求匯率()
+    {
+        Now = "2027-01-05 09:00";
+        var (window, page) = await OpenPayPalAsync(Row("T1", "12/20/2026", "10.00"));
+        PostForeign(OpenWorkspace(), "AB12345678", 100);
+        page.Refresh();
+        Settle(window);
+        Click(window, "RevaluationButton");
+
+        Assert.Contains("還有 1 筆 PayPal 交易沒有處理", Find<SelectableTextBlock>(window, "RevaluationProblem").Text);
+        Assert.False(Find<ItemsControl>(window, "RevaluationRates", mustBeVisible: false).IsEffectivelyVisible);
+        Assert.False(Find<Button>(window, "ConfirmRevaluationButton").IsEnabled);
+    }
+
+    [AvaloniaFact]
     public async Task 年底評價()
     {
         Now = "2027-01-05 09:00";
         var (window, page) = await OpenPayPalAsync();
         Assert.False(page.CanRevalue);
         var workspace = OpenWorkspace();
-        string AccountId(string code) => workspace.Accounts.List().Single(account => account.Code == code).Id;
-        var document = new DocumentInput
-        {
-            Type = "35", Number = "AB12345678", IssuedOn = new DateOnly(2026, 12, 10), Currency = "USD", ForeignAmount = 100, ExchangeRate = 31, RateSource = "某銀行",
-            CounterpartName = "Example Studio", AccountId = AccountId("4121"), SettlementAccountId = AccountId("1191"),
-        };
-        workspace.Documents.PostDrafts([workspace.Documents.Save(null, document).Id, workspace.Documents.Save(null, document with { Number = "AB12345679", ForeignAmount = 1 }).Id]);
+        PostForeign(workspace, "AB12345678", 100);
+        PostForeign(workspace, "AB12345679", 1);
         page.Refresh();
         Settle(window);
 
@@ -273,7 +334,18 @@ public sealed class PayPalViewTests() : WindowTest("2026-11-05 09:00")
         return (window, page);
     }
 
-    /// <summary>縮到最小、放大與深色時都不會截斷。</summary>
+    /// <summary>開立一張還沒收款的外幣發票。</summary>
+    private static void PostForeign(Workspace workspace, string number, decimal amount)
+    {
+        string AccountId(string code) => workspace.Accounts.List().Single(account => account.Code == code).Id;
+        workspace.Documents.PostDrafts([workspace.Documents.Save(null, new DocumentInput
+        {
+            Type = "35", Number = number, IssuedOn = new DateOnly(2026, 12, 10), Currency = "USD", ForeignAmount = amount, ExchangeRate = 31, RateSource = "某銀行",
+            CounterpartName = "Example Studio", AccountId = AccountId("4121"), SettlementAccountId = AccountId("1191"),
+        }).Id]);
+    }
+
+    /// <summary>縮到最小與預設大小時都不會截斷。</summary>
     private static void Fits(MainWindow window, string name)
     {
         var size = new Size(window.Width, window.Height);

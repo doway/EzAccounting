@@ -69,6 +69,13 @@ public sealed partial class RevaluationViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsRepeated { get; private set; }
 
+    /// <summary>這一年還不能評價的原因；要先解決，不必填匯率。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReady))]
+    public partial string? Problem { get; private set; }
+
+    public bool IsReady => Problem is null;
+
     [ObservableProperty]
     public partial bool CanPost { get; private set; }
 
@@ -80,7 +87,18 @@ public sealed partial class RevaluationViewModel : ObservableObject
 
     private void Load()
     {
-        var detail = _service.Get(SelectedYear);
+        RevaluationDetail detail;
+        try
+        {
+            detail = _service.Get(SelectedYear);
+        }
+        catch (UserErrorException exception)
+        {
+            (Items, Rates, Preview, PreviewText, CanPost, Problem) = ([], [], [], "", false, exception.Message);
+            return;
+        }
+
+        Problem = detail.Problem;
         Items = [.. detail.Items.Select(item => new RevaluationItemViewModel(item, Recalculate))];
         Rates = [.. detail.Currencies.Select(currency => new RevaluationRateViewModel(currency, Recalculate))];
         IsRepeated = detail.IsRepeated;
@@ -89,6 +107,12 @@ public sealed partial class RevaluationViewModel : ObservableObject
 
     private void Recalculate()
     {
+        if (Problem is not null)
+        {
+            (Preview, PreviewText, CanPost) = ([], "", false);
+            return;
+        }
+
         try
         {
             var preview = _service.Preview(ToInput());
