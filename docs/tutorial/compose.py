@@ -3,9 +3,9 @@
 用法：python3 docs/tutorial/compose.py <錄製資料夾> <輸出資料夾> [--chapters 2,3] [--voice "Meijia (Premium)" | --voice-dir <資料夾>]
       加上 --join 把輸出資料夾裡的各章接成完整版；加上 --stills 輸出操作手冊用的截圖，不合成影片。
 
-需要 Python 3.10 以上、Pillow、numpy、ffmpeg 與 macOS（字型與試聽用的語音）。
-macOS 內建語音的授權只允許個人非商業用途，用它合成的影片只能自己試聽，不可公開。
-正式版要用 --voice-dir 指定另外準備的錄音，檔名是旁白內容的代碼，見 --list-lines。
+需要 Python 3.10 以上、Pillow、numpy、ffmpeg 與 macOS（字型與語音）。
+預設使用 macOS 內建的語音，公開影片前請自行確認 Apple 的授權條款。
+要改用其他旁白時，用 --voice-dir 指定錄音，檔名是旁白內容的代碼，見 --list-lines。
 """
 import argparse, hashlib, json, math, re, subprocess, sys, wave
 from concurrent.futures import ThreadPoolExecutor
@@ -599,9 +599,9 @@ def main():
     parser.add_argument("recording", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--chapters", help="只合成這些章，例如 2,3")
-    parser.add_argument("--voice", default="Meijia (Premium)", help="macOS 語音，只供自己試聽")
+    parser.add_argument("--voice", default="Meijia (Premium)", help="macOS 語音")
     parser.add_argument("--rate", type=int, default=185, help="macOS 語音每分鐘的字數")
-    parser.add_argument("--voice-dir", type=Path, help="正式旁白的錄音資料夾")
+    parser.add_argument("--voice-dir", type=Path, help="改用這個資料夾裡的錄音")
     parser.add_argument("--list-lines", action="store_true", help="列出每句旁白的代碼與讀法")
     parser.add_argument("--stills", action="store_true", help="輸出操作手冊用的截圖，不合成影片")
     parser.add_argument("--join", action="store_true", help="把輸出資料夾裡的各章接成完整版")

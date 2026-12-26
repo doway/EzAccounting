@@ -36,8 +36,8 @@ flowchart LR
 docs/tutorial/record-mac.sh 錄製
 
 # 2. 合成影片與字幕。同一章只改旁白時不必重新錄製
-python3 docs/tutorial/compose.py 錄製 影片 --voice-dir 旁白
-python3 docs/tutorial/compose.py 錄製 影片 --chapters 4,5 --voice-dir 旁白   # 只做其中幾章
+python3 docs/tutorial/compose.py 錄製 影片
+python3 docs/tutorial/compose.py 錄製 影片 --chapters 4,5                 # 只做其中幾章
 python3 docs/tutorial/compose.py 錄製 影片 --join                              # 接成完整版
 
 # 3. 操作手冊的截圖，檔名是「章-步驟-順序」
@@ -60,6 +60,6 @@ python3 docs/tutorial/windows_chapters.py 擷取畫面 錄製
 ## 旁白與字幕
 
 - 旁白與字幕是同一份文字，寫在腳本裡。讀音和寫法不同的詞（例如 11510、401）對照 `pronunciation.json`。
-- 沒有指定 `--voice-dir` 時，會用 macOS 內建的「美佳」。**Apple 的授權只允許個人非商業用途，用它合成的影片只能自己試聽，不可公開**，和本專案採用 GPL 或是否營利無關。
-- `--list-lines` 會列出每一句的代碼與讀法。正式旁白的錄音以代碼為檔名，放在 `--voice-dir` 指定的資料夾；格式只要 ffmpeg 讀得懂即可。少了任何一句都會停止並指出是哪一句。
+- 沒有指定 `--voice-dir` 時，會用 macOS 內建的「美佳」。使用者於 2026-12-26 決定正式影片採用它。其他人要重新製作並公開時，請先自行確認 Apple 的授權條款。
+- `--list-lines` 會列出每一句的代碼與讀法。改用其他旁白時，錄音以代碼為檔名，放在 `--voice-dir` 指定的資料夾；格式只要 ffmpeg 讀得懂即可。少了任何一句都會停止並指出是哪一句。
 - 公開的影片要在說明欄寫明語音的來源與授權。
