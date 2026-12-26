@@ -2,6 +2,8 @@
 
 [← 上一章](04-documents.md)｜[目錄](README.md)｜[下一章：官方軟體準備 →](06-official-software.md)
 
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=445s)（從 7:25 開始）
+
 ## 核對金額
 
 ![營業稅頁](images/05-return.png)
