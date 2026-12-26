@@ -79,10 +79,13 @@ internal static class ReportPdf
     private static (float Size, float[] Widths) Columns(Report report, FontSet fonts)
     {
         var fixedColumns = report.Columns.Select((column, index) => (column.Kind, Longest: column.Kind == ReportColumnKind.Text ? [] : Longest(report, index))).ToList();
+
+        // 金額欄很多時不留最小寬度，否則會為了空白而縮小字型
+        var minAmountWidth = report.Columns.Count(column => column.Kind == ReportColumnKind.Amount) > 4 ? 0 : 56;
         for (var size = MaxFontSize; ; size -= 0.5f)
         {
             var widths = fixedColumns.Select(column => column.Kind == ReportColumnKind.Text
-                ? 0 : MathF.Max(column.Kind == ReportColumnKind.Amount ? 56 : 0, column.Longest.Max(text => fonts.Measure(text, size, true))) + CellGap).ToArray();
+                ? 0 : MathF.Max(column.Kind == ReportColumnKind.Amount ? minAmountWidth : 0, column.Longest.Max(text => fonts.Measure(text, size, true))) + CellGap).ToArray();
             var rest = ContentWidth - widths.Sum();
             if (rest >= MinTextWidth || size <= MinFontSize)
             {
@@ -93,7 +96,7 @@ internal static class ReportPdf
 
     /// <summary>字數最多的幾個，用來估計寬度；每個數字一樣寬，不必量每一列。</summary>
     private static string[] Longest(Report report, int column) =>
-        [.. report.Rows.Select(row => row.Cells[column].Text).Append("").Distinct().OrderByDescending(text => text.Length).Take(20)];
+        [.. report.Rows.Select(row => row.Cells[column].Text).Append(report.Columns[column].Name).Distinct().OrderByDescending(text => text.Length).Take(20)];
 
     private static IEnumerable<Block> Blocks(Report report, FontSet fonts, float size, float[] widths)
     {

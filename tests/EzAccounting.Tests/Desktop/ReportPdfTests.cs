@@ -39,7 +39,7 @@ public sealed partial class ReportPdfTests
     [Fact]
     public void 沒有任何資料時仍有一頁() => Assert.Single(MediaBox().Matches(Write("空白", Sample([]))));
 
-    /// <summary>金額位數最多時，五種報表都不會失敗。</summary>
+    /// <summary>金額位數最多時，每種報表都不會失敗。</summary>
     [Fact]
     public void 金額很大時縮小字型()
     {

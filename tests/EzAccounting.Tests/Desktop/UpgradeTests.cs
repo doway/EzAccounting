@@ -1,8 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using EzAccounting.Core;
+using EzAccounting.Application;
 using EzAccounting.Data;
 using EzAccounting.Desktop;
+using EzAccounting.Tests.Application;
 using EzAccounting.Tests.Rules;
 using EzAccounting.Tests.Tax;
 using Microsoft.Data.Sqlite;
@@ -92,22 +93,35 @@ public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
         Assert.Equal("invoice.pdf", Assert.Single(documents.List("2026-10"), item => item.AttachmentCount > 0) is { } item ? documents.Get(item.Id).Attachments[0].FileName : null);
     }
 
-    [AvaloniaFact]
-    public async Task 從0_7_0升級後可以使用PayPal()
+    [AvaloniaTheory]
+    [InlineData("0.2.0", "2026-03-20", "2026-03-10")]
+    [InlineData("0.3.0", "2026-03-20", "2026-03-10")]
+    [InlineData("0.4.0", "2026-11-20", "2026-11-10")]
+    [InlineData("0.7.0", "2026-12-20", "2026-12-10")]
+    public async Task 每個舊版本升級後都可以使用外幣憑證與PayPal(string version, string today, string date)
     {
-        Now = "2026-12-20 09:00";
-        await UpgradeAsync("0.7.0");
-        var ledger = new Ledger(Path.Combine(DataDirectory, "ezaccounting.db"), new Data.TestClock("2026-12-20 09:00"));
-        Assert.All(ledger.Documents.List(), item => Assert.Null(item.Document.Foreign));
-        Assert.Empty(ledger.PayPal.Balances());
+        Now = $"{today} 09:00";
+        var window = await UpgradeAsync(version);
+        var workspace = OpenWorkspace();
+        Assert.All(workspace.Documents.List(), item => Assert.Equal("", workspace.Documents.Get(item.Id).Input.Currency));
+        Assert.Empty(workspace.PayPal.Balances());
+        string AccountId(string code) => workspace.Accounts.List().Single(account => account.Code == code).Id;
 
-        ledger.PayPal.Import([new PayPalTransaction { Code = "T1", Currency = Currency.Usd, Gross = 100, OccurredAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero) }]);
-        ledger.PayPal.Post([ledger.PayPal.List()[0].Id], documentId: null, sources => new VoucherContent(
-            VoucherKind.PayPal, new DateOnly(2026, 12, 1), "存入",
-            ExchangePosting.Other(
-                sources.Transactions[0].Transaction, sources.AccountOf(AccountRole.OwnerAccount).Id, 3_200, new RateInput(32, "x"), default,
-                new ExchangeAccounts(sources.AccountOf(AccountRole.PayPal(Currency.Usd)).Id, default, default, default))));
-        Assert.Equal(new ExchangePosition(100, 3_200), Assert.Single(ledger.PayPal.Balances()).Position);
+        var path = Path.Combine(DataDirectory, "明細.csv");
+        await File.WriteAllBytesAsync(path, PayPalSample.Build(PayPalSample.Row("T1", date, "100.00", ("Fee", "-4.40"), ("Net", "95.60"), ("Balance", "95.60"))), TestContext.Current.CancellationToken);
+        workspace.PayPal.Import(workspace.PayPal.PreviewImport(path));
+        var receipt = Assert.Single(workspace.PayPal.List());
+        var document = workspace.Documents.Save(null, workspace.PayPal.PrefillDocument(receipt.Id) with { Number = "AB12345678", ExchangeRate = 32, RateSource = "某銀行" }).Id;
+        workspace.Documents.PostDrafts([document]);
+        workspace.PayPal.Post(receipt.Id, new PayPalEntry { DocumentId = document, Rate = 33, RateSource = "某銀行" });
+
+        var balance = Assert.Single(workspace.PayPal.Balances());
+        Assert.Equal((95.60m, 95.60m * 33, 0m), (balance.Book, balance.BookTwd, balance.Difference));
+        Assert.Equal(AccountId("1116"), workspace.Accounts.List().Single(account => account.Name == "PayPal（USD）").Id);
+        var page = Shell(window).Pages.OfType<PayPalViewModel>().Single();
+        Shell(window).SelectedPage = page;
+        Settle(window);
+        Assert.Equal("和 PayPal 一致", Assert.Single(page.Balances).Result);
     }
 
     /// <summary>開啟舊資料庫，並確認原有的每一欄都沒有改變。</summary>

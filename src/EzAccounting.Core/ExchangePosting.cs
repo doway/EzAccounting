@@ -121,7 +121,10 @@ public static class ExchangePosting
     public static string Memo(ForeignAmount foreign, string source) =>
         Text(foreign.Amount, foreign.Currency) + string.Create(CultureInfo.InvariantCulture, $" × {foreign.Rate:0.########}") + (source.Length > 0 ? $"（{source}）" : "");
 
-    public static string Text(decimal amount, Currency currency) => $"{currency.Code} {amount.ToString($"N{currency.DecimalPlaces}", CultureInfo.InvariantCulture)}";
+    public static string Text(decimal amount, Currency currency) => $"{currency.Code} {Number(amount, currency)}";
+
+    /// <summary>依幣別的小數位數顯示，不含幣別。</summary>
+    public static string Number(decimal amount, Currency currency) => amount.ToString($"N{currency.DecimalPlaces}", CultureInfo.InvariantCulture);
 
     internal static string Text(decimal amount) => amount.ToString("#,0.##", CultureInfo.InvariantCulture);
 

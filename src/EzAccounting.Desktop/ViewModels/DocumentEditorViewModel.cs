@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EzAccounting.Application;
 
@@ -13,13 +14,14 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     private bool _isLoading = true;
 
     /// <param name="document">要修改的憑證；null 代表新增。</param>
-    public DocumentEditorViewModel(Workspace workspace, DocumentDetail? document = null)
+    /// <param name="template">新增時預先填入的內容。</param>
+    public DocumentEditorViewModel(Workspace workspace, DocumentDetail? document = null, DocumentInput? template = null)
     {
         _workspace = workspace;
         Id = document?.Id;
         IsFiled = document?.IsFiled == true;
         IsLocked = IsFiled || document?.IsPosted == true;
-        var input = document?.Input ?? new DocumentInput { Type = Types[0].Code, IssuedOn = workspace.Documents.Today };
+        var input = document?.Input ?? template ?? new DocumentInput { Type = Types[0].Code, IssuedOn = workspace.Documents.Today };
         _month = document?.Input.IssuedOn is null ? input.Month : "";
         _original = input;
 
@@ -30,6 +32,10 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
         CounterpartTaxId = input.CounterpartTaxId;
         CounterpartName = input.CounterpartName;
         Amount = InputText.OrBlank(input.Amount);
+        Currency = CurrencyChoices.Single(choice => choice.Code == input.Currency);
+        ForeignAmount = InputText.OrBlank(input.ForeignAmount);
+        Rate = input.ExchangeRate == 0 ? "" : input.ExchangeRate.ToString("0.########", CultureInfo.InvariantCulture);
+        RateSource = input.RateSource;
         Treatment = TreatmentChoices.Single(choice => choice.Code == input.Treatment);
         Customs = CustomsChoices.FirstOrDefault(choice => choice.Code == input.Customs);
         NonDeductible = NonDeductibleChoices.Single(choice => choice.Code == input.NonDeductible);
@@ -51,6 +57,10 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     public static IReadOnlyList<Choice> CustomsChoices => DocumentService.CustomsChoices;
 
     public static IReadOnlyList<Choice> NonDeductibleChoices => DocumentService.NonDeductibleReasons;
+
+    public static IReadOnlyList<Choice> CurrencyChoices => DocumentService.Currencies;
+
+    public static string ForeignNotice => DocumentService.ForeignNotice;
 
     public string? Id { get; }
 
@@ -92,6 +102,23 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Tax { get; set; } = "";
+
+    [ObservableProperty]
+    public partial Choice Currency { get; set; }
+
+    /// <summary>含稅的外幣總額。</summary>
+    [ObservableProperty]
+    public partial string ForeignAmount { get; set; }
+
+    [ObservableProperty]
+    public partial string Rate { get; set; }
+
+    [ObservableProperty]
+    public partial string RateSource { get; set; }
+
+    /// <summary>由外幣算出的新臺幣金額。</summary>
+    [ObservableProperty]
+    public partial string ForeignResult { get; private set; } = "";
 
     [ObservableProperty]
     public partial IReadOnlyList<Choice> TreatmentChoices { get; private set; } = [];
@@ -140,13 +167,20 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
     public bool HasTreatment => SelectedType.HasTax;
 
-    public bool HasTaxBox => SelectedType.HasTax && Treatment?.Code == "Taxable" && !IsTaxInclusive;
+    public bool HasTaxBox => SelectedType.HasTax && Treatment?.Code == "Taxable" && !IsTaxInclusive && !HasForeign;
+
+    public bool HasCurrency => SelectedType.CanUseForeign && HasAmount;
+
+    /// <summary>用外幣開立：輸入外幣與匯率，新臺幣金額自動計算。</summary>
+    public bool HasForeign => HasCurrency && Currency.Code.Length > 0;
+
+    public bool HasTwdAmount => HasAmount && !HasForeign;
 
     public bool HasCustoms => !SelectedType.IsPurchase && !SelectedType.IsAllowance && Treatment?.Code == "ZeroRated";
 
     public bool HasDeduction => SelectedType is { IsPurchase: true, HasTax: true };
 
-    public bool HasRange => SelectedType.CanBeVoid && (!HasAmount || CounterpartTaxId.Trim().Length == 0);
+    public bool HasRange => SelectedType.CanBeVoid && !HasForeign && (!HasAmount || CounterpartTaxId.Trim().Length == 0);
 
     public bool HasTaxId => HasAmount && SelectedType.Code != "32";
 
@@ -174,8 +208,18 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     private bool IsTaxInclusive => _workspace.Documents.IsTaxInclusive(ToInput(amount: 0, tax: 0));
 
     /// <summary>儲存。欄位有問題時丟出 <see cref="UserErrorException"/>，已輸入的內容不變。</summary>
-    public (string Id, IReadOnlyList<string> Warnings) Save() => _workspace.Documents.Save(
-        Id, ToInput(HasAmount ? InputText.Amount(Amount, AmountLabel) : 0, HasTaxBox ? InputText.Amount(Tax, "稅額") : 0));
+    public (string Id, IReadOnlyList<string> Warnings) Save()
+    {
+        if (HasForeign && !IsLocked)
+        {
+            // 看不懂的數字要指出是哪一欄
+            InputText.Amount(ForeignAmount, "外幣金額");
+            InputText.Amount(Rate, "匯率");
+        }
+
+        return _workspace.Documents.Save(
+            Id, ToInput(HasTwdAmount ? InputText.Amount(Amount, AmountLabel) : 0, HasTaxBox ? InputText.Amount(Tax, "稅額") : 0));
+    }
 
     /// <summary>重新讀取可以選的科目，保留已經選取的。</summary>
     public void ReloadChoices() => LoadChoices(Purpose?.Id ?? "", Settlement?.Id ?? "");
@@ -211,6 +255,14 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
     partial void OnTreatmentChanged(Choice? value) => Recalculate();
 
     partial void OnAmountChanged(string value) => Recalculate();
+
+    partial void OnCurrencyChanged(Choice value) => Recalculate();
+
+    partial void OnForeignAmountChanged(string value) => Recalculate();
+
+    partial void OnRateChanged(string value) => Recalculate();
+
+    partial void OnRateSourceChanged(string value) => Recalculate();
 
     partial void OnNumberChanged(string value) => Recalculate();
 
@@ -272,15 +324,14 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
 
         _isLoading = false;
         var tax = HasTaxBox && InputText.TryAmount(Tax, out var parsedTax) ? parsedTax : 0;
-        Preview =
-        [
-            .. _workspace.Documents.PreviewLines(ToInput(amount, tax)).Select(line =>
-                new LineDisplay(line.AccountName, InputText.OrBlank(line.Debit), InputText.OrBlank(line.Credit), line.Memo)),
-        ];
+        Preview = [.. _workspace.Documents.PreviewLines(ToInput(amount, tax)).Select(LineDisplay.Of)];
+        var converted = _workspace.Documents.ConvertForeign(ToInput(amount: 0, tax: 0));
+        ForeignResult = !HasForeign ? "" : converted.Amount == 0 ? "填寫外幣金額與匯率後，會自動計算新臺幣金額。"
+            : $"新臺幣總額 {InputText.Of(converted.Amount + converted.Tax)} 元" + (converted.Tax > 0 ? $"（銷售額 {InputText.Of(converted.Amount)}、稅額 {InputText.Of(converted.Tax)}）" : "");
         foreach (var name in new[]
         {
             nameof(HasAmount), nameof(HasTreatment), nameof(HasTaxBox), nameof(HasCustoms), nameof(HasDeduction), nameof(HasRange), nameof(HasTaxId),
-            nameof(TaxIdLabel), nameof(AmountLabel),
+            nameof(TaxIdLabel), nameof(AmountLabel), nameof(HasCurrency), nameof(HasForeign), nameof(HasTwdAmount),
         })
         {
             OnPropertyChanged(name);
@@ -317,5 +368,9 @@ public sealed partial class DocumentEditorViewModel : ObservableObject
             Description = Description,
             AccountId = Purpose?.Id ?? "",
             SettlementAccountId = Settlement?.Id ?? "",
+            Currency = HasForeign ? Currency.Code : "",
+            ForeignAmount = HasForeign && InputText.TryAmount(ForeignAmount, out var foreign) ? foreign : 0,
+            ExchangeRate = HasForeign && InputText.TryAmount(Rate, out var rate) ? rate : 0,
+            RateSource = HasForeign ? RateSource : "",
         };
 }

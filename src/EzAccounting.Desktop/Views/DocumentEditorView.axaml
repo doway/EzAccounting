@@ -47,7 +47,29 @@
         <TextBlock Text="通關方式" />
         <ComboBox Name="CustomsBox" ItemsSource="{x:Static local:DocumentEditorViewModel.CustomsChoices}" SelectedItem="{Binding Customs}" DisplayMemberBinding="{Binding Name}" />
       </StackPanel>
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding HasAmount}">
+      <StackPanel Classes="field" IsVisible="{Binding HasCurrency}">
+        <TextBlock Text="幣別" />
+        <ComboBox Name="CurrencyBox" ItemsSource="{x:Static local:DocumentEditorViewModel.CurrencyChoices}" SelectedItem="{Binding Currency}" DisplayMemberBinding="{Binding Name}" />
+      </StackPanel>
+      <StackPanel Spacing="10" IsVisible="{Binding HasForeign}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <StackPanel Classes="field">
+            <TextBlock Text="外幣總額（含稅）" TextWrapping="Wrap" />
+            <TextBox Name="ForeignAmountBox" Text="{Binding ForeignAmount}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Classes="field">
+            <TextBlock Text="匯率（1 外幣 = ? 新臺幣）" TextWrapping="Wrap" />
+            <TextBox Name="ExchangeRateBox" Text="{Binding Rate}" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Classes="field">
+          <TextBlock Text="匯率來源" />
+          <TextBox Name="RateSourceBox" Text="{Binding RateSource}" PlaceholderText="例如：某銀行 2026-03-05 即期買入" MaxLength="100" />
+        </StackPanel>
+        <TextBlock Name="ForeignResultText" FontWeight="SemiBold" Text="{Binding ForeignResult}" TextWrapping="Wrap" />
+        <TextBlock Classes="label" FontSize="12" TextWrapping="Wrap" Text="{x:Static local:DocumentEditorViewModel.ForeignNotice}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding HasTwdAmount}">
         <StackPanel Classes="field">
           <TextBlock Text="{Binding AmountLabel}" />
           <TextBox Name="DocumentAmountBox" Text="{Binding Amount}" />

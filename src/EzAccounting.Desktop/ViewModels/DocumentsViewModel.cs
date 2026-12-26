@@ -109,6 +109,11 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
         SelectedPeriod = Periods.FirstOrDefault(choice => choice.Code == period) ?? AllPeriods;
     }
 
+    /// <summary>用準備好的內容新增憑證。</summary>
+    /// <exception cref="UserErrorException">正在輸入或預覽另一張憑證。</exception>
+    public void NewFrom(DocumentInput input) =>
+        Editor = IsIdle ? new DocumentEditorViewModel(workspace, template: input) : throw new UserErrorException("憑證頁還有沒存檔的內容。請先到憑證頁存檔或取消，再新增憑證。");
+
     /// <summary>讀取檔案並顯示預覽。</summary>
     public void PreviewImport(string path) => Try(() => Import = new ImportViewModel(workspace.Documents.PreviewImport(path)));
 

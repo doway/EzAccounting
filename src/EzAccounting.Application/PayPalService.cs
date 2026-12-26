@@ -50,16 +50,22 @@ public sealed record PayPalImportPreview(
 public sealed record PayPalBalance(string Currency, decimal Book, decimal BookTwd, decimal Pending, decimal Held, decimal? PayPal)
 {
     public decimal? Difference => PayPal - (Book + Pending + Held);
+
+    /// <summary>依幣別的小數位數顯示。</summary>
+    public string Text(decimal amount) => ExchangePosting.Number(amount, Core.Currency.FromCode(Currency));
 }
 
 /// <param name="Kind">分類的代碼，見 <see cref="PayPalDetail.Kinds"/>。</param>
 /// <param name="VoucherNumber">還沒入帳時為空字串。</param>
 public sealed record PayPalItem(
     string Id, DateOnly Date, string Kind, string KindName, string TypeName, string Counterpart, string Currency, decimal Gross, decimal Fee, decimal Net,
-    string StatusName, bool IsPosted, bool IsPending, string VoucherNumber);
+    string StatusName, bool IsPosted, bool IsPending, string VoucherNumber)
+{
+    public string AmountText => ExchangePosting.Text(Gross, Core.Currency.FromCode(Currency));
+}
 
 /// <summary>可以對應的銷項憑證，或換匯的另一列。</summary>
-public sealed record PayPalMatch(string Id, string Name);
+public sealed record PayPalMatch(string Id, string Name, string Currency);
 
 /// <param name="Kinds">可以改成的分類；不能改時為空。</param>
 /// <param name="Documents">幣別與金額相同、已過帳而且還沒收款的銷項憑證。</param>
@@ -217,8 +223,8 @@ public sealed class PayPalService
         var suggestedId = suggested is null ? "" : _ledger.Accounts.ByRole(suggested).Id.ToString();
         var pair = BestPair(pairs, stored);
         return new PayPalDetail(
-            ToItem(stored), Fields(stored), isEditable ? Kinds(item) : [], [.. documents.Select(document => new PayPalMatch(document.Id.ToString(), NameOf(document.Document)))],
-            [.. pairs.Select(other => new PayPalMatch(other.Id.ToString(), $"{Taiwan(other.Transaction.OccurredAt)} {AmountText(other.Transaction)}"))],
+            ToItem(stored), Fields(stored), isEditable ? Kinds(item) : [], [.. documents.Select(document => new PayPalMatch(document.Id.ToString(), NameOf(document.Document), item.Currency.Code))],
+            [.. pairs.Select(other => new PayPalMatch(other.Id.ToString(), $"{Taiwan(other.Transaction.OccurredAt)} {AmountText(other.Transaction)}", other.Transaction.Currency.Code))],
             accounts, isEditable && item.Kind switch
             {
                 PayPalKind.Receipt or PayPalKind.Other => item.Currency != Currency.Twd,
@@ -552,7 +558,7 @@ public sealed class PayPalService
     }
 
     private static string AmountText(PayPalTransaction item) =>
-        ExchangePosting.Text(item.Gross, item.Currency) + (item.Fee == 0 ? "" : $"，手續費 {Report.Format(item.Fee)}");
+        ExchangePosting.Text(item.Gross, item.Currency) + (item.Fee == 0 ? "" : $"，手續費 {ExchangePosting.Number(item.Fee, item.Currency)}");
 
     private static string Taiwan(DateTimeOffset time) => time.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 }

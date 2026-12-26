@@ -67,7 +67,7 @@ public sealed partial class VouchersViewModel(Workspace workspace) : PageViewMod
     public partial AttachmentsViewModel? Attachments { get; private set; }
 
     public IReadOnlyList<LineDisplay> DetailLines =>
-        [.. (Detail?.Lines ?? []).Select(line => new LineDisplay(line.AccountName, InputText.OrBlank(line.Debit), InputText.OrBlank(line.Credit), line.Memo))];
+        [.. (Detail?.Lines ?? []).Select(LineDisplay.Of)];
 
     public string? DetailLinks => Detail switch
     {
