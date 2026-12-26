@@ -39,6 +39,10 @@ scripts/build-app.sh   # 產生 artifacts/EzAccounting.app
 EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccounting.Desktop
 ```
 
+## 作者
+
+[DOWAY 多維科技](https://www.doway.com.tw/zh-tw/)（多維科技有限公司）。
+
 ## 授權
 
-[GPL-3.0](LICENSE)。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。
+© 2026 多維科技有限公司。採用 [GPL-3.0](LICENSE)，不提供任何擔保。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。

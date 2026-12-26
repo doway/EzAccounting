@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:EzAccounting.Desktop"
+        x:Class="EzAccounting.Desktop.AboutWindow"
+        Title="關於 EzAccounting"
+        Width="500" SizeToContent="Height"
+        CanResize="False" CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="24" Spacing="14">
+
+    <StackPanel Spacing="2">
+      <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
+      <TextBlock Name="VersionText" Classes="label" Text="{Binding Source={x:Static local:DataInfo.AppVersion}, StringFormat='版本 {0}'}" />
+      <SelectableTextBlock Text="給台灣一人公司使用的簡易會計系統" />
+    </StackPanel>
+
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="版權與授權" />
+        <SelectableTextBlock Name="CopyrightText" Text="{x:Static local:AboutWindow.Copyright}" />
+        <SelectableTextBlock Name="LicenseText"
+                             Text="本程式是自由軟體，採用 GNU 通用公共授權條款第 3 版（GPL-3.0）。您可以自由使用、修改與散布；散布時必須以相同的授權提供原始碼。" />
+        <SelectableTextBlock Name="WarrantyText" Text="本程式不提供任何擔保。計算結果僅供參考，申報前請自行核對。" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Name="LicenseButton" Content="授權全文" Tag="LICENSE.txt" Click="OnOpenNoticeClick" />
+          <Button Name="ThirdPartyButton" Content="第三方軟體授權" Tag="THIRD-PARTY-NOTICES.txt" Click="OnOpenNoticeClick" />
+          <HyperlinkButton Name="SourceLink" Content="原始碼" NavigateUri="https://github.com/doway/EzAccounting" />
+        </WrapPanel>
+        <SelectableTextBlock Name="MessageText" IsVisible="{Binding #MessageText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="作者：DOWAY 多維科技" />
+        <SelectableTextBlock Name="AuthorText"
+                             Text="多維科技專注於開放資料、金融科技與人工智慧，希望把過去只有企業才用得起的技術，做成一般人也能上手、負擔得起的工具。產品包括台股選股與模擬回測工具「戰股策」，以及填一張表就能製作活動頁的「PageSnap 拍頁」。" />
+        <HyperlinkButton Name="WebsiteLink" Content="官方網站 www.doway.com.tw" Padding="0" NavigateUri="https://www.doway.com.tw/zh-tw/" />
+      </StackPanel>
+    </Border>
+
+    <Button Name="CloseButton" Classes="accent" Content="關閉" HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Click="OnCloseClick" />
+  </StackPanel>
+</Window>

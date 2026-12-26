@@ -1,0 +1,113 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using EzAccounting.Desktop;
+
+namespace EzAccounting.Tests.Desktop;
+
+public sealed class AboutWindowTests : IDisposable
+{
+    private readonly TestDirectory _directory = new();
+
+    public void Dispose() => _directory.Dispose();
+
+    [AvaloniaFact]
+    public void 內容包含版號版權授權與作者()
+    {
+        var window = Show();
+
+        Assert.Equal($"版本 {DataInfo.AppVersion}", window.FindControl<TextBlock>("VersionText")!.Text);
+        Assert.Contains("多維科技有限公司", Text(window, "CopyrightText"));
+        Assert.Contains("GPL-3.0", Text(window, "LicenseText"));
+        Assert.Contains("不提供任何擔保", Text(window, "WarrantyText"));
+        Assert.Contains("多維科技", Text(window, "AuthorText"));
+        Assert.Equal("https://www.doway.com.tw/zh-tw/", window.FindControl<HyperlinkButton>("WebsiteLink")!.NavigateUri!.AbsoluteUri);
+        Assert.Equal("https://github.com/doway/EzAccounting", window.FindControl<HyperlinkButton>("SourceLink")!.NavigateUri!.AbsoluteUri);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    public void 深色與淺色外觀都完整顯示(string theme)
+    {
+        var window = Show();
+        window.RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        window.FindControl<SelectableTextBlock>("MessageText")!.Text = "無法開啟授權檔，請到「原始碼」頁面查看。";
+        Dispatcher.UIThread.RunJobs();
+
+        using var frame = window.CaptureRenderedFrame()!;
+        if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
+        {
+            frame.Save(Path.Combine(directory, $"關於 {theme}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+
+        // 最小的 MacBook 螢幕扣掉選單列與 Dock 後仍放得下
+        Assert.InRange(window.ClientSize.Height, 300, 680);
+        Assert.All(
+            window.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible && control is TextBlock or Button),
+            control =>
+            {
+                var bounds = control.GetTransformedBounds()!.Value;
+                Assert.True(bounds.Bounds.Width <= bounds.Clip.Width + 1 && bounds.Bounds.Height <= bounds.Clip.Height + 1, $"{control.Name} 沒有完整顯示");
+            });
+    }
+
+    [AvaloniaFact]
+    public void 重複開啟時只有一個而且關閉前不能操作主視窗()
+    {
+        var owner = new Window();
+        owner.Show();
+
+        AboutWindow.Open(owner);
+        AboutWindow.Open(owner);
+
+        var about = Assert.IsType<AboutWindow>(Assert.Single(owner.OwnedWindows));
+        Assert.True(about.IsDialog);
+
+        about.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(owner.OwnedWindows);
+
+        AboutWindow.Open(owner);
+        Assert.Single(owner.OwnedWindows).FindControl<Button>("CloseButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Empty(owner.OwnedWindows);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("LicenseButton")]
+    [InlineData("ThirdPartyButton")]
+    public void 沒有授權檔時說明去哪裡看(string button)
+    {
+        var window = Show();
+        Assert.False(window.FindControl<SelectableTextBlock>("MessageText")!.IsVisible);
+
+        window.FindControl<Button>(button)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(window.FindControl<SelectableTextBlock>("MessageText")!.IsVisible);
+        Assert.Contains("原始碼", Text(window, "MessageText"));
+    }
+
+    [AvaloniaFact]
+    public void 選單第一項是關於()
+    {
+        var items = NativeMenu.GetMenu(Avalonia.Application.Current!)!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator);
+
+        Assert.Equal(["關於 EzAccounting", "隱藏 EzAccounting", "結束 EzAccounting"], items.Select(item => item.Header));
+    }
+
+    private static string Text(Window window, string name) => window.FindControl<SelectableTextBlock>(name)!.Text!;
+
+    private AboutWindow Show()
+    {
+        var window = new AboutWindow { NoticeDirectory = _directory.Path };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+}

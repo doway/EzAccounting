@@ -6,6 +6,8 @@
 
   <NativeMenu.Menu>
     <NativeMenu>
+      <NativeMenuItem Header="關於 EzAccounting" Click="OnAboutClick" />
+      <NativeMenuItemSeparator />
       <NativeMenuItem Header="隱藏 EzAccounting" Gesture="Cmd+H" Click="OnHideClick" />
       <NativeMenuItemSeparator />
       <NativeMenuItem Header="結束 EzAccounting" Gesture="Cmd+Q" Click="OnQuitClick" />
