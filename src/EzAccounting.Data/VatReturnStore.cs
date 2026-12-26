@@ -28,7 +28,7 @@ public sealed record StoredReturn(
 /// <param name="EarliestPeriod">有憑證的最早一期；沒有憑證時為 null。</param>
 public sealed record ReturnSources(
     CompanyProfile Company, IReadOnlyList<StoredDocument> Documents, StoredReturn? Current, StoredReturn? LastFiled, decimal CarriedForwardBalance,
-    AccountingMonth? EarliestPeriod);
+    AccountingMonth? EarliestPeriod, IReadOnlyList<PayPalTransaction> PendingIncome);
 
 /// <param name="Voucher">結轉傳票；沒有金額可以結轉時為 null。</param>
 public sealed record ReturnFiling(byte[] MediaFile, byte[] ReturnFile, VoucherContent? Voucher);
@@ -159,7 +159,8 @@ public sealed class VatReturnStore
             AccountStore.PostedBalance(connection, AccountRole.VatCarriedForward),
             connection.Query(
                 "SELECT min(filing_period) FROM tax_document WHERE removed_at_utc IS NULL",
-                reader => reader.IsDBNull(0) ? (AccountingMonth?)null : AccountingMonth.Parse(reader.GetString(0))).Single());
+                reader => reader.IsDBNull(0) ? (AccountingMonth?)null : AccountingMonth.Parse(reader.GetString(0))).Single(),
+            [.. PayPalStore.Query(connection, id: null).Where(item => item.IsPendingIncome).Select(item => item.Transaction)]);
     }
 
     private static StoredReturn? Current(SqliteConnection connection, AccountingMonth period)

@@ -121,7 +121,7 @@ public sealed class ExchangePostingTests
         var rate = new RateInput(32, "年底匯率");
         var lines = ExchangePosting.Revaluation(
             [(PayPal, Currency.Usd, new ExchangePosition(100, 3150), rate), (Counter, Currency.Usd, new ExchangePosition(10, 330), rate), (Other, Currency.Usd, new ExchangePosition(1, 32), rate)],
-            Gain, Loss);
+            role => role == AccountRole.UnrealizedExchangeGain ? Gain : Loss);
 
         Assert.Equal([(PayPal, 50m), (Gain, -50m), (Counter, -10m), (Loss, 10m)], Net(lines));
         Assert.Equal(new ForeignAmount(Currency.Usd, 0, 32), lines[0].Foreign);

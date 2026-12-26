@@ -7,7 +7,7 @@
 - [x] plan：憲章檢查通過
 - [x] tasks：15 項
 - [x] analyze：對照 spec、plan、tasks 與 data-model。FR-001～FR-018 都有對應的工作，沒有違反憲章；修正 3 處：狀態不認得的列、年底評價的應收帳款、取消的日期
-- [ ] implement：T001～T003 完成，資料表與成本計算已審查
+- [ ] implement：T001～T009 完成，資料表與成本計算已審查
 - [ ] 升版、PR、合併
 
 ## 下一步

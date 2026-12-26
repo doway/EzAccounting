@@ -170,6 +170,12 @@ public static class DocumentRules
             yield break;
         }
 
+        if (foreign.Amount >= 1_000_000_000_000m)
+        {
+            yield return "外幣金額太大，請重新確認。";
+            yield break;
+        }
+
         if (document.Type.IsPurchase || document.Type.IsAllowance || !document.NeedsVoucher || document.NumberEnd is not null || foreign.Currency == Currency.Twd)
         {
             yield return "只有單張的銷項憑證才能填外幣金額。";

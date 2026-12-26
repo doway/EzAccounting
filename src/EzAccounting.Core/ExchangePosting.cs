@@ -31,6 +31,9 @@ public static class ExchangePosting
     /// <summary>匯率最多 8 位小數，見 <see cref="ExchangeRate"/>。</summary>
     private const int RateDecimals = 8;
 
+    /// <summary>換算成新臺幣，四捨五入到分。</summary>
+    public static decimal ToTwd(decimal amount, decimal rate) => Round(amount * rate);
+
     internal static decimal Round(decimal amount) => decimal.Round(amount, Currency.Twd.DecimalPlaces, MidpointRounding.AwayFromZero);
 
     /// <summary>換算成新臺幣整數元，用於憑證。</summary>
@@ -99,8 +102,9 @@ public static class ExchangePosting
     }
 
     /// <summary>年底評價。只調整新臺幣帳面，原幣是 0；沒有差額的部位不產生分錄。</summary>
+    /// <param name="accountOf">依角色取得未實現兌換損益科目，需要時才呼叫。</param>
     public static IReadOnlyList<JournalLine> Revaluation(
-        IEnumerable<(Ulid AccountId, Currency Currency, ExchangePosition Position, RateInput Rate)> positions, Ulid unrealizedGainId, Ulid unrealizedLossId) =>
+        IEnumerable<(Ulid AccountId, Currency Currency, ExchangePosition Position, RateInput Rate)> positions, Func<string, Ulid> accountOf) =>
     [
         .. positions.SelectMany(item =>
         {
@@ -109,7 +113,7 @@ public static class ExchangePosting
             {
                 Foreign = new ForeignAmount(item.Currency, 0, item.Rate.Rate),
             };
-            return difference == 0 ? Array.Empty<JournalLine>() : [line, Signed(difference > 0 ? unrealizedGainId : unrealizedLossId, -difference, "")];
+            return difference == 0 ? Array.Empty<JournalLine>() : [line, Signed(accountOf(difference > 0 ? AccountRole.UnrealizedExchangeGain : AccountRole.UnrealizedExchangeLoss), -difference, "")];
         }),
     ];
 

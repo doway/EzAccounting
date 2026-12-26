@@ -166,11 +166,11 @@ public sealed class PayPalStoreTests : IDisposable
         Assert.Equal(new ExchangePosition(200, 6600), Position(Currency.Usd, new DateOnly(2026, 12, 31)));
         Assert.Equal(new ExchangePosition(200, 6400), Position(Currency.Usd));
 
-        VoucherNumber? Revalue(decimal rate) => Store.Revalue(new DateOnly(2026, 12, 31), "迴轉", (balances, accountOf) =>
+        VoucherNumber? Revalue(decimal rate) => Store.Revalue(new DateOnly(2026, 12, 31), "迴轉", (sources, accountOf) =>
         {
             var lines = ExchangePosting.Revaluation(
-                balances.Select(balance => (balance.Account.Id, balance.Currency, balance.Position, new RateInput(rate, "x"))),
-                accountOf(AccountRole.UnrealizedExchangeGain).Id, accountOf(AccountRole.UnrealizedExchangeLoss).Id);
+                sources.Balances.Select(balance => (balance.Account.Id, balance.Currency, balance.Position, new RateInput(rate, "x"))),
+                role => accountOf(role).Id);
             return lines.Count == 0 ? null : new VoucherContent(VoucherKind.ExchangeRevaluation, new DateOnly(2026, 12, 31), "評價", lines);
         });
     }
@@ -351,11 +351,11 @@ public sealed class PayPalStoreTests : IDisposable
             history.Add(item.Id);
         }
 
-        VoucherNumber? Revalue(decimal rate) => Store.Revalue(new DateOnly(2026, 12, 31), "迴轉", (balances, accountOf) =>
+        VoucherNumber? Revalue(decimal rate) => Store.Revalue(new DateOnly(2026, 12, 31), "迴轉", (sources, accountOf) =>
         {
             var lines = ExchangePosting.Revaluation(
-                balances.Where(balance => balance.Currency != Currency.Twd).Select(balance => (balance.Account.Id, balance.Currency, balance.Position, new RateInput(rate, "x"))),
-                accountOf(AccountRole.UnrealizedExchangeGain).Id, accountOf(AccountRole.UnrealizedExchangeLoss).Id);
+                sources.Balances.Where(balance => balance.Currency != Currency.Twd).Select(balance => (balance.Account.Id, balance.Currency, balance.Position, new RateInput(rate, "x"))),
+                role => accountOf(role).Id);
             return lines.Count == 0 ? null : new VoucherContent(VoucherKind.ExchangeRevaluation, new DateOnly(2026, 12, 31), "評價", lines);
         });
     }

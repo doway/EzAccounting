@@ -67,6 +67,8 @@ public sealed class VoucherService
         [VoucherKind.Reversal] = "沖銷",
         [VoucherKind.Document] = "憑證",
         [VoucherKind.VatSettlement] = "營業稅結轉",
+        [VoucherKind.PayPal] = "PayPal",
+        [VoucherKind.ExchangeRevaluation] = "外幣評價",
     };
 
     // 收付款時最常用的科目排在最前面
@@ -108,7 +110,8 @@ public sealed class VoucherService
     /// <summary>啟用中的科目，常用的收付方式排在前面。</summary>
     public EntryChoices Choices(EntryMode mode) => UserErrorException.Translate(() =>
     {
-        var active = _ledger.Accounts.List().Where(usage => usage.Account.IsActive).ToList();
+        // PayPal 科目有原幣餘額，只能由「PayPal」頁入帳
+        var active = _ledger.Accounts.List().Where(usage => usage.Account.IsActive && !AccountRole.IsPayPal(usage.Account.Role)).ToList();
         var balance = Items(usage => usage.Account.Type is AccountType.Asset or AccountType.Liability or AccountType.Equity);
         return mode switch
         {
@@ -151,6 +154,12 @@ public sealed class VoucherService
     /// <returns>草稿的識別碼。</returns>
     public string SaveDraft(string? id, VoucherInput input) => UserErrorException.Translate(() =>
     {
+        var paypal = _ledger.Accounts.List().Where(usage => AccountRole.IsPayPal(usage.Account.Role)).Select(usage => usage.Account.Id.ToString()).ToHashSet();
+        if (input.Lines.Any(line => paypal.Contains(line.AccountId)))
+        {
+            throw new AccountingException(AccountingError.PayPalAccountLocked);
+        }
+
         var content = new VoucherContent(
             Kinds[input.Mode], input.Date, input.Description.Trim(),
             [.. input.Lines.Select(line => new JournalLine(Ulid.Parse(line.AccountId), line.Debit, line.Credit, line.Memo.Trim()))]);

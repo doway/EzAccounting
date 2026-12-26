@@ -76,7 +76,8 @@ public sealed class AccountStore
     }
 
     /// <summary>尚未新增的科目，編號是第一個沒用過的。</summary>
-    internal static Account OnDemand(SqliteConnection connection, string role)
+    /// <param name="reserved">同一次預覽中已經使用、但還沒寫入的編號。</param>
+    internal static Account OnDemand(SqliteConnection connection, string role, params IEnumerable<string> reserved)
     {
         var (code, name, type) = role switch
         {
@@ -88,6 +89,7 @@ public sealed class AccountStore
             _ => throw new InvalidOperationException($"缺少科目 {role}。"),
         };
         var used = connection.Query("SELECT code FROM account", reader => reader.GetString(0)).ToHashSet();
+        used.UnionWith(reserved);
         while (used.Contains(code.ToString(CultureInfo.InvariantCulture)))
         {
             code++;

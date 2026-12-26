@@ -23,6 +23,16 @@ public sealed record StoredPayPalTransaction(
 /// <summary>某個科目與幣別已過帳的餘額。PayPal 的新臺幣科目，原幣就是新臺幣。</summary>
 public sealed record ExchangeBalance(Account Account, Currency Currency, ExchangePosition Position);
 
+/// <summary>某一天還沒收款的外幣憑證，金額來自當時的傳票。</summary>
+public sealed record OpenReceivable(Ulid DocumentId, DateOnly Date, string Number, string CounterpartName, Currency Currency, ExchangePosition Position);
+
+/// <summary>年底評價需要的資料，都在同一個交易內讀取。</summary>
+/// <param name="Balances">PayPal 餘額，包含已經記錄的評價。</param>
+/// <param name="Adjusted">應收帳款在這一天已經記錄的評價差額；是 0 的幣別不列出。</param>
+/// <param name="IsRevalued">這一天已經有評價傳票。</param>
+public sealed record RevaluationSources(
+    IReadOnlyList<ExchangeBalance> Balances, IReadOnlyList<OpenReceivable> Receivables, IReadOnlyDictionary<Currency, decimal> Adjusted, bool IsRevalued);
+
 /// <summary>計算分錄需要的資料，都在同一個交易內讀取。</summary>
 /// <param name="Transactions">和要求的順序相同。</param>
 /// <param name="LastDate">這些幣別最後一張 PayPal 傳票的日期，新的傳票不可以更早。</param>
@@ -88,13 +98,7 @@ public sealed class PayPalStore
     /// <returns>傳票內容，以及分錄用到的科目名稱（包含還沒新增的科目）。</returns>
     public (VoucherContent Voucher, IReadOnlyDictionary<Ulid, Account> Accounts) Preview(
         IReadOnlyList<Ulid> ids, Ulid? documentId, Func<PayPalSources, VoucherContent> prepare) => _database.Read(connection =>
-    {
-        var accounts = new Dictionary<string, Account>();
-        var voucher = prepare(Sources(connection, ids, documentId, role => accounts.TryGetValue(role, out var known)
-            ? known : accounts[role] = AccountStore.FindByRole(connection, role) ?? AccountStore.OnDemand(connection, role)));
-        var names = AccountStore.List(connection).Select(usage => usage.Account).Concat(accounts.Values).DistinctBy(account => account.Id);
-        return (voucher, (IReadOnlyDictionary<Ulid, Account>)names.ToDictionary(account => account.Id));
-    });
+        WithPreviewAccounts(connection, accountOf => prepare(Sources(connection, ids, documentId, accountOf))));
 
     /// <summary>計算成本、建立傳票、過帳並記錄對應，全部成功或全部不生效。</summary>
     /// <param name="ids">換匯是兩筆，其他是一筆。</param>
@@ -127,7 +131,7 @@ public sealed class PayPalStore
         """,
         reader => reader.GetDateOrNull(0), ("$voucher", voucherId)).Single() ?? throw new AccountingException(AccountingError.ReversalTargetInvalid));
 
-    /// <summary>每個 PayPal 科目與外幣應收帳款的餘額。</summary>
+    /// <summary>每個 PayPal 科目的餘額。</summary>
     /// <param name="date">只計算到這一天；null 代表全部。</param>
     public IReadOnlyList<ExchangeBalance> Balances(DateOnly? date = null) => _database.Read(connection => Balances(connection, date));
 
@@ -135,9 +139,9 @@ public sealed class PayPalStore
     /// <param name="prepare">第二個參數依角色取得科目。沒有差額時傳回 null，不產生傳票。</param>
     /// <returns>評價傳票的號碼。</returns>
     public VoucherNumber? Revalue(
-        DateOnly date, string reversalDescription, Func<IReadOnlyList<ExchangeBalance>, Func<string, Account>, VoucherContent?> prepare) => _database.Write(connection =>
+        DateOnly date, string reversalDescription, Func<RevaluationSources, Func<string, Account>, VoucherContent?> prepare) => _database.Write(connection =>
     {
-        if (prepare(Balances(connection, date), role => AccountStore.GetOrAdd(connection, role)) is not { } content)
+        if (prepare(RevaluationSources(connection, date), role => AccountStore.GetOrAdd(connection, role)) is not { } content)
         {
             return (VoucherNumber?)null;
         }
@@ -147,6 +151,60 @@ public sealed class PayPalStore
         VoucherStore.Reverse(connection, _database.TimeProvider, voucherId, date.AddDays(1), reversalDescription);
         return number;
     });
+
+    public RevaluationSources RevaluationSources(DateOnly date) => _database.Read(connection => RevaluationSources(connection, date));
+
+    /// <summary>計算會產生的評價傳票，不寫入任何資料。</summary>
+    public (VoucherContent? Voucher, IReadOnlyDictionary<Ulid, Account> Accounts) PreviewRevaluation(
+        DateOnly date, Func<RevaluationSources, Func<string, Account>, VoucherContent?> prepare) => _database.Read(connection =>
+        WithPreviewAccounts(connection, accountOf => prepare(RevaluationSources(connection, date), accountOf)));
+
+    /// <summary>預覽時不新增科目，而是使用將會新增的內容。</summary>
+    private static (T Result, IReadOnlyDictionary<Ulid, Account> Accounts) WithPreviewAccounts<T>(SqliteConnection connection, Func<Func<string, Account>, T> prepare)
+    {
+        var accounts = new Dictionary<string, Account>();
+        var result = prepare(role => accounts.TryGetValue(role, out var known)
+            ? known : accounts[role] = AccountStore.FindByRole(connection, role) ?? AccountStore.OnDemand(connection, role, accounts.Values.Select(account => account.Code)));
+        var names = AccountStore.List(connection).Select(usage => usage.Account).Concat(accounts.Values).DistinctBy(account => account.Id);
+        return (result, names.ToDictionary(account => account.Id));
+    }
+
+    /// <summary>
+    /// 以這一天的帳為準：之後才沖銷或收款的憑證，這一天仍然是應收帳款。
+    /// 金額取自傳票而不是憑證，因為憑證可能在之後更正過。
+    /// </summary>
+    private static RevaluationSources RevaluationSources(SqliteConnection connection, DateOnly date) => new(
+        Balances(connection, date),
+        connection.Query(
+            """
+            WITH effective AS (
+                SELECT id, voucher_date FROM voucher
+                WHERE status = 'posted' AND voucher_date <= $date
+                  AND NOT EXISTS (
+                      SELECT 1 FROM voucher AS reversal
+                      WHERE reversal.reverses_voucher_id = voucher.id AND reversal.status = 'posted' AND reversal.voucher_date <= $date))
+            SELECT tax_document.id, voucher_date, number, counterpart_name, line.currency, line.foreign_amount, debit
+            FROM effective JOIN document_voucher ON document_voucher.voucher_id = effective.id JOIN tax_document ON tax_document.id = document_voucher.document_id
+            JOIN voucher_line AS line ON line.voucher_id = effective.id JOIN account ON account.id = line.account_id
+            WHERE account.role = 'accounts_receivable' AND line.currency IS NOT NULL AND debit > 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM paypal_posting WHERE document_id = tax_document.id AND voucher_id IN (SELECT id FROM effective))
+            ORDER BY voucher_date, number
+            """,
+            reader => new OpenReceivable(
+                reader.GetUlid(0), reader.GetDate(1), reader.GetString(2), reader.GetString(3), Currency.FromCode(reader.GetString(4)),
+                new ExchangePosition(MinorUnits.ToAmount(reader.GetInt64(5), Currency.FromCode(reader.GetString(4))), reader.GetTwd(6))),
+            ("$date", date)),
+        connection.Query(
+            """
+            SELECT currency, sum(debit - credit) FROM voucher_line JOIN voucher ON voucher.id = voucher_id JOIN account ON account.id = account_id
+            WHERE voucher.kind = 'exchange_revaluation' AND voucher.status = 'posted' AND voucher_date = $date AND role = 'accounts_receivable'
+            GROUP BY currency HAVING sum(debit - credit) <> 0
+            """,
+            reader => (Currency: Currency.FromCode(reader.GetString(0)), Amount: reader.GetTwd(1)), ("$date", date)).ToDictionary(item => item.Currency, item => item.Amount),
+        connection.Query(
+            "SELECT EXISTS (SELECT 1 FROM voucher WHERE kind = 'exchange_revaluation' AND status = 'posted' AND voucher_date = $date)",
+            reader => reader.GetBoolean(0), ("$date", date)).Single());
 
     /// <summary>PayPal 科目的變動必須剛好是每一筆交易的淨額，否則和 PayPal 的餘額會對不起來。</summary>
     private static void EnsureMatches(PayPalSources sources, VoucherContent content)
@@ -194,7 +252,7 @@ public sealed class PayPalStore
                sum(CASE WHEN debit > 0 THEN foreign_amount ELSE -foreign_amount END), sum(debit - credit)
         FROM voucher_line JOIN voucher ON voucher.id = voucher_id JOIN account ON account.id = account_id
         WHERE voucher.status = 'posted' AND ($date IS NULL OR voucher_date <= $date)
-          AND (role GLOB 'paypal_*' OR (role = 'accounts_receivable' AND currency IS NOT NULL))
+          AND role GLOB 'paypal_*'
         GROUP BY account.id, held ORDER BY code, held
         """,
         reader =>
@@ -204,7 +262,7 @@ public sealed class PayPalStore
         },
         ("$date", date));
 
-    private static List<StoredPayPalTransaction> Query(SqliteConnection connection, Ulid? id) => connection.Query(
+    internal static List<StoredPayPalTransaction> Query(SqliteConnection connection, Ulid? id) => connection.Query(
         """
         SELECT paypal_transaction.id, transaction_code, reference_code, currency, gross, fee, balance, occurred_at_utc,
                type_name, event_code, counterpart_name, invoice_number, paypal_transaction.kind, paypal_transaction.created_at_utc,

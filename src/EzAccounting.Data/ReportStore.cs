@@ -6,6 +6,13 @@ namespace EzAccounting.Data;
 public sealed record LedgerEntry(
     Ulid VoucherId, DateOnly Date, VoucherNumber Number, string Description, Account Account, decimal Debit, decimal Credit, string Memo);
 
+/// <summary>PayPal 外幣科目或兌換損益科目的一筆分錄。</summary>
+/// <param name="Currency">兌換損益科目為 null。</param>
+/// <param name="Foreign">原幣增減，減少是負數。</param>
+/// <param name="Amount">新臺幣的借方減貸方。</param>
+public sealed record ExchangeEntry(
+    Ulid VoucherId, DateOnly Date, VoucherNumber Number, string Description, Account Account, Currency? Currency, decimal Foreign, decimal Amount);
+
 /// <summary>報表需要的加總與明細。只計入已過帳的傳票，而且只讀取資料。</summary>
 public sealed class ReportStore
 {
@@ -44,6 +51,31 @@ public sealed class ReportStore
             reader.GetUlid(6), reader.GetDate(7), new VoucherNumber(reader.GetInt32(8), reader.GetInt32(9)), reader.GetString(10),
             AccountStore.Read(reader), reader.GetTwd(11), reader.GetTwd(12), reader.GetString(13)),
         ("$from", from), ("$to", to), ("$account", accountId)));
+
+    /// <summary>
+    /// 到這一天為止，兌換損益計算表需要的分錄，順序和入帳的順序相同。
+    /// 年底評價只調整新臺幣（原幣是 0），不影響平均成本，所以不列出 PayPal 科目的部分。
+    /// </summary>
+    public IReadOnlyList<ExchangeEntry> ExchangeEntries(DateOnly to) => _database.Read(connection => connection.Query(
+        """
+        SELECT account.id, code, name, type, role, is_active,
+               voucher.id, voucher_date, number_year, number_seq, description, currency,
+               CASE WHEN debit > 0 THEN foreign_amount ELSE -foreign_amount END, debit - credit
+        FROM voucher JOIN voucher_line ON voucher_id = voucher.id JOIN account ON account.id = account_id
+        WHERE status = 'posted' AND voucher_date <= $to
+          AND ((role GLOB 'paypal_*' AND foreign_amount <> 0)
+            OR role IN ('exchange_gain', 'exchange_loss', 'unrealized_exchange_gain', 'unrealized_exchange_loss'))
+        ORDER BY voucher_date, number_year, number_seq, line_no
+        """,
+        reader =>
+        {
+            var account = AccountStore.Read(reader);
+            var currency = AccountRole.IsPayPal(account.Role) ? Currency.FromCode(reader.GetString(11)) : null;
+            return new ExchangeEntry(
+                reader.GetUlid(6), reader.GetDate(7), new VoucherNumber(reader.GetInt32(8), reader.GetInt32(9)), reader.GetString(10),
+                account, currency, currency is null ? 0 : MinorUnits.ToAmount(reader.GetInt64(12), currency), reader.GetTwd(13));
+        },
+        ("$to", to)));
 
     public int DraftCount(DateOnly from, DateOnly to) => _database.Read(connection => connection.Query(
         "SELECT count(*) FROM voucher WHERE status = 'draft' AND voucher_date BETWEEN $from AND $to",

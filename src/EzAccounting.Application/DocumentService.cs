@@ -12,6 +12,8 @@ public sealed record Choice(string Code, string Name);
 /// <param name="CanBeVoid">可以標示作廢、空白未使用，或填起訖號碼。</param>
 public sealed record DocumentTypeItem(string Code, string Name, bool IsPurchase, bool IsAllowance, bool HasTax, bool CanBeVoid)
 {
+    public bool CanUseForeign => !IsPurchase && !IsAllowance;
+
     public string Display => $"{(IsPurchase ? "進項" : "銷項")}：{Name}";
 }
 
@@ -57,6 +59,16 @@ public sealed record DocumentInput
     public string AccountId { get; init; } = "";
 
     public string SettlementAccountId { get; init; } = "";
+
+    /// <summary>空字串代表新臺幣。有外幣時，銷售額與稅額由外幣金額與匯率計算，不使用輸入的金額。</summary>
+    public string Currency { get; init; } = "";
+
+    /// <summary>含稅的外幣總額。</summary>
+    public decimal ForeignAmount { get; init; }
+
+    public decimal ExchangeRate { get; init; }
+
+    public string RateSource { get; init; } = "";
 }
 
 /// <param name="Tax">可以入帳的進項或銷項稅額；不可扣抵或沒有營業稅時為 0。</param>
@@ -73,8 +85,9 @@ public sealed record AttachmentItem(string Id, string FileName, string SizeText)
 /// <param name="VoucherNumber">傳票還是草稿或沒有傳票時為空字串。</param>
 /// <param name="IsPosted">傳票已過帳：只能改申報期別、名稱與說明，其他內容要先沖銷才能更正。</param>
 /// <param name="IsFiled">所屬期別已申報：只能改名稱與說明，也不能沖銷或移除。</param>
+/// <param name="IsPaid">已對應 PayPal 收款：要先取消收款才能更正。</param>
 public sealed record DocumentDetail(
-    string Id, DocumentInput Input, string StatusName, string VoucherNumber, bool IsPosted, bool IsFiled, bool IsRemoved,
+    string Id, DocumentInput Input, string StatusName, string VoucherNumber, bool IsPosted, bool IsFiled, bool IsRemoved, bool IsPaid,
     IReadOnlyList<DetailField> Fields, IReadOnlyList<string> Warnings, IReadOnlyList<AttachmentItem> Attachments);
 
 /// <summary>分類可以選的科目。</summary>
@@ -83,7 +96,19 @@ public sealed record DocumentAccounts(IReadOnlyList<AccountItem> Purposes, IRead
 /// <summary>進銷項憑證：輸入、匯入、分類、附件，以及產生傳票。</summary>
 public sealed class DocumentService
 {
-    private const int MaxImportSize = 20 * 1024 * 1024;
+    /// <summary>輸入外幣時顯示。收外幣不代表適用零稅率，由使用者判斷。</summary>
+    public const string ForeignNotice =
+        "收外幣不代表適用零稅率。外銷勞務，或在國內提供而在國外使用的勞務，並且有外匯證明文件，才適用（營業稅法第 7 條）。不確定時請先詢問國稅局。EzAccounting 還不能申報零稅率銷售。";
+
+    private static readonly IReadOnlyDictionary<string, string> CurrencyNames = new Dictionary<string, string>
+    {
+        ["TWD"] = "新臺幣", ["USD"] = "美元", ["EUR"] = "歐元", ["JPY"] = "日圓", ["AUD"] = "澳幣", ["BRL"] = "巴西里拉", ["CAD"] = "加幣", ["CHF"] = "瑞士法郎",
+        ["CNY"] = "人民幣", ["CZK"] = "捷克克朗", ["DKK"] = "丹麥克朗", ["GBP"] = "英鎊", ["HKD"] = "港幣", ["HUF"] = "匈牙利福林", ["ILS"] = "以色列謝克爾",
+        ["MXN"] = "墨西哥披索", ["MYR"] = "馬來西亞令吉", ["NOK"] = "挪威克朗", ["NZD"] = "紐西蘭幣", ["PHP"] = "菲律賓披索", ["PLN"] = "波蘭茲羅提",
+        ["SEK"] = "瑞典克朗", ["SGD"] = "新加坡幣", ["THB"] = "泰銖",
+    };
+
+    private const decimal MaxForeignAmount = 1_000_000_000_000m;
 
     private static readonly IReadOnlyDictionary<NonDeductibleReason, string> ReasonNames = new Dictionary<NonDeductibleReason, string>
     {
@@ -116,6 +141,10 @@ public sealed class DocumentService
         [new Choice("", "可以扣抵"), .. ReasonNames.Select(pair => new Choice(pair.Key.ToString(), $"不可扣抵：{pair.Value}"))];
 
     public static IReadOnlyList<Choice> CustomsChoices { get; } = [new("1", "非經海關出口（例如勞務）"), new("2", "經海關出口")];
+
+    /// <summary>新臺幣的代碼是空字串。</summary>
+    public static IReadOnlyList<Choice> Currencies { get; } =
+        [.. Currency.All.Select(currency => new Choice(currency == Currency.Twd ? "" : currency.Code, $"{currency.Code} {CurrencyNames[currency.Code]}"))];
 
     /// <summary>可以附加的副檔名，不含點。</summary>
     public static IReadOnlyList<string> AttachmentExtensions => AttachmentStore.Extensions;
@@ -179,13 +208,17 @@ public sealed class DocumentService
         var stored = _ledger.Documents.Get(Ulid.Parse(id));
         return new DocumentDetail(
             id, ToInput(stored.Document), StatusName(stored), stored.VoucherNumber?.ToString() ?? "",
-            stored.IsPosted, stored.IsFiled, stored.IsRemoved, Fields(stored.Document),
+            stored.IsPosted, stored.IsFiled, stored.IsRemoved, stored.IsPaid, Fields(stored),
             [.. DocumentRules.Check(stored.Document, _ledger.Company.Find()?.BusinessTaxId, Today).Select(problem => problem.Message)],
             [.. _ledger.Attachments.ListForDocument(stored.Id).Select(ToItem)]);
     });
 
     /// <summary>依規則應有的稅額，供輸入時自動帶入。</summary>
     public decimal SuggestTax(DocumentInput input) => DocumentRules.ExpectedTax(ToDocument(input));
+
+    /// <summary>由外幣金額與匯率算出銷售額與稅額；沒有外幣時原樣傳回。</summary>
+    public DocumentInput ConvertForeign(DocumentInput input) =>
+        ToDocument(input) is { Foreign: not null } document ? input with { Amount = document.Amount, Tax = document.Tax } : input;
 
     /// <summary>這種憑證的銷售額是否要填含稅總額。</summary>
     public bool IsTaxInclusive(DocumentInput input) => ToDocument(input) is var document
@@ -295,18 +328,7 @@ public sealed class DocumentService
     /// <summary>讀取媒體申報檔並比對現有的憑證，不寫入任何資料。</summary>
     public ImportPreview PreviewImport(string path) => UserErrorException.Translate(() =>
     {
-        byte[] content;
-        try
-        {
-            content = new FileInfo(path).Length <= MaxImportSize
-                ? File.ReadAllBytes(path) : throw new UserErrorException("檔案太大，不像是媒體申報檔。");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw new UserErrorException("無法讀取檔案，請確認檔案還在而且可以開啟。", exception);
-        }
-
-        var rows = MediaFile.Parse(content);
+        var rows = MediaFile.Parse(InputFile.Read(path, "媒體申報檔"));
         if (rows.All(row => row.Document is null) && rows.Count > 0)
         {
             throw new UserErrorException($"這不是媒體申報檔（.TXT，每列 81 個字元），或沒有任何可以匯入的資料。第 {rows[0].LineNumber} 列：{rows[0].Problem}");
@@ -353,8 +375,9 @@ public sealed class DocumentService
     internal static string DirectionName(bool isPurchase, bool isAllowance) => (isPurchase ? "進項" : "銷項") + (isAllowance ? "折讓" : "");
 
     /// <summary>有內容的欄位，依閱讀順序排列。</summary>
-    private List<DetailField> Fields(TaxDocument document)
+    private List<DetailField> Fields(StoredDocument stored)
     {
+        var document = stored.Document;
         var names = _ledger.Accounts.List().ToDictionary(usage => usage.Account.Id, usage => $"{usage.Account.Code} {usage.Account.Name}");
         var counterpart = document.Type.IsPurchase ? "賣方" : "買方";
         var hasTax = document.Type.IsInMediaFile;
@@ -365,6 +388,7 @@ public sealed class DocumentService
             ("日期", document.IssuedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? $"{document.Month}（檔案沒有日期）"),
             (counterpart, document.CounterpartName),
             ($"{counterpart}統一編號", document.CounterpartTaxId ?? (document.Type.IsPurchase || !document.NeedsVoucher ? null : "沒有（個人）")),
+            ("外幣", document.Foreign is { } foreign ? ExchangePosting.Memo(foreign, document.RateSource) : null),
             ("總額", Money(document.Total)),
             (document.Type.IsPurchase ? "可扣抵稅額" : "銷項稅額", hasTax && document.NeedsVoucher ? Money(tax) : null),
             ("不含稅金額", tax > 0 ? Money(net) : null),
@@ -375,6 +399,7 @@ public sealed class DocumentService
             ("申報期別", hasTax || document.Type == DocumentType.ForeignService ? FilingPeriods.Name(document.FilingPeriod) : null),
             ("用途", document.AccountId is { } account ? names[account] : null),
             (document.Type.IsPurchase != document.Type.IsAllowance ? "付款方式" : "收款方式", document.SettlementAccountId is { } settlement ? names[settlement] : null),
+            ("PayPal 收款", stored.IsPaid ? "已收款" : null),
             ("說明", document.Description),
         ];
         return [.. fields.Where(field => field.Value is { Length: > 0 }).Select(field => new DetailField(field.Name, field.Value!))];
@@ -413,6 +438,10 @@ public sealed class DocumentService
         Description = document.Description,
         AccountId = document.AccountId?.ToString() ?? "",
         SettlementAccountId = document.SettlementAccountId?.ToString() ?? "",
+        Currency = document.Foreign?.Currency.Code ?? "",
+        ForeignAmount = document.Foreign?.Amount ?? 0,
+        ExchangeRate = document.Foreign?.Rate ?? 0,
+        RateSource = document.RateSource,
     };
 
     /// <summary>轉成憑證，並清除這種憑證用不到的欄位，避免切換種類後留下看不見的內容。</summary>
@@ -428,7 +457,7 @@ public sealed class DocumentService
         }
 
         var hasAmount = treatment is not (TaxTreatment.Void or TaxTreatment.Unused);
-        return new TaxDocument
+        var document = new TaxDocument
         {
             Type = type,
             Number = type.IsInMediaFile ? input.Number.Trim().ToUpperInvariant() : input.Number.Trim(),
@@ -450,6 +479,17 @@ public sealed class DocumentService
             AccountId = hasAmount && input.AccountId.Length > 0 ? Ulid.Parse(input.AccountId) : null,
             SettlementAccountId = hasAmount && input.SettlementAccountId.Length > 0 ? Ulid.Parse(input.SettlementAccountId) : null,
         };
+        if (input.Currency.Length == 0 || !hasAmount || type.IsPurchase || type.IsAllowance)
+        {
+            return document;
+        }
+
+        // 還沒填完時金額是 0，由 DocumentRules 說明要修正的地方
+        var foreign = new ForeignAmount(Currency.FromCode(input.Currency), input.ForeignAmount, input.ExchangeRate);
+        var total = ExchangeRate.IsValid(foreign.Rate) && foreign.Amount is > 0 and < MaxForeignAmount ? ExchangePosting.ToWholeTwd(foreign.Amount, foreign.Rate) : 0;
+        var isNet = document.Treatment == TaxTreatment.Taxable && !DocumentRules.IsAmountInclusive(document) && !DocumentRules.HasNoTax(type);
+        var (amount, tax) = isNet ? VatRules.For(month).SplitInclusive(total) : (total, 0);
+        return document with { Foreign = foreign, RateSource = input.RateSource.Trim(), Amount = amount, Tax = tax };
 
         static string? NullIfEmpty(string text) => text.Trim() is { Length: > 0 } trimmed ? trimmed : null;
     }

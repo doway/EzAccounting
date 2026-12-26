@@ -16,6 +16,8 @@ public sealed class Workspace
         VatReturns = new VatReturnService(ledger, timeProvider, OnTasksChanged);
         Tasks = new TaskService(ledger, timeProvider, VatReturns, OnTasksChanged);
         Reports = new ReportService(ledger, timeProvider, VatReturns);
+        PayPal = new PayPalService(ledger, timeProvider);
+        Revaluation = new RevaluationService(ledger, timeProvider);
 
         void OnTasksChanged() => TasksChanged?.Invoke();
     }
@@ -38,4 +40,8 @@ public sealed class Workspace
     public TaskService Tasks { get; }
 
     public ReportService Reports { get; }
+
+    public PayPalService PayPal { get; }
+
+    public RevaluationService Revaluation { get; }
 }
