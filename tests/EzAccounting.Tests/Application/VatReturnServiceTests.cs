@@ -15,12 +15,18 @@ public sealed class VatReturnServiceTests : IDisposable
 
     private readonly TestDirectory _directory = new();
     private readonly TestClock _clock = new("2026-11-05 09:00");
-    private readonly Workspace _workspace;
+    private Workspace _workspace;
 
     public VatReturnServiceTests()
     {
-        _workspace = new Workspace(new DatabaseInitializer(_directory.Path).Initialize().DatabasePath, _clock);
-        _workspace.Company.SetUp(Company, 0);
+        _workspace = Open(_directory.Path, Company);
+    }
+
+    private Workspace Open(string directory, CompanyInput company)
+    {
+        var workspace = new Workspace(new DatabaseInitializer(directory).Initialize().DatabasePath, _clock);
+        workspace.Company.SetUp(company, 0);
+        return workspace;
     }
 
     private static CompanyInput Company => new()
@@ -43,12 +49,21 @@ public sealed class VatReturnServiceTests : IDisposable
     [InlineData("case3_carry", 1_000)]
     [InlineData("case4_zero", 0)]
     [InlineData("case5_foreign", 0)]
+    [InlineData("case8_formats", 0)]
+    [InlineData("case9_refund", 0)]
+    [InlineData("case10_receipt", 0)]
+    [InlineData("case11_ranges", 0)]
+    [InlineData("case12_negative", 0)]
     public void 產生的檔案和官方審核通過的完全相同(string name, int carried)
     {
         ImportCase(name);
         if (name == "case5_foreign")
         {
             Add("foreign_service", "", new DateOnly(2026, 10, 1), 50_000, account: "6116");
+        }
+        else if (name == "case10_receipt")
+        {
+            Add("receipt", "R001", new DateOnly(2026, 10, 6), 1_234);
         }
 
         for (var i = 0; i < 2; i++)
@@ -64,6 +79,23 @@ public sealed class VatReturnServiceTests : IDisposable
         Assert.Single(Ledger.Returns.List());
         Assert.Equal(carried, Service.Get(Period).CarriedForward);
         Assert.Equal("已產生申報檔，還沒標示申報", Service.Get(Period).StatusName);
+    }
+
+    /// <summary>7–8 月的憑證留到 9–10 月申報，檔案已通過官方審核。</summary>
+    [Fact]
+    public void 上一期晚收到的憑證和官方審核通過的完全相同()
+    {
+        const string Buyer = "10000004";
+        _workspace = Open(_directory.File("七月開帳"), Company with { OpenedOn = new DateOnly(2026, 7, 1) });
+        Add("35", "EM13000001", new DateOnly(2026, 10, 5), 100_000, counterpart: Buyer);
+        Add("33", "CK13000001", new DateOnly(2026, 8, 20), 1_000, account: "4114", counterpart: Buyer, period: Period);
+        Add("25", "CK25000001", new DateOnly(2026, 8, 15), 20_000, period: Period);
+        Add("receipt", "R001", new DateOnly(2026, 9, 15), 500);
+
+        Service.Generate(Period, null, Output);
+
+        Assert.Equal(ReturnFileTests.Read("case14_late", ".TXT"), Read(".TXT"));
+        Assert.Equal(ReturnFileTests.Read("case14_late", ".TET_U"), Read(".TET_U"));
     }
 
     [Fact]
@@ -158,12 +190,35 @@ public sealed class VatReturnServiceTests : IDisposable
                 "有 1 張憑證還沒過帳。可以先產生申報檔，但標示已申報之前必須全部過帳。",
                 "銷項發票缺號：AB00000002。作廢或空白未使用的發票也要登錄。",
                 "稅額和銷售額的 5% 不同，請核對憑證：AB00000003。",
-                "折讓大於發票，申報書有負數。這種情況還沒用官方軟體實測過，請仔細核對官方軟體顯示的金額。",
                 "帳上的留抵稅額是 0 元，和上期留抵 70 元不同。請確認金額，或新增傳票調整。",
             ],
             view.Warnings);
         Assert.True(view.CanGenerate);
         Service.Generate(Period, 70, Output);
+    }
+
+    /// <summary>一般的合計為負數已通過官方審核（案例 12），固定資產的欄位還沒有。</summary>
+    [Fact]
+    public void 只有固定資產的合計為負數時提醒還沒實測()
+    {
+        ImportCase("case12_negative");
+        Assert.Empty(Service.Get(Period).Warnings);
+
+        Add("23", "AB10000001", new DateOnly(2026, 9, 10), 60_000, account: "1431", asset: true);
+        Assert.Contains("固定資產的折讓大於進項", Assert.Single(Service.Get(Period).Warnings));
+    }
+
+    [Fact]
+    public void 產生前列出官方軟體會標示的憑證號碼()
+    {
+        Add("22", "TRAIN001", new DateOnly(2026, 9, 10), 1_490, tax: 0);
+        Add("22", "0510000001", new DateOnly(2026, 9, 10), 1_490, tax: 0);
+        Add("24", "AB1", new DateOnly(2026, 9, 10), 100);
+
+        var view = Service.Get(Period);
+
+        Assert.True(view.CanGenerate);
+        Assert.Contains("TRAIN001、AB1。", Assert.Single(view.Warnings));
     }
 
     // 欄位來源
@@ -172,6 +227,8 @@ public sealed class VatReturnServiceTests : IDisposable
     [Theory]
     [InlineData("case1_ok")]
     [InlineData("case5_foreign")]
+    [InlineData("case8_formats")]
+    [InlineData("case12_negative")]
     public void 每一欄都能列出來源憑證而且合計相同(string name)
     {
         ImportCase(name);
@@ -422,6 +479,20 @@ public sealed class VatReturnServiceTests : IDisposable
         Assert.Equal((4_000, 100), (Balance("1216"), Balance("1269")));
     }
 
+    /// <summary>官方規定清單上的每一筆都要在當期進銷項檔裡，收據不在其中。</summary>
+    [Fact]
+    public void 退稅清單只列進銷項檔裡有的憑證()
+    {
+        Add("25", "AB10000001", new DateOnly(2026, 9, 10), 60_000, account: "1431", asset: true);
+        Add("receipt", "R001", new DateOnly(2026, 9, 11), 8_000, account: "1431", asset: true);
+        // 含稅的格式 22 要列出拆算後的金額與稅額
+        Add("22", "AB10000002", new DateOnly(2026, 9, 12), 2_100, account: "1431", asset: true);
+
+        Assert.Equal(
+            [("AB10000001", 60_000, 3_000), ("AB10000002", 2_000, 100)],
+            Service.Get(Period).RefundItems.Select(item => (item.Number, item.Amount, item.Tax)));
+    }
+
     [Fact]
     public void 退稅科目的編號已被使用時改用下一個()
     {
@@ -518,12 +589,13 @@ public sealed class VatReturnServiceTests : IDisposable
     }
 
     private string Add(
-        string type, string number, DateOnly date, decimal amount, decimal? tax = null, string? account = null, bool asset = false, string description = "")
+        string type, string number, DateOnly date, decimal amount, decimal? tax = null, string? account = null, bool asset = false, string description = "",
+        string counterpart = Documents.Other, string period = "")
     {
         var input = new DocumentInput
         {
-            Type = type, Number = number, IssuedOn = date, Amount = amount, IsFixedAsset = asset, Description = description,
-            CounterpartTaxId = type is "receipt" or "foreign_service" ? "" : Documents.Other,
+            Type = type, Number = number, IssuedOn = date, Amount = amount, IsFixedAsset = asset, Description = description, FilingPeriod = period,
+            CounterpartTaxId = type is "receipt" or "foreign_service" ? "" : counterpart,
             AccountId = AccountId(account ?? (type[0] == '3' ? "4121" : "6113")), SettlementAccountId = AccountId("1113"),
         };
         var id = _workspace.Documents.Save(null, input with { Tax = tax ?? _workspace.Documents.SuggestTax(input) }).Id;

@@ -200,6 +200,8 @@ public sealed class DocumentViewTests() : WindowTest("2026-11-05 09:00")
     [InlineData("case5_foreign")]
     [InlineData("case6_map")]
     [InlineData("case7_mismatch")]
+    [InlineData("case8_formats")]
+    [InlineData("case11_ranges")]
     public async Task 開啟匯入的憑證後原樣儲存不會改變內容(string name)
     {
         var window = await OpenDocumentsAsync();

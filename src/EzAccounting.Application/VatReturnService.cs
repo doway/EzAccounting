@@ -41,8 +41,11 @@ public sealed class VatReturnService
     private const int MaxFilerNameLength = 12;
     private const int MaxListed = 5;
 
-    /// <summary>負數代表折讓大於發票，官方規定有專用的寫法，但還沒用官方軟體實測。</summary>
-    private static readonly int[] TotalBoxes = [21, 22, 44, 45, 46, 47, 48, 49];
+    /// <summary>
+    /// 固定資產的合計。負數代表折讓大於進項，官方規定有專用的寫法；
+    /// 其他合計（21、22、44、45、48）的負數已通過官方軟體審核，這幾欄還沒有。
+    /// </summary>
+    private static readonly int[] UntestedNegativeBoxes = [46, 47, 49];
 
     private readonly Ledger _ledger;
     private readonly TimeProvider _timeProvider;
@@ -345,9 +348,15 @@ public sealed class VatReturnService
             warnings.Add($"稅額和銷售額的 5% 不同，請核對憑證：{NumbersOf(unusual)}。");
         }
 
-        if (TotalBoxes.Any(box => result[box] < 0))
+        if (sources.Documents.Where(stored => DocumentRules.IsNumberMistakenForInvoice(stored.Document)).ToList() is { Count: > 0 } mistaken)
         {
-            warnings.Add("折讓大於發票，申報書有負數。這種情況還沒用官方軟體實測過，請仔細核對官方軟體顯示的金額。");
+            warnings.Add($"官方軟體會把前 2 碼都是英文的憑證號碼當成發票字軌而標示錯誤，請核對憑證：{NumbersOf(mistaken)}。"
+                + "號碼沒有錯時，官方軟體註明經核對無誤仍可上傳，但還沒有實際驗證過。");
+        }
+
+        if (UntestedNegativeBoxes.Any(box => result[box] < 0))
+        {
+            warnings.Add("固定資產的折讓大於進項，申報書有負數。這種情況還沒用官方軟體實測過，請仔細核對官方軟體顯示的金額。");
         }
 
         if (sources.CarriedForwardBalance != result[108])
@@ -371,7 +380,7 @@ public sealed class VatReturnService
         return documents.Count > Shown ? $"{numbers} 等 {documents.Count} 張" : numbers;
     }
 
-    /// <summary>有退稅時才需要；欄位和官方軟體的固定資產退稅清單相同。</summary>
+    /// <summary>有退稅時才需要；欄位和官方軟體的固定資產退稅清單相同。收據在輸入時就不能是固定資產，不會列出。</summary>
     private static List<RefundItem> RefundItems(IReadOnlyList<StoredDocument> documents, VatReturn result) => result[114] <= 0 ? [] :
     [
         .. documents.Select(stored => stored.Document)

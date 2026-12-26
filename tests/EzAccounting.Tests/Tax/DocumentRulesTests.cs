@@ -24,6 +24,33 @@ public class DocumentRulesTests
     [InlineData("36", "A1")]
     public void 號碼格式不對時不能儲存(string type, string number) => AssertError("號碼", Documents.Of(DocumentType.FromCode(type), number: number));
 
+    /// <summary>官方軟體把前 2 碼都是英文的號碼當成發票字軌；憑證本身可能就是如此，所以不禁止儲存。</summary>
+    [Theory]
+    [InlineData("22", "TRAIN001", true)]
+    [InlineData("22", "AB", true)]
+    [InlineData("24", "ABC0000168", true)]
+    [InlineData("22", "A123", false)]
+    [InlineData("22", "12AB", false)]
+    [InlineData("22", "W0012345", false)]
+    [InlineData("22", "A", false)]
+    [InlineData("24", "2400000001", false)]
+    [InlineData("24", "AB12345678", false)]
+    [InlineData("34", "TRAIN001", false)]
+    public void 官方軟體會標示的憑證號碼只提醒(string type, string number, bool expected)
+    {
+        var document = Documents.Of(DocumentType.FromCode(type), number: number);
+
+        Assert.Equal(expected, DocumentRules.IsNumberMistakenForInvoice(document));
+        if (expected)
+        {
+            AssertWarning("前 2 碼都是英文", document);
+        }
+        else
+        {
+            Assert.Empty(Check(document));
+        }
+    }
+
     [Fact]
     public void 統一編號必須正確而且不能是自己()
     {

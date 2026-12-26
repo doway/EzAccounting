@@ -30,6 +30,10 @@ public class ReturnFileTests
     [InlineData("case3_carry", 1_000, 0)]
     [InlineData("case4_zero", 0, 0)]
     [InlineData("case5_foreign", 0, 50_000)]
+    [InlineData("case8_formats", 0, 0)]
+    [InlineData("case9_refund", 0, 0)]
+    [InlineData("case11_ranges", 0, 0)]
+    [InlineData("case12_negative", 0, 0)]
     public void 由憑證計算的申報書檔完全相同(string name, int carried, int foreignService)
     {
         var result = VatReturn.Calculate(Period, DocumentsOf(name, foreignService), carried);
@@ -100,6 +104,10 @@ public class ReturnFileTests
     [InlineData("case3_carry", 0)]
     [InlineData("case4_zero", 0)]
     [InlineData("case5_foreign", 50_000)]
+    [InlineData("case8_formats", 0)]
+    [InlineData("case9_refund", 0)]
+    [InlineData("case11_ranges", 0)]
+    [InlineData("case12_negative", 0)]
     public void 相符的檔案沒有差異(string name, int foreignService) =>
         Assert.Empty(ReturnCheck.Compare(Read(name, ".TXT"), Read(name, ".TET_U"), DocumentsOf(name, foreignService)));
 
