@@ -50,14 +50,20 @@ public sealed record SummaryTile(string Name, string Amount, Action Open);
 /// <summary>待辦：公司概況、稅務期限，以及每一期營業稅的申報引導。</summary>
 /// <param name="open">前往操作的頁面並選好期別。</param>
 /// <param name="openReport">開啟一張報表。</param>
+/// <param name="openBackup">前往備份頁。</param>
 public sealed partial class HomeViewModel(
-    Workspace workspace, ReminderViewModel reminders, Action<GuidePage, string> open, Action<ReportRequest> openReport) : PageViewModel
+    Workspace workspace, ReminderViewModel reminders, BackupService backups,
+    Action<GuidePage, string> open, Action<ReportRequest> openReport, Action openBackup) : PageViewModel
 {
     public override string Title => "待辦";
 
     public ReminderViewModel Reminders => reminders;
 
     public ObservableCollection<TaskRow> Items { get; } = [];
+
+    /// <summary>還沒選擇備份位置、太久沒有備份或備份失敗；正常時為 null。</summary>
+    [ObservableProperty]
+    public partial string? BackupWarning { get; private set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<SummaryTile> Summary { get; private set; } = [];
@@ -84,7 +90,10 @@ public sealed partial class HomeViewModel(
     {
         Reload(Selected?.Item.Id);
         LoadSummary();
+        RefreshBackup();
     });
+
+    public void RefreshBackup() => BackupWarning = backups.Warning();
 
     partial void OnSelectedChanged(TaskRow? value)
     {
@@ -120,6 +129,9 @@ public sealed partial class HomeViewModel(
         ];
         SummaryNote = $"{summary.PeriodName}，只計已過帳的傳票；預估營業稅另含還沒過帳的憑證。";
     }
+
+    [RelayCommand]
+    private void OpenBackup() => openBackup();
 
     [RelayCommand]
     private static void OpenSummary(SummaryTile tile) => tile.Open();

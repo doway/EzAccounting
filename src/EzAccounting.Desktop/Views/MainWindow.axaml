@@ -28,8 +28,9 @@
           <StackPanel Spacing="10">
 
             <StackPanel Name="LoadingView" Spacing="12" IsVisible="{Binding IsLoading}">
-              <TextBlock Classes="title" Text="正在準備資料…" />
+              <TextBlock Classes="title" Name="LoadingText" Text="{Binding LoadingText}" />
               <ProgressBar IsIndeterminate="True" />
+              <Button Name="CloseNowButton" Content="不備份，直接關閉" Click="OnCloseNowClick" IsVisible="{Binding IsClosing}" />
             </StackPanel>
 
             <StackPanel Name="FailedView" Spacing="8" IsVisible="{Binding Failed, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -52,6 +53,7 @@
                       IsVisible="{Binding Failed, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <Button Name="OpenFolderButton" Content="開啟資料夾" Click="OnOpenFolderClick" />
             </StackPanel>
+            <local:RestoreView DataContext="{Binding Restore}" IsVisible="{Binding $parent[Window].((local:MainWindowViewModel)DataContext).Failed.CanRestore, FallbackValue=False}" />
             <TextBlock Name="FolderMessageText" Text="{Binding FolderMessage}"
                        IsVisible="{Binding FolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>

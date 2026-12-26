@@ -77,9 +77,12 @@ public sealed partial class CompanyForm : ObservableObject
 }
 
 /// <summary>第一次使用時的設定引導。</summary>
-public sealed partial class SetupViewModel(Workspace workspace, Action completed) : PageViewModel
+public sealed partial class SetupViewModel(Workspace workspace, RestoreViewModel restore, Action completed) : PageViewModel
 {
     public override string Title => "開始使用 EzAccounting";
+
+    /// <summary>換新電腦時不必重新設定。</summary>
+    public RestoreViewModel Restore { get; } = restore;
 
     public CompanyForm Form { get; } = new() { IsSetup = true, OpenedOn = InputText.Date(workspace.Vouchers.Today) };
 

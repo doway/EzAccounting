@@ -6,19 +6,20 @@ namespace EzAccounting.Desktop;
 /// <summary>主要畫面：左側選頁面，右側是頁面內容。</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(Workspace workspace, DataInfo data, IReminderScheduler scheduler)
+    public ShellViewModel(Workspace workspace, DataInfo data, IReminderScheduler scheduler, BackupService backups, RestoreViewModel restore)
     {
         Data = data;
         var reminders = new ReminderViewModel(workspace, scheduler, data.IsCustomLocation);
         Pages =
         [
-            new HomeViewModel(workspace, reminders, Open, OpenReport),
+            new HomeViewModel(workspace, reminders, backups, Open, OpenReport, () => SelectedPage = Pages!.OfType<BackupViewModel>().Single()),
             new VouchersViewModel(workspace),
             new DocumentsViewModel(workspace),
             new VatReturnViewModel(workspace),
             new ReportsViewModel(workspace, OpenVoucher),
             new AccountsViewModel(workspace),
             new PeriodsViewModel(workspace),
+            new BackupViewModel(backups, restore),
             new CompanyViewModel(workspace, data),
         ];
         SelectedPage = Pages[0];
@@ -54,6 +55,20 @@ public sealed partial class ShellViewModel : ObservableObject
                 SelectedPage = Pages.OfType<PeriodsViewModel>().Single();
                 break;
         }
+    }
+
+    /// <summary>背景的備份完成或失敗後更新畫面。</summary>
+    public void RefreshBackup()
+    {
+        Pages.OfType<HomeViewModel>().Single().RefreshBackup();
+        Pages.OfType<BackupViewModel>().Single().RefreshStatus();
+    }
+
+    public void ShowRestored(string message)
+    {
+        var page = Pages.OfType<BackupViewModel>().Single();
+        SelectedPage = page;
+        page.ShowRestored(message);
     }
 
     private void OpenReport(ReportRequest request)

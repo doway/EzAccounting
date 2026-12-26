@@ -106,13 +106,7 @@ public sealed class AttachmentStore
             // 以複製後的內容計算，來源檔案在複製途中被改也不會不一致
             var hash = Hash(partial);
             var target = Path.Combine(FolderPath, $"{hash}.{extension}");
-            if (!File.Exists(target) || Hash(target) != hash)
-            {
-                File.SetAttributes(partial, File.GetAttributes(partial) & ~FileAttributes.ReadOnly);
-                File.Move(partial, target, overwrite: true);
-                File.SetAttributes(target, File.GetAttributes(target) | FileAttributes.ReadOnly);
-            }
-
+            Place(partial, target, hash);
             return (Path.GetFileName(sourcePath), extension, hash, new FileInfo(target).Length);
         }
         finally
@@ -121,7 +115,18 @@ public sealed class AttachmentStore
         }
     });
 
-    private static string Hash(string path)
+    /// <summary>把已確認內容的暫存檔移到正式位置並設為唯讀；已經有內容相同的檔案時不動它。</summary>
+    internal static void Place(string partial, string target, string hash)
+    {
+        if (!File.Exists(target) || Hash(target) != hash)
+        {
+            File.SetAttributes(partial, File.GetAttributes(partial) & ~FileAttributes.ReadOnly);
+            File.Move(partial, target, overwrite: true);
+            File.SetAttributes(target, File.GetAttributes(target) | FileAttributes.ReadOnly);
+        }
+    }
+
+    internal static string Hash(string path)
     {
         using var stream = File.OpenRead(path);
         return Convert.ToHexStringLower(SHA256.HashData(stream));

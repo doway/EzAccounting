@@ -11,6 +11,7 @@
     <DataTemplate DataType="local:ReportsViewModel"><local:ReportsView /></DataTemplate>
     <DataTemplate DataType="local:AccountsViewModel"><local:AccountsView /></DataTemplate>
     <DataTemplate DataType="local:PeriodsViewModel"><local:PeriodsView /></DataTemplate>
+    <DataTemplate DataType="local:BackupViewModel"><local:BackupView /></DataTemplate>
     <DataTemplate DataType="local:CompanyViewModel"><local:CompanyView /></DataTemplate>
   </UserControl.DataTemplates>
 
