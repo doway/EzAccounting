@@ -144,6 +144,12 @@ public sealed record TaxDocument
     /// <summary>收付方式的科目。待分類時為 null。</summary>
     public Ulid? SettlementAccountId { get; init; }
 
+    /// <summary>以 PayPal 收款的外幣銷售才有值，是含稅的原幣總額。</summary>
+    public ForeignAmount? Foreign { get; init; }
+
+    /// <summary>匯率來源；沒有外幣時為空字串。</summary>
+    public string RateSource { get; init; } = "";
+
     public decimal Total => Amount + Tax;
 
     /// <summary>發票張數；連續發票是起訖號之間的張數。</summary>

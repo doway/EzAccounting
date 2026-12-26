@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.PayPalView"
+             x:DataType="local:PayPalViewModel">
+  <Grid ColumnDefinitions="2*,3*" Margin="16,12" ColumnSpacing="16">
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+        <ComboBox Name="PayPalFilterBox" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:PayPalViewModel.Filters}" SelectedItem="{Binding SelectedFilter}"
+                  DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding IsIdle}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8" IsEnabled="{Binding IsIdle}">
+          <Button Name="PayPalImportButton" Classes="accent" Content="匯入…" Click="OnImportClick" />
+          <Button Name="RevaluationButton" Content="年底評價…" Command="{Binding StartRevaluationCommand}" IsVisible="{Binding CanRevalue}" />
+        </WrapPanel>
+      </StackPanel>
+      <ListBox Name="PayPalList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsIdle}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="local:PayPalRow">
+            <StackPanel Opacity="{Binding Opacity}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Item.AmountText}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="label" FontSize="12" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="label" FontSize="12" Text="{Binding DateText}" />
+              </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <Grid Grid.Column="1" RowDefinitions="Auto,*">
+      <Border Padding="0,0,14,12" IsVisible="{Binding HasMessage}"><local:MessageBar /></Border>
+      <ScrollViewer Grid.Row="1" Classes="page">
+        <StackPanel Spacing="12">
+
+          <StackPanel Spacing="12" IsVisible="{Binding Import, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl Content="{Binding Import}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="local:PayPalImportViewModel"><local:PayPalImportView /></DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="ConfirmPayPalImportButton" Classes="accent" Content="{Binding Import.ImportText, FallbackValue=''}"
+                      IsEnabled="{Binding Import.CanImport, FallbackValue=False}" Command="{Binding ConfirmImportCommand}" />
+              <Button Name="CancelPayPalImportButton" Content="取消" Command="{Binding CancelCommand}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Spacing="12" IsVisible="{Binding Revaluation, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl Content="{Binding Revaluation}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="local:RevaluationViewModel"><local:RevaluationView /></DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="ConfirmRevaluationButton" Classes="accent" Content="過帳" IsEnabled="{Binding Revaluation.CanPost, FallbackValue=False}"
+                      Command="{Binding ConfirmRevaluationCommand}" />
+              <Button Name="CancelRevaluationButton" Content="取消" Command="{Binding CancelCommand}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Name="PayPalDetailView" Spacing="12" IsVisible="{Binding IsDetailVisible}">
+            <TextBlock Classes="title" TextWrapping="Wrap" Text="{Binding Selected.Heading, FallbackValue=''}" />
+            <TextBlock Name="PayPalStatus" FontWeight="SemiBold" Text="{Binding Selected.Status, FallbackValue=''}" />
+            <ItemsControl Name="PayPalFields" ItemsSource="{Binding Detail.Fields}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="app:DetailField">
+                  <Grid ColumnDefinitions="110,*" ColumnSpacing="8" Margin="0,2">
+                    <TextBlock Classes="label" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Classes="field" IsVisible="{Binding HasKinds}">
+              <TextBlock Text="分類" />
+              <ComboBox Name="PayPalKindBox" ItemsSource="{Binding Detail.Kinds}" SelectedItem="{Binding SelectedKind}" DisplayMemberBinding="{Binding Name}"
+                        PlaceholderText="請選擇" />
+            </StackPanel>
+            <Border Classes="card" Padding="12" IsVisible="{Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <SelectableTextBlock Name="PayPalNotes" Text="{Binding NoteText}" />
+            </Border>
+            <Button Name="CreateDocumentButton" Classes="accent" Content="用這筆收款新增憑證" Command="{Binding CreateDocumentCommand}" IsVisible="{Binding CanCreateDocument}" />
+
+            <ContentControl Content="{Binding Entry}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate DataType="local:PayPalEntryViewModel">
+                  <StackPanel Spacing="10">
+                    <StackPanel Classes="field" IsVisible="{Binding HasDocument}">
+                      <TextBlock Text="對應的銷項憑證" />
+                      <ComboBox Name="PayPalDocumentBox" ItemsSource="{Binding Documents}" SelectedItem="{Binding Document}" DisplayMemberBinding="{Binding Name}"
+                                PlaceholderText="請選擇" />
+                    </StackPanel>
+                    <StackPanel Classes="field" IsVisible="{Binding HasPair}">
+                      <TextBlock Text="換匯的另一列" />
+                      <ComboBox Name="PayPalPairBox" ItemsSource="{Binding Pairs}" SelectedItem="{Binding Pair}" DisplayMemberBinding="{Binding Name}" PlaceholderText="請選擇" />
+                    </StackPanel>
+                    <StackPanel Classes="field" IsVisible="{Binding HasAccount}">
+                      <TextBlock Text="{Binding AccountLabel}" />
+                      <ComboBox Name="PayPalAccountBox" ItemsSource="{Binding Accounts}" SelectedItem="{Binding Account}" DisplayMemberBinding="{Binding Display}"
+                                PlaceholderText="請選擇" />
+                    </StackPanel>
+                    <StackPanel Spacing="10" IsVisible="{Binding HasRate}">
+                      <StackPanel Classes="field">
+                        <TextBlock Text="{Binding RateLabel}" TextWrapping="Wrap" />
+                        <TextBox Name="PayPalRateBox" Text="{Binding Rate}" />
+                      </StackPanel>
+                      <StackPanel Classes="field">
+                        <TextBlock Text="匯率來源" />
+                        <TextBox Name="PayPalRateSourceBox" Text="{Binding RateSource}" PlaceholderText="例如：某銀行 2026-03-05 即期買入" MaxLength="100" />
+                      </StackPanel>
+                    </StackPanel>
+                    <StackPanel Classes="field" IsVisible="{Binding HasTwdAmount}">
+                      <TextBlock Text="{Binding TwdAmountLabel}" TextWrapping="Wrap" />
+                      <TextBox Name="PayPalTwdBox" Text="{Binding TwdAmount}" />
+                    </StackPanel>
+                    <SelectableTextBlock Name="PayPalPreviewText" Text="{Binding PreviewText}" />
+                    <local:LinesView Name="PayPalPreviewList" Lines="{Binding Preview}" IsVisible="{Binding Preview.Count}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button Name="PostPayPalButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}"
+                      IsVisible="{Binding Entry, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding Entry.Preview.Count, FallbackValue=False}" />
+              <Button Name="OpenPayPalVoucherButton" Content="開啟傳票" Command="{Binding OpenVoucherCommand}" IsVisible="{Binding IsPosted}" />
+              <Button Name="UndoPayPalButton" Content="取消入帳" Command="{Binding UndoCommand}" IsVisible="{Binding IsPosted}" />
+              <Button Name="RemovePayPalImportButton" Content="復原這次匯入" Command="{Binding RemoveImportCommand}" IsVisible="{Binding CanRemoveImport}" />
+            </WrapPanel>
+          </StackPanel>
+
+          <StackPanel Spacing="12" IsVisible="{Binding IsSummaryVisible}">
+            <TextBlock Name="PayPalSummaryText" Classes="label" Text="{Binding SummaryText}" TextWrapping="Wrap" />
+            <ItemsControl Name="PayPalBalances" ItemsSource="{Binding Balances}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="local:PayPalBalanceRow">
+                  <Border Classes="card" Margin="0,0,0,12">
+                    <StackPanel Spacing="4">
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Balance.Currency}" />
+                      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                        <TextBlock Text="已入帳" />
+                        <TextBlock Grid.Column="1" Text="{Binding Book}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="1" Text="待處理" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Pending}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="2" Text="保留中（不入帳）" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Held}" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Row="3" Text="PayPal 的餘額" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PayPal}" HorizontalAlignment="Right" TextWrapping="Wrap" MaxWidth="200" />
+                      </Grid>
+                      <TextBlock FontWeight="SemiBold" Text="{Binding Result}" TextWrapping="Wrap" IsVisible="{Binding Result.Length}" />
+                      <TextBlock Classes="label" FontSize="12" Text="{Binding BookTwd}" IsVisible="{Binding BookTwd.Length}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

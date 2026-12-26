@@ -7,6 +7,7 @@
     <DataTemplate DataType="local:HomeViewModel"><local:HomeView /></DataTemplate>
     <DataTemplate DataType="local:VouchersViewModel"><local:VouchersView /></DataTemplate>
     <DataTemplate DataType="local:DocumentsViewModel"><local:DocumentsView /></DataTemplate>
+    <DataTemplate DataType="local:PayPalViewModel"><local:PayPalView /></DataTemplate>
     <DataTemplate DataType="local:VatReturnViewModel"><local:VatReturnView /></DataTemplate>
     <DataTemplate DataType="local:ReportsViewModel"><local:ReportsView /></DataTemplate>
     <DataTemplate DataType="local:AccountsViewModel"><local:AccountsView /></DataTemplate>

@@ -39,6 +39,7 @@ public sealed record VatReturnDetail(
 public sealed class VatReturnService
 {
     private const int MaxFilerNameLength = 12;
+    private const int MaxListed = 5;
 
     /// <summary>負數代表折讓大於發票，官方規定有專用的寫法，但還沒用官方軟體實測。</summary>
     private static readonly int[] TotalBoxes = [21, 22, 44, 45, 46, 47, 48, 49];
@@ -303,6 +304,12 @@ public sealed class VatReturnService
             problems.Add($"還不支援零稅率或免稅銷售，這一期請改用官方軟體申報：{NumbersOf(unsupported)}。");
         }
 
+        if (sources.PendingIncome.Where(item => item.OccurredOn <= period.LastDay).ToList() is { Count: > 0 } pending)
+        {
+            problems.Add($"有 {pending.Count} 筆 PayPal 收款還沒處理，可能漏報銷售額：{string.Join('、', pending.Take(MaxListed).Select(Describe))}"
+                + (pending.Count > MaxListed ? "等" : "") + "。請先到「PayPal」頁處理。");
+        }
+
         if (carriedForward < 0 || decimal.Truncate(carriedForward) != carriedForward || carriedForward > 9_999_999_999m)
         {
             problems.Add("上期留抵稅額必須是 0 以上的整數。");
@@ -310,6 +317,9 @@ public sealed class VatReturnService
 
         return problems;
     }
+
+    private static string Describe(PayPalTransaction item) =>
+        string.Create(CultureInfo.InvariantCulture, $"{item.OccurredOn:yyyy-MM-dd} {(item.CounterpartName.Length > 0 ? item.CounterpartName : item.TypeName)} {ExchangePosting.Text(item.Gross, item.Currency)}");
 
     private static List<string> Warnings(AccountingMonth period, ReturnSources sources, VatReturn result)
     {

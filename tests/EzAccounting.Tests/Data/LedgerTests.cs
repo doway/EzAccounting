@@ -27,8 +27,9 @@ public sealed class LedgerTests : IDisposable
     [Fact]
     public void 每個用途代碼都有對應的預設科目()
     {
-        // 退稅款科目在第一次退稅時才新增
-        var roles = typeof(AccountRole).GetFields().Select(field => (string)field.GetRawConstantValue()!).Where(role => role != AccountRole.VatRefund);
+        // 這些科目在第一次使用時才新增
+        string[] onDemand = [AccountRole.VatRefund, AccountRole.UnrealizedExchangeGain, AccountRole.UnrealizedExchangeLoss];
+        var roles = typeof(AccountRole).GetFields().Select(field => (string)field.GetRawConstantValue()!).Except(onDemand);
 
         Assert.Equal(roles.Order(), PresetAccounts.All.Select(account => account.Role).OfType<string>().Order());
         Assert.All(PresetAccounts.All, account => Assert.Equal(1, PresetAccounts.All.Count(other => other.Code == account.Code)));

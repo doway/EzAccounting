@@ -137,6 +137,27 @@ public class DocumentRulesTests
         AssertError("只有零稅率銷售", Purchase with { Customs = "1" });
     }
 
+    [Fact]
+    public void 外幣金額必須等於新臺幣總額而且要有來源()
+    {
+        // USD 1,000 × 31.5 = 31,500 = 30,000 + 1,500
+        var sale = Documents.Of(DocumentType.SalesElectronic, amount: 30_000) with { Foreign = new ForeignAmount(Currency.Usd, 1_000, 31.5m), RateSource = "某銀行" };
+        Assert.Empty(Check(sale));
+
+        AssertError("31,532 元", sale with { Foreign = new ForeignAmount(Currency.Usd, 1_000, 31.532m) });
+        AssertError("匯率來源", sale with { RateSource = "" });
+        AssertError("匯率來源", sale with { RateSource = new string('字', 101) });
+        AssertError("2 位小數", sale with { Foreign = new ForeignAmount(Currency.Usd, 1_000.001m, 31.5m) });
+        AssertError("必須大於 0", sale with { Foreign = new ForeignAmount(Currency.Usd, 0, 31.5m) });
+        AssertError("匯率必須", sale with { Foreign = new ForeignAmount(Currency.Usd, 1_000, 31.123456789m) });
+        AssertError("匯率必須", sale with { Foreign = new ForeignAmount(Currency.Usd, 1_000, 1_000_001) });
+        AssertError("單張的銷項", sale with { Foreign = new ForeignAmount(Currency.Twd, 31_500, 1) });
+        foreach (var type in new[] { DocumentType.PurchaseElectronic, DocumentType.SalesAllowance })
+        {
+            AssertError("單張的銷項", Documents.Of(type, amount: 30_000) with { Foreign = sale.Foreign, RateSource = "某銀行" });
+        }
+    }
+
     private static TaxDocument Purchase => Documents.Of(DocumentType.PurchaseElectronic);
 
     private static IReadOnlyList<DocumentProblem> Check(TaxDocument document) => DocumentRules.Check(document, Documents.Company, Today);

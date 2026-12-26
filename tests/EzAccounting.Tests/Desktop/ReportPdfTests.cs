@@ -39,7 +39,7 @@ public sealed partial class ReportPdfTests
     [Fact]
     public void 沒有任何資料時仍有一頁() => Assert.Single(MediaBox().Matches(Write("空白", Sample([]))));
 
-    /// <summary>金額位數最多時，五種報表都不會失敗。</summary>
+    /// <summary>金額位數最多時，每種報表都不會失敗。</summary>
     [Fact]
     public void 金額很大時縮小字型()
     {
@@ -54,6 +54,26 @@ public sealed partial class ReportPdfTests
         Assert.Single(MediaBox().Matches(Write("大金額", report)));
 
         static ReportColumn Amount(string name) => new(name, ReportColumnKind.Amount);
+    }
+
+    /// <summary>金額欄很多時依內容決定寬度；資料再多，標題也不可以比欄位寬。</summary>
+    [Fact]
+    public void 欄位很多時標題不會重疊()
+    {
+        string[] names = ["原幣增減", "新臺幣增減", "原幣餘額", "新臺幣餘額", "兌換損益"];
+        var report = Sample([]) with
+        {
+            Columns = [new("日期", ReportColumnKind.Code), new("摘要", ReportColumnKind.Text), .. names.Select(name => new ReportColumn(name, ReportColumnKind.Amount))],
+            Rows = [.. Enumerable.Range(0, 60).Select(index => new ReportRow(ReportRowStyle.Normal,
+                [new("2026-01-01"), new("換匯"), .. names.Select((_, column) => new ReportCell(Report.Format(100_000 + (index * 7) + column), 1))]))],
+        };
+
+        using var fonts = new ReportPdf.FontSet();
+        var (size, widths) = ReportPdf.Columns(report, fonts);
+
+        Assert.True(size >= 8, $"字型只有 {size}");
+        Assert.All(report.Columns.Index(), item => Assert.True(fonts.Measure(item.Item.Name, size, true) < widths[item.Index], $"{item.Item.Name} 比欄位寬"));
+        Write("欄位很多", report);
     }
 
     private static string Write(string name, Report report)

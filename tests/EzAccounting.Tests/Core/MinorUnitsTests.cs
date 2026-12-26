@@ -44,7 +44,7 @@ public class MinorUnitsTests
     }
 
     [Theory]
-    [InlineData("GBP")]
+    [InlineData("XXX")]
     [InlineData("twd")]
     [InlineData("")]
     public void 拒絕不支援的幣別(string code) => Assert.Throws<ArgumentException>(() => Currency.FromCode(code));

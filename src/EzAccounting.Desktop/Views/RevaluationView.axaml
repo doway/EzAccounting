@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
+             x:Class="EzAccounting.Desktop.RevaluationView"
+             x:DataType="local:RevaluationViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="title" Text="外幣年底評價" />
+    <TextBlock Classes="label" TextWrapping="Wrap"
+               Text="依 12 月 31 日的匯率調整外幣的新臺幣帳面，次年 1 月 1 日自動迴轉。差額是未實現兌換損益，不影響之後的成本，也和實際收付的兌換損益分開列示。" />
+    <StackPanel Classes="field">
+      <TextBlock Text="年度" />
+      <ComboBox Name="RevaluationYearBox" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}" />
+    </StackPanel>
+    <Border Classes="card error" IsVisible="{Binding !IsReady}">
+      <SelectableTextBlock Name="RevaluationProblem" Text="{Binding Problem}" />
+    </Border>
+    <TextBlock TextWrapping="Wrap" IsVisible="{Binding IsRepeated}" Text="這一年已經評價過，這次只會記錄差額。之前排除的憑證要再取消勾選一次。" />
+    <StackPanel>
+      <TextBlock Text="年底的外幣" />
+      <TextBlock Classes="label" FontSize="12" TextWrapping="Wrap" Text="沒有經過 PayPal 就收款的憑證，請取消勾選。" />
+      <ItemsControl Name="RevaluationItems" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="local:RevaluationItemViewModel">
+            <CheckBox IsChecked="{Binding IsIncluded}" IsEnabled="{Binding CanExclude}">
+              <StackPanel>
+                <TextBlock Text="{Binding Item.Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" FontSize="12" Text="{Binding Amounts}" TextWrapping="Wrap" />
+              </StackPanel>
+            </CheckBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <ItemsControl Name="RevaluationRates" ItemsSource="{Binding Rates}" IsVisible="{Binding IsReady}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="local:RevaluationRateViewModel">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,0,0,10">
+            <StackPanel Classes="field">
+              <TextBlock Text="{Binding RateLabel}" TextWrapping="Wrap" />
+              <TextBox Name="RevaluationRateBox" Text="{Binding Rate}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Classes="field">
+              <TextBlock Text="匯率來源" />
+              <TextBox Name="RevaluationSourceBox" Text="{Binding Source}" MaxLength="100" />
+            </StackPanel>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <SelectableTextBlock Name="RevaluationText" Text="{Binding PreviewText}" />
+    <local:LinesView Name="RevaluationPreview" Lines="{Binding Preview}" IsVisible="{Binding Preview.Count}" />
+  </StackPanel>
+</UserControl>

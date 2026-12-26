@@ -5,6 +5,11 @@ public static class ExchangeRate
 {
     private const decimal Scale = 100_000_000m;
 
+    private const decimal MaxInput = 1_000_000m;
+
+    /// <summary>使用者輸入的匯率是否合理。上限比可以存放的範圍小，超過一定是填錯，換算時也可能溢位。</summary>
+    public static bool IsValid(decimal rate) => rate is > 0 and <= MaxInput && decimal.Round(rate, 8) == rate;
+
     public static long ToStored(decimal rate)
     {
         var scaled = rate * Scale;

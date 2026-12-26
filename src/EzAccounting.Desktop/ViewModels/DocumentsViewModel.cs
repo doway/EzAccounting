@@ -39,7 +39,7 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
     public partial DocumentRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(IsPosted), nameof(IsFiled), nameof(WarningText))]
+    [NotifyPropertyChangedFor(nameof(IsDetailVisible), nameof(IsSummaryVisible), nameof(CanEdit), nameof(CanPost), nameof(CanRemove), nameof(CanReopen), nameof(IsPaid), nameof(IsPosted), nameof(IsFiled), nameof(WarningText))]
     public partial DocumentDetail? Detail { get; private set; }
 
     [ObservableProperty]
@@ -70,7 +70,10 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
 
     public bool CanRemove => Detail is { IsRemoved: false, IsPosted: false, IsFiled: false };
 
-    public bool CanReopen => Detail is { IsPosted: true, IsFiled: false };
+    public bool CanReopen => Detail is { IsPosted: true, IsFiled: false, IsPaid: false };
+
+    /// <summary>要先取消收款才能更正。</summary>
+    public bool IsPaid => Detail is { IsPaid: true, IsFiled: false };
 
     public bool IsPosted => Detail is { IsPosted: true };
 
@@ -108,6 +111,11 @@ public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewMo
         Refresh();
         SelectedPeriod = Periods.FirstOrDefault(choice => choice.Code == period) ?? AllPeriods;
     }
+
+    /// <summary>用準備好的內容新增憑證。</summary>
+    /// <exception cref="UserErrorException">正在輸入或預覽另一張憑證。</exception>
+    public void NewFrom(DocumentInput input) =>
+        Editor = IsIdle ? new DocumentEditorViewModel(workspace, template: input) : throw new UserErrorException("憑證頁還有沒存檔的內容。請先到憑證頁存檔或取消，再新增憑證。");
 
     /// <summary>讀取檔案並顯示預覽。</summary>
     public void PreviewImport(string path) => Try(() => Import = new ImportViewModel(workspace.Documents.PreviewImport(path)));

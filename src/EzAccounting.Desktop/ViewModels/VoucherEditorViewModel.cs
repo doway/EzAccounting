@@ -9,7 +9,10 @@ namespace EzAccounting.Desktop;
 public sealed record EntryModeOption(EntryMode Mode, string Name);
 
 /// <summary>預覽用的一筆分錄。</summary>
-public sealed record LineDisplay(string AccountName, string Debit, string Credit, string Memo);
+public sealed record LineDisplay(string AccountName, string Debit, string Credit, string Memo)
+{
+    public static LineDisplay Of(VoucherLineView line) => new(line.AccountName, InputText.OrBlank(line.Debit), InputText.OrBlank(line.Credit), line.Memo);
+}
 
 /// <summary>自行輸入分錄時的一列。</summary>
 public sealed partial class LineEditor : ObservableObject

@@ -8,7 +8,15 @@ public sealed record Currency
     public static readonly Currency Eur = new("EUR", 2);
     public static readonly Currency Jpy = new("JPY", 0);
 
-    public static readonly IReadOnlyList<Currency> All = [Twd, Usd, Eur, Jpy];
+    /// <summary>常用的在前，其餘是 PayPal 可能出現的幣別，依代碼排列。</summary>
+    public static readonly IReadOnlyList<Currency> All =
+    [
+        Twd, Usd, Eur, Jpy,
+        .. new[]
+        {
+            "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "GBP", "HKD", "HUF", "ILS", "MXN", "MYR", "NOK", "NZD", "PHP", "PLN", "SEK", "SGD", "THB",
+        }.Select(code => new Currency(code, 2)),
+    ];
 
     private Currency(string code, int decimalPlaces)
     {

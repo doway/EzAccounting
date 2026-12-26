@@ -49,6 +49,78 @@ public sealed class DocumentStoreTests : IDisposable
     }
 
     [Fact]
+    public void 外幣金額存取後相同而且過帳後不能改()
+    {
+        var foreign = Foreign("AB00000001");
+        var id = Add(foreign);
+        Assert.Equal((foreign.Foreign, foreign.RateSource), (Store.Get(id).Document.Foreign, Store.Get(id).Document.RateSource));
+
+        // 草稿可以改成新臺幣，再改回來
+        Store.Update(id, Entry(foreign with { Foreign = null, RateSource = "" }));
+        Assert.Null(Store.Get(id).Document.Foreign);
+        Store.Update(id, Entry(foreign));
+        Store.PostDrafts([id]);
+
+        var rate = foreign.Foreign!;
+        Assert.All(
+            [foreign with { RateSource = "其他" }, foreign with { Foreign = rate with { Rate = 31.50001m } }, foreign with { Foreign = rate with { Amount = 999 } },
+                foreign with { Foreign = rate with { Currency = Currency.Eur } }, foreign with { Foreign = null, RateSource = "" }],
+            changed => AssertRejected(AccountingError.DocumentPosted, () => Store.Update(id, Entry(changed))));
+        Store.Update(id, Entry(foreign with { Description = "補充" }));
+    }
+
+    [Theory]
+    [InlineData("currency = 'USD'")]
+    [InlineData("currency = 'USD', foreign_amount = 100, exchange_rate_e8 = 1")]
+    [InlineData("currency = 'USD', foreign_amount = 0, exchange_rate_e8 = 1, exchange_rate_source = 'x'")]
+    [InlineData("currency = 'USD', foreign_amount = 1, exchange_rate_e8 = 1, exchange_rate_source = ''")]
+    [InlineData("exchange_rate_source = 'x'")]
+    public void 外幣的四個欄位必須同時填寫(string set)
+    {
+        Add(Purchase("AB00000001"));
+        using var connection = _book.OpenRaw();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"UPDATE tax_document SET {set}";
+
+        Assert.Equal(19, Assert.Throws<SqliteException>(() => command.ExecuteNonQuery()).SqliteErrorCode);
+    }
+
+    [Fact]
+    public void 已收款的憑證不能重複收款也不能沖銷()
+    {
+        var (first, second) = (Add(Foreign("AB00000001")), Add(Foreign("AB00000002")));
+        Store.PostDrafts([first, second]);
+        var paypal = _book.Ledger.PayPal;
+        paypal.Import([.. new[] { "T1", "T2" }.Select(code => new PayPalTransaction
+        {
+            Code = code, Currency = Currency.Usd, Gross = 1_000, Fee = -30, OccurredAt = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero), Kind = PayPalKind.Receipt,
+        })]);
+        var transactions = paypal.List();
+        Receive(transactions[0], first);
+
+        Assert.Equal((true, false), (Store.Get(first).IsPaid, Store.Get(second).IsPaid));
+        Assert.Equal(first, paypal.List()[0].DocumentId);
+        AssertRejected(AccountingError.DocumentPaid, () => Receive(transactions[1], first));
+        AssertRejected(AccountingError.DocumentPaid, () => _book.Ledger.Vouchers.Reverse(Store.Get(first).VoucherId!.Value, Today, "沖銷"));
+        AssertRejected(AccountingError.DocumentPaid, () => Store.Reopen(first, Today, "沖銷", null));
+
+        // 取消收款後才能更正
+        _book.Ledger.Vouchers.Reverse(paypal.List()[0].VoucherId!.Value, Today, "取消收款");
+        Assert.False(Store.Get(first).IsPaid);
+        Store.Reopen(first, Today, "沖銷", null);
+        Receive(transactions[1], second);
+        Assert.True(Store.Get(second).IsPaid);
+
+        void Receive(StoredPayPalTransaction item, Ulid document) => paypal.Post([item.Id], document, sources => new VoucherContent(
+            VoucherKind.PayPal, Today, "收款",
+            ExchangePosting.Receipt(
+                item.Transaction, _book.Account("1113"), sources.Document!.Document.Total, sources.Document.Document.Foreign, new RateInput(32, "x"),
+                new ExchangeAccounts(
+                    sources.AccountOf(AccountRole.PayPal(Currency.Usd)).Id, sources.AccountOf(AccountRole.FeeExpense).Id,
+                    sources.AccountOf(AccountRole.ExchangeGain).Id, sources.AccountOf(AccountRole.ExchangeLoss).Id))));
+    }
+
+    [Fact]
     public void 依申報期別列出()
     {
         Add(Purchase("AB00000001"));
@@ -330,8 +402,8 @@ public sealed class DocumentStoreTests : IDisposable
     [InlineData("UPDATE tax_document SET source = 'x' WHERE id = $draft")]
     [InlineData("UPDATE tax_document SET id = $new WHERE id = $draft")]
     [InlineData("UPDATE tax_document SET amount = 150 WHERE id = $draft")] // 不是整數元
-    [InlineData("INSERT OR REPLACE INTO tax_document SELECT id, '35', number, number_end, document_month, issued_on, filing_period, counterpart_tax_id, counterpart_name, 100, 0, treatment, customs, is_fixed_asset, non_deductible_reason, description, account_id, settlement_account_id, source, created_at_utc, NULL FROM tax_document WHERE id = $document")]
-    [InlineData("INSERT OR REPLACE INTO tax_document SELECT $new, type, number, number_end, document_month, issued_on, filing_period, counterpart_tax_id, counterpart_name, 100, 0, treatment, customs, is_fixed_asset, non_deductible_reason, description, account_id, settlement_account_id, source, created_at_utc, NULL FROM tax_document WHERE id = $document")]
+    [InlineData("INSERT OR REPLACE INTO tax_document SELECT id, '35', number, number_end, document_month, issued_on, filing_period, counterpart_tax_id, counterpart_name, 100, 0, treatment, customs, is_fixed_asset, non_deductible_reason, description, account_id, settlement_account_id, source, created_at_utc, NULL, NULL, NULL, NULL, NULL FROM tax_document WHERE id = $document")]
+    [InlineData("INSERT OR REPLACE INTO tax_document SELECT $new, type, number, number_end, document_month, issued_on, filing_period, counterpart_tax_id, counterpart_name, 100, 0, treatment, customs, is_fixed_asset, non_deductible_reason, description, account_id, settlement_account_id, source, created_at_utc, NULL, NULL, NULL, NULL, NULL FROM tax_document WHERE id = $document")]
     [InlineData("UPDATE OR REPLACE tax_document SET number = 'AB00000001' WHERE id = $draft")]
     [InlineData("DELETE FROM document_voucher WHERE document_id = $document")]
     [InlineData("UPDATE document_voucher SET document_id = $draft WHERE document_id = $document")]
@@ -374,6 +446,12 @@ public sealed class DocumentStoreTests : IDisposable
     private static TaxDocument Purchase(string number) => Documents.Of(DocumentType.PurchaseElectronic, number: number) with
     {
         Month = new AccountingMonth(2026, 2), IssuedOn = new DateOnly(2026, 2, 10), FilingPeriod = new AccountingMonth(2026, 2),
+    };
+
+    /// <summary>USD 1,000 × 31.5。</summary>
+    private static TaxDocument Foreign(string number) => Purchase(number) with
+    {
+        Type = DocumentType.SalesElectronic, Amount = 30_000, Tax = 1_500, Foreign = new ForeignAmount(Currency.Usd, 1_000, 31.5m), RateSource = "某銀行即期買入",
     };
 
     /// <summary>分錄規則在稅務模組測試，這裡只需要平衡的傳票。</summary>

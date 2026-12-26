@@ -68,6 +68,9 @@
               </ContentControl>
             </StackPanel>
 
+            <TextBlock Name="PayPalVoucherText" Classes="label" TextWrapping="Wrap" IsVisible="{Binding Detail.IsFromPayPal, FallbackValue=False}"
+                       Text="這張傳票由 PayPal 交易產生。要更正時，請到「PayPal」頁選擇那筆交易，再按「取消入帳」。" />
+
             <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanPost}">
               <Button Name="PostButton" Classes="accent" Content="過帳" Command="{Binding PostCommand}" />
               <Button Name="EditButton" Content="修改" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />

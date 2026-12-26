@@ -10,11 +10,11 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 ## 目前狀態
 
-已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）與財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV），以及備份與還原（#9：單一檔案、加密、自動備份、還原與復原），下一步見 PRD 的子 issue。
+已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）、財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV）、備份與還原（#9：單一檔案、加密、自動備份、還原與復原），以及國外收入的第一階段（#10：PayPal 匯入與入帳、外幣憑證、年底評價、兌換損益計算表）。#10 的零稅率申報還沒開始，缺少的資訊見 `specs/008-foreign-income/handoff.md`。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
-- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
+- **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；外幣成本、匯率與兌換損益見 `specs/008-foreign-income/research.md`；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
 
 ## 常用指令
@@ -57,7 +57,9 @@ flowchart TD
 - **申報後的鎖定**：標示已申報會在同一個交易內建立結轉傳票，並由 `0004_vat_return.sql` 的觸發器鎖住該期憑證與傳票，只有從最近一期開始取消才能更正。晚收到的進項改到下一期申報。
 - **待辦與引導**：期限在 `TaxCalendar`，待辦與 8 個步驟的狀態在 `TaskService`。能由資料判斷的步驟不另外記錄，`task_step` 只存使用者標示的步驟。引導文字要寫明哪些步驟沒有實測過。
 - **提醒**：通知清單由 `ReminderPlan` 計算，`ReminderViewModel` 在開啟程式與 `Workspace.TasksChanged` 時全部重排；會影響期限或完成狀態的新操作都要觸發這個事件。使用 `EZACCOUNTING_DATA_DIR` 時不可呼叫系統通知，否則會取代正式資料的提醒。
-- **財務報表**：加總在 `ReportStore`，組成報表在 `FinancialStatements`，五種報表都由 `ReportService` 轉成同一種表格 `Report`，畫面、`ReportFile.Csv` 與 `ReportPdf` 共用，新增欄位時不可只改其中一種。沒有年底結帳分錄：`CloseEarlierYears` 把以前年度的損益併入累積盈虧，因此期間限制在同一年。規則見 `specs/006-financial-reports/research.md`。
+- **財務報表**：加總在 `ReportStore`，組成報表在 `FinancialStatements`，六種報表都由 `ReportService` 轉成同一種表格 `Report`，畫面、`ReportFile.Csv` 與 `ReportPdf` 共用，新增欄位時不可只改其中一種。沒有年底結帳分錄：`CloseEarlierYears` 把以前年度的損益併入累積盈虧，因此期間限制在同一年。規則見 `specs/006-financial-reports/research.md`。
+- **外幣與 PayPal**：明細的解析在 `PayPalFile`（只接受英文版，日期順序與時區不明時由使用者選擇，不可猜測），流程在 `PayPalService`，成本與分錄在 `ExchangePosting`，`PayPalStore` 在過帳的同一個交易內讀取餘額並計算。PayPal 科目只能由這裡入帳，傳票與憑證頁都不列出；取消只能從最近一筆開始，移動平均成本才能重算。客戶付款一定要對應銷項憑證，還有沒處理的收款時不能產生申報檔，否則會漏報銷售額。
+- **年底評價**：在 `RevaluationService`，12 月 31 日過帳並在次年 1 月 1 日迴轉，用獨立的未實現科目，不影響成本；兌換損益計算表把已實現與未實現分開列示。
 - **備份與還原**：備份檔的寫出與核對在 `BackupArchive`，取代資料庫在 `DatabaseRestore`，設定、排程與清理在 `BackupService`（由 `StartupService` 持有，啟動失敗時也能使用）。還原一律先在暫存資料夾核對、升級並確認有公司資料，再整份取代；取代前保留目前的資料庫。`ZipArchive` 不檢查 CRC，讀出的內容都要核對指紋。新增存放資料的檔案或資料夾時，要一併放進備份。格式見 `specs/007-backup-restore/data-model.md`。
 - **PDF 字型**：只用蘋方（Windows 用微軟正黑體）。黑體、宋體會嵌入整套字型，檔案達數十 MB。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。

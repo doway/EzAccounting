@@ -15,6 +15,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new HomeViewModel(workspace, reminders, backups, Open, OpenReport, () => SelectedPage = Pages!.OfType<BackupViewModel>().Single()),
             new VouchersViewModel(workspace),
             new DocumentsViewModel(workspace),
+            new PayPalViewModel(workspace, OpenVoucher, NewDocument),
             new VatReturnViewModel(workspace),
             new ReportsViewModel(workspace, OpenVoucher),
             new AccountsViewModel(workspace),
@@ -84,6 +85,14 @@ public sealed partial class ShellViewModel : ObservableObject
         var vouchers = Pages.OfType<VouchersViewModel>().Single();
         vouchers.ShowVoucher(id);
         SelectedPage = vouchers;
+    }
+
+    /// <summary>由 PayPal 收款新增憑證。憑證頁有沒存檔的內容時會失敗，並留在 PayPal 頁。</summary>
+    private void NewDocument(DocumentInput input)
+    {
+        var documents = Pages.OfType<DocumentsViewModel>().Single();
+        documents.NewFrom(input);
+        SelectedPage = documents;
     }
 
     partial void OnSelectedPageChanged(PageViewModel value)

@@ -71,6 +71,8 @@
             </WrapPanel>
             <TextBlock Name="FiledText" Classes="label" TextWrapping="Wrap" IsVisible="{Binding IsFiled}"
                        Text="這一期的營業稅已經申報，憑證不能變動。科目分錯時請另外新增傳票調整；金額有錯時，到「營業稅」頁取消申報紀錄後再更正。" />
+            <TextBlock Name="PaidText" Classes="label" TextWrapping="Wrap" IsVisible="{Binding IsPaid}"
+                       Text="這張憑證已經對應到 PayPal 收款。要更正時，請先到「PayPal」頁選擇那筆收款，按「取消入帳」。" />
             <Border Classes="card" Padding="12" IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}">
               <SelectableTextBlock Name="DocumentWarnings" Text="{Binding WarningText}" />
             </Border>

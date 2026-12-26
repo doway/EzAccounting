@@ -15,6 +15,7 @@ public sealed class Ledger
         Returns = new VatReturnStore(database);
         TaskSteps = new TaskStepStore(database);
         Reports = new ReportStore(database);
+        PayPal = new PayPalStore(database);
     }
 
     public CompanyStore Company { get; }
@@ -34,4 +35,6 @@ public sealed class Ledger
     public TaskStepStore TaskSteps { get; }
 
     public ReportStore Reports { get; }
+
+    public PayPalStore PayPal { get; }
 }

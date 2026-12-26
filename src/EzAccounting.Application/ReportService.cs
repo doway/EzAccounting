@@ -12,6 +12,7 @@ public enum ReportKind
     TrialBalance,
     GeneralLedger,
     Journal,
+    ExchangeGainLoss,
 }
 
 public enum ReportComparison
@@ -57,7 +58,7 @@ public sealed record ReportLink(ReportRequest? Report, string? VoucherId);
 
 public sealed record ReportRow(ReportRowStyle Style, IReadOnlyList<ReportCell> Cells, ReportLink? Link = null);
 
-/// <summary>五種報表共用的表格。畫面、PDF 與 CSV 都由它產生，內容才會相同。</summary>
+/// <summary>六種報表共用的表格。畫面、PDF 與 CSV 都由它產生，內容才會相同。</summary>
 /// <param name="FileName">匯出時建議的檔名，不含副檔名。</param>
 /// <param name="Imbalance">借貸不相等或不平衡的說明；正常時為 null。</param>
 public sealed record Report(
@@ -101,6 +102,7 @@ public sealed class ReportService
         [ReportKind.TrialBalance] = "試算表",
         [ReportKind.GeneralLedger] = "總分類帳",
         [ReportKind.Journal] = "日記帳",
+        [ReportKind.ExchangeGainLoss] = "兌換損益計算表",
     };
 
     private DateOnly Today => TaiwanDate.Today(_timeProvider);
@@ -147,6 +149,7 @@ public sealed class ReportService
             ReportKind.TrialBalance => TrialBalance(request, range),
             ReportKind.GeneralLedger => GeneralLedger(request, range),
             ReportKind.Journal => Journal(range),
+            ReportKind.ExchangeGainLoss => ExchangeGainLoss(range),
             _ => throw new ArgumentOutOfRangeException(nameof(request)),
         };
         return new Report(
@@ -239,6 +242,12 @@ public sealed class ReportService
         if (isCumulative)
         {
             notes.Add("損益每年從 0 開始計算，以前年度的損益自動併入累積盈虧，不需要輸入年底結帳分錄。");
+        }
+
+        if (request.Kind == ReportKind.ExchangeGainLoss)
+        {
+            notes.Add("成本採移動平均。新臺幣餘額不含年底評價，因為評價在次年 1 月 1 日迴轉，不影響成本。");
+            notes.Add("未實現兌換損益只來自年底評價。申報營利事業所得稅時，兌換損益以實際發生的為準（查核準則第 29、98 條）。");
         }
 
         return notes;
@@ -378,6 +387,75 @@ public sealed class ReportService
         var (debit, credit) = (entries.Sum(entry => entry.Debit), entries.Sum(entry => entry.Credit));
         rows.Add(new ReportRow(ReportRowStyle.Total, [new(""), new(""), new("合計"), Money(debit), Money(credit)]));
         return ([Code("日期"), Code("傳票"), new("科目與摘要", ReportColumnKind.Text), Amount("借方"), Amount("貸方")], rows, Unequal("借方和貸方", debit - credit));
+    }
+
+    /// <summary>每個外幣科目一段，列出成本的計算過程；最後是沒有經過 PayPal 的兌換損益，以及未實現的部分。</summary>
+    private (IReadOnlyList<ReportColumn> Columns, IReadOnlyList<ReportRow> Rows, string? Imbalance) ExchangeGainLoss(DateRange range)
+    {
+        var entries = _ledger.Reports.ExchangeEntries(range.To);
+        var realized = Gains(AccountRole.ExchangeGain, AccountRole.ExchangeLoss);
+        var unrealized = Gains(AccountRole.UnrealizedExchangeGain, AccountRole.UnrealizedExchangeLoss);
+        var movements = entries.Where(entry => entry.Currency is not null).GroupBy(entry => (entry.VoucherId, entry.Account.Id))
+            .Select(group => (First: group.First(), Foreign: group.Sum(entry => entry.Foreign), Amount: group.Sum(entry => entry.Amount))).ToList();
+
+        // 兩種外幣互換時，損益屬於換出的那一種
+        var owners = movements.GroupBy(item => item.First.VoucherId).ToDictionary(group => group.Key, group => group.MinBy(item => item.Foreign > 0).First.Account.Id);
+        var rows = new List<ReportRow>();
+        foreach (var account in movements.GroupBy(item => item.First.Account.Id).OrderBy(group => group.First().First.Account.Code, StringComparer.Ordinal))
+        {
+            var earlier = account.Where(item => item.First.Date < range.From).ToList();
+            var (foreign, amount) = (earlier.Sum(item => item.Foreign), earlier.Sum(item => item.Amount));
+            var current = account.Where(item => item.First.Date >= range.From).ToList();
+            if (current.Count == 0 && foreign == 0)
+            {
+                continue;
+            }
+
+            rows.Add(Title(Display(account.First().First.Account)));
+            rows.Add(new ReportRow(ReportRowStyle.Normal, [new(""), new(""), new("期初餘額"), new(""), new(""), Money(foreign), Money(amount), new("")]));
+            foreach (var item in current)
+            {
+                (foreign, amount) = (foreign + item.Foreign, amount + item.Amount);
+                var gain = owners[item.First.VoucherId] == item.First.Account.Id ? realized.GetValueOrDefault(item.First.VoucherId).Gain : 0;
+                rows.Add(Entry(item.First, Money(item.Foreign), Money(item.Amount), Money(foreign), Money(amount), gain));
+            }
+        }
+
+        var others = realized.Values.Where(item => !owners.ContainsKey(item.First.VoucherId)).ToList();
+        if (others.Count > 0)
+        {
+            rows.Add(Title("沒有經過 PayPal 的兌換損益"));
+            rows.AddRange(others.Select(item => Entry(item.First, new(""), new(""), new(""), new(""), item.Gain)));
+        }
+
+        rows.Add(Sum(ReportRowStyle.Total, "已實現兌換損益合計（利益減損失）", realized.Values.Sum(item => item.Gain)));
+        if (unrealized.Count > 0)
+        {
+            rows.Add(Title("未實現兌換損益（年底評價與迴轉，不計入上面的合計）"));
+            rows.AddRange(unrealized.Values.Select(item => Entry(item.First, new(""), new(""), new(""), new(""), item.Gain)));
+            rows.Add(Sum(ReportRowStyle.Subtotal, "未實現兌換損益合計", unrealized.Values.Sum(item => item.Gain)));
+        }
+
+        return (
+            [
+                Code("日期"), Code("傳票"), new("摘要", ReportColumnKind.Text), Amount("原幣增減"), Amount("新臺幣增減"), Amount("原幣餘額"), Amount("新臺幣餘額"),
+                Amount("兌換損益"),
+            ],
+            rows, null);
+
+        // 期間內每張傳票的兌換損益，依傳票順序
+        Dictionary<Ulid, (ExchangeEntry First, decimal Gain)> Gains(string gain, string loss) => entries
+            .Where(entry => entry.Date >= range.From && (entry.Account.Role == gain || entry.Account.Role == loss)).GroupBy(entry => entry.VoucherId)
+            .ToDictionary(group => group.Key, group => (group.First(), -group.Sum(entry => entry.Amount)));
+
+        static ReportRow Title(string name) => new(ReportRowStyle.Heading, [new(""), new(""), new(name), .. Enumerable.Repeat(new ReportCell(""), 5)]);
+
+        static ReportRow Sum(ReportRowStyle style, string name, decimal gain) =>
+            new(style, [new(""), new(""), new(name), .. Enumerable.Repeat(new ReportCell(""), 4), Money(gain)]);
+
+        static ReportRow Entry(ExchangeEntry entry, ReportCell foreign, ReportCell amount, ReportCell foreignBalance, ReportCell balance, decimal gain) => new(
+            ReportRowStyle.Normal, [new($"{entry.Date:yyyy-MM-dd}"), new(entry.Number.ToString()), new(entry.Description), foreign, amount, foreignBalance, balance, OrBlank(gain)],
+            new ReportLink(null, entry.VoucherId.ToString()));
     }
 
     private static List<ReportRow> Section(

@@ -197,7 +197,8 @@ public sealed class VoucherStore
     private static VoucherNumber? ReadNumber(SqliteDataReader reader, int column) =>
         reader.IsDBNull(column) ? null : new VoucherNumber(reader.GetInt32(column), reader.GetInt32(column + 1));
 
-    private static ForeignAmount? ReadForeign(SqliteDataReader reader, int column)
+    /// <summary>依幣別、原幣金額、匯率的順序讀取 3 欄。</summary>
+    internal static ForeignAmount? ReadForeign(SqliteDataReader reader, int column)
     {
         if (reader.IsDBNull(column))
         {

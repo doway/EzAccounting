@@ -190,6 +190,7 @@ public sealed class BackupStoreTests : IDisposable
     [InlineData("0.2.0")]
     [InlineData("0.3.0")]
     [InlineData("0.4.0")]
+    [InlineData("0.7.0")]
     public void 舊版自動產生的資料庫備份可以還原(string version)
     {
         var source = Path.Combine(RepositoryFiles.Root, "tests/EzAccounting.Tests/Data", $"ezaccounting-{version}.db");

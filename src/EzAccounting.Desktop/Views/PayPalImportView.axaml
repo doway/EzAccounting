@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop" xmlns:app="using:EzAccounting.Application"
+             x:Class="EzAccounting.Desktop.PayPalImportView"
+             x:DataType="local:PayPalImportViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Classes="title" Text="匯入預覽" />
+    <TextBlock Text="{Binding Preview.FileName}" TextTrimming="CharacterEllipsis" />
+    <StackPanel Classes="field" IsVisible="{Binding HasDateOrder}">
+      <TextBlock Text="檔案的日期順序" />
+      <ComboBox Name="DateOrderBox" ItemsSource="{x:Static local:PayPalImportViewModel.DateOrders}" SelectedItem="{Binding DateOrder}" DisplayMemberBinding="{Binding Name}"
+                PlaceholderText="請選擇" />
+    </StackPanel>
+    <StackPanel Classes="field" IsVisible="{Binding HasTimeZone}">
+      <TextBlock Text="{Binding TimeZoneLabel}" TextWrapping="Wrap" />
+      <ComboBox Name="TimeZoneBox" ItemsSource="{x:Static local:PayPalImportViewModel.TimeZones}" SelectedItem="{Binding TimeZone}" DisplayMemberBinding="{Binding Name}"
+                PlaceholderText="請選擇" />
+    </StackPanel>
+    <Border Classes="card error" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <SelectableTextBlock Name="PayPalImportError" Text="{Binding Error}" />
+    </Border>
+    <SelectableTextBlock Name="PayPalImportSummary" Text="{Binding Summary}" />
+    <TextBlock Classes="label" Text="{Binding NoteText}" TextWrapping="Wrap" IsVisible="{Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <ListBox Name="PayPalImportRows" ItemsSource="{Binding Preview.Rows}" MaxHeight="360" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="app:PayPalImportRow">
+          <StackPanel>
+            <TextBlock FontWeight="SemiBold">
+              <Run Text="{Binding LineNumber, StringFormat='第 {0} 列'}" /><Run Text="{Binding StatusName, StringFormat='　{0}'}" /><Run Text="{Binding KindName, StringFormat='　{0}'}" />
+            </TextBlock>
+            <TextBlock Text="{Binding Counterpart}" TextWrapping="Wrap" IsVisible="{Binding Counterpart.Length}" />
+            <TextBlock Classes="label" Text="{Binding TypeName}" TextWrapping="Wrap" IsVisible="{Binding TypeName.Length}" />
+            <TextBlock Text="{Binding Amounts}" TextWrapping="Wrap" />
+            <TextBlock Classes="label" FontSize="12" Text="{Binding TimeText}" />
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message.Length}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>

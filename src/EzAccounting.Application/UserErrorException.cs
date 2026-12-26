@@ -97,6 +97,16 @@ public sealed class UserErrorException(string message, Exception? inner = null) 
         AccountingError.ReturnNotLatest => "只能取消最近一期的申報紀錄。請從最近一期開始，依序往前取消。",
         AccountingError.ReturnNotNext => "必須依期別順序申報，請先完成前一期。",
         AccountingError.ReturnOutdated => "產生申報檔之後，憑證或公司資料又有變動。請重新產生並在官方軟體重新上傳，再標示已申報。",
+        AccountingError.DocumentPaid => "這張憑證已經對應到 PayPal 收款。請先到「PayPal」頁選擇那筆收款，按「取消入帳」，再更正憑證。",
+        AccountingError.DocumentNotPosted => "這張憑證還沒有過帳。請先到「憑證」頁過帳，再對應收款。",
+        AccountingError.ExchangeInsufficient =>
+            $"帳上的原幣只有 {detail}，不夠支出。請先處理更早的收款或換匯；如果 PayPal 餘額真的是負數，目前還不支援。",
+        AccountingError.PayPalTransactionExists => "這些 PayPal 交易已經匯入過了，請重新選擇檔案。",
+        AccountingError.PayPalTransactionLocked => "已經入帳過的 PayPal 交易不能修改或移除。",
+        AccountingError.PayPalPosted => "這筆 PayPal 交易已經處理過了，請重新整理。",
+        AccountingError.PayPalNotLatest => "同一個幣別還有更晚的 PayPal 交易已經過帳。請從最近一筆開始依序取消，平均成本才會正確。",
+        AccountingError.PayPalDateOrder => "日期不能早於同一個幣別最後一張 PayPal 傳票（包含沖銷傳票）的日期，請選擇較晚的日期。",
+        AccountingError.PayPalAccountLocked => "PayPal 科目只能由「PayPal」頁入帳，不能用在一般傳票或憑證。",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }

@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using EzAccounting.Application;
 using EzAccounting.Data;
 using EzAccounting.Desktop;
+using EzAccounting.Tests.Application;
 using EzAccounting.Tests.Rules;
 using EzAccounting.Tests.Tax;
 using Microsoft.Data.Sqlite;
@@ -12,7 +14,8 @@ namespace EzAccounting.Tests.Desktop;
 /// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料：
 /// 0.2.0 是資本 100,000、4 張已過帳的支出（其中 1 張已沖銷）、1 張草稿；
 /// 0.3.0 是資本 100,000、3 張已過帳的憑證（含固定資產 60,000）、1 張草稿、1 張已移除；
-/// 0.4.0 是 2026-07-01 開始記帳，7–8 月已申報（退稅 3,000），9–10 月已產生申報檔並有 1 個附件，2026-07 已關帳。
+/// 0.4.0 是 2026-07-01 開始記帳，7–8 月已申報（退稅 3,000），9–10 月已產生申報檔並有 1 個附件，2026-07 已關帳；
+/// 0.7.0 是把 0.4.0 升級後，附上 7–8 月的收執聯、9–10 月標示已申報，12 月有 1 張已過帳的支出與 1 張草稿。
 /// 前兩個的 2026-01 都已關帳。
 /// </summary>
 public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
@@ -88,6 +91,37 @@ public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
         // 舊的憑證附件仍屬於原來的憑證
         var documents = OpenWorkspace().Documents;
         Assert.Equal("invoice.pdf", Assert.Single(documents.List("2026-10"), item => item.AttachmentCount > 0) is { } item ? documents.Get(item.Id).Attachments[0].FileName : null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("0.2.0", "2026-03-20", "2026-03-10")]
+    [InlineData("0.3.0", "2026-03-20", "2026-03-10")]
+    [InlineData("0.4.0", "2026-11-20", "2026-11-10")]
+    [InlineData("0.7.0", "2026-12-20", "2026-12-10")]
+    public async Task 每個舊版本升級後都可以使用外幣憑證與PayPal(string version, string today, string date)
+    {
+        Now = $"{today} 09:00";
+        var window = await UpgradeAsync(version);
+        var workspace = OpenWorkspace();
+        Assert.All(workspace.Documents.List(), item => Assert.Equal("", workspace.Documents.Get(item.Id).Input.Currency));
+        Assert.Empty(workspace.PayPal.Balances());
+        string AccountId(string code) => workspace.Accounts.List().Single(account => account.Code == code).Id;
+
+        var path = Path.Combine(DataDirectory, "明細.csv");
+        await File.WriteAllBytesAsync(path, PayPalSample.Build(PayPalSample.Row("T1", date, "100.00", ("Fee", "-4.40"), ("Net", "95.60"), ("Balance", "95.60"))), TestContext.Current.CancellationToken);
+        workspace.PayPal.Import(workspace.PayPal.PreviewImport(path));
+        var receipt = Assert.Single(workspace.PayPal.List());
+        var document = workspace.Documents.Save(null, workspace.PayPal.PrefillDocument(receipt.Id) with { Number = "AB12345678", ExchangeRate = 32, RateSource = "某銀行" }).Id;
+        workspace.Documents.PostDrafts([document]);
+        workspace.PayPal.Post(receipt.Id, new PayPalEntry { DocumentId = document, Rate = 33, RateSource = "某銀行" });
+
+        var balance = Assert.Single(workspace.PayPal.Balances());
+        Assert.Equal((95.60m, 95.60m * 33, 0m), (balance.Book, balance.BookTwd, balance.Difference));
+        Assert.Equal(AccountId("1116"), workspace.Accounts.List().Single(account => account.Name == "PayPal（USD）").Id);
+        var page = Shell(window).Pages.OfType<PayPalViewModel>().Single();
+        Shell(window).SelectedPage = page;
+        Settle(window);
+        Assert.Equal("和 PayPal 一致", Assert.Single(page.Balances).Result);
     }
 
     /// <summary>開啟舊資料庫，並確認原有的每一欄都沒有改變。</summary>

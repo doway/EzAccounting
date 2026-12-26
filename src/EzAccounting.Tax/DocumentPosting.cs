@@ -31,7 +31,10 @@ public static class DocumentPosting
         [
             JournalLine.DebitOf(account, net),
             .. tax == 0 ? Array.Empty<JournalLine>() : [JournalLine.DebitOf(document.Type.IsPurchase ? inputVatId : outputVatId, tax)],
-            JournalLine.CreditOf(settlement, net + tax),
+            JournalLine.CreditOf(settlement, net + tax, document.Foreign is null ? "" : ExchangePosting.Memo(document.Foreign, document.RateSource)) with
+            {
+                Foreign = document.Foreign,
+            },
         ];
 
         // 銷貨折讓和進貨同方向（借方減少收入），進貨折讓和銷貨同方向

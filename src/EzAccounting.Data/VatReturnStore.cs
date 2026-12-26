@@ -28,7 +28,7 @@ public sealed record StoredReturn(
 /// <param name="EarliestPeriod">有憑證的最早一期；沒有憑證時為 null。</param>
 public sealed record ReturnSources(
     CompanyProfile Company, IReadOnlyList<StoredDocument> Documents, StoredReturn? Current, StoredReturn? LastFiled, decimal CarriedForwardBalance,
-    AccountingMonth? EarliestPeriod);
+    AccountingMonth? EarliestPeriod, IReadOnlyList<PayPalTransaction> PendingIncome);
 
 /// <param name="Voucher">結轉傳票；沒有金額可以結轉時為 null。</param>
 public sealed record ReturnFiling(byte[] MediaFile, byte[] ReturnFile, VoucherContent? Voucher);
@@ -36,10 +36,6 @@ public sealed record ReturnFiling(byte[] MediaFile, byte[] ReturnFile, VoucherCo
 /// <summary>營業稅申報紀錄。內容由稅務模組計算，這裡只負責保存、鎖定與結轉。</summary>
 public sealed class VatReturnStore
 {
-    // 商業會計項目表只有所得稅的退稅項目，所以自訂；同一類的編號使用到 1213
-    private const string RefundAccountName = "應收營業稅退稅款";
-    private const int FirstRefundAccountCode = 1216;
-
     private static readonly IReadOnlyDictionary<string, VatReturnStatus> Statuses = new Dictionary<string, VatReturnStatus>
     {
         ["generated"] = VatReturnStatus.Generated,
@@ -95,7 +91,7 @@ public sealed class VatReturnStore
                 throw new AccountingException(AccountingError.ReturnFiled);
             }
 
-            var filing = prepare(sources, role => AccountOf(connection, role));
+            var filing = prepare(sources, role => AccountStore.GetOrAdd(connection, role).Id);
             if (!IsSame(current, filing.MediaFile, filing.ReturnFile))
             {
                 throw new AccountingException(AccountingError.ReturnOutdated);
@@ -163,7 +159,8 @@ public sealed class VatReturnStore
             AccountStore.PostedBalance(connection, AccountRole.VatCarriedForward),
             connection.Query(
                 "SELECT min(filing_period) FROM tax_document WHERE removed_at_utc IS NULL",
-                reader => reader.IsDBNull(0) ? (AccountingMonth?)null : AccountingMonth.Parse(reader.GetString(0))).Single());
+                reader => reader.IsDBNull(0) ? (AccountingMonth?)null : AccountingMonth.Parse(reader.GetString(0))).Single(),
+            [.. PayPalStore.Query(connection, id: null).Where(item => item.IsPendingIncome).Select(item => item.Transaction)]);
     }
 
     private static StoredReturn? Current(SqliteConnection connection, AccountingMonth period)
@@ -189,30 +186,4 @@ public sealed class VatReturnStore
 
     private static bool IsSame(StoredReturn stored, byte[] mediaFile, byte[] returnFile) =>
         stored.MediaFile.AsSpan().SequenceEqual(mediaFile) && stored.ReturnFile.AsSpan().SequenceEqual(returnFile);
-
-    private static Ulid AccountOf(SqliteConnection connection, string role)
-    {
-        if (AccountStore.FindByRole(connection, role) is { } account)
-        {
-            return account.Id;
-        }
-
-        if (role != AccountRole.VatRefund)
-        {
-            throw new InvalidOperationException($"缺少科目 {role}。");
-        }
-
-        // 第一次退稅時才新增，新公司與舊資料庫走同一條路
-        var used = connection.Query("SELECT code FROM account", reader => reader.GetString(0)).ToHashSet();
-        var code = FirstRefundAccountCode;
-        while (used.Contains(code.ToString(CultureInfo.InvariantCulture)))
-        {
-            code++;
-        }
-
-        var added = new Account(
-            Ulid.NewUlid(), code.ToString(CultureInfo.InvariantCulture), RefundAccountName, AccountType.Asset, AccountRole.VatRefund, IsActive: true);
-        AccountStore.Insert(connection, added);
-        return added.Id;
-    }
 }
