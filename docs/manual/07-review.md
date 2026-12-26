@@ -2,6 +2,8 @@
 
 [← 上一章](06-official-software.md)｜[目錄](README.md)｜[下一章：上傳與收尾 →](08-finish.md)
 
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=702s)（從 11:42 開始）
+
 主畫面由上而下，就是申報的順序。這一章完成前面四個步驟。
 
 ![步驟一到步驟四](images/07-steps.png)

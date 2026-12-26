@@ -2,6 +2,8 @@
 
 [← 上一章](01-install.md)｜[目錄](README.md)｜[下一章：傳票 →](03-vouchers.md)
 
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=74s)（從 1:14 開始）
+
 ## 填寫公司資料
 
 標示「必填」的只有兩欄，其他的之後都可以在「公司」頁補上。

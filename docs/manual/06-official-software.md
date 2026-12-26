@@ -2,6 +2,8 @@
 
 [← 上一章](05-vat-return.md)｜[目錄](README.md)｜[下一章：官方軟體審核 →](07-review.md)
 
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=514s)（從 8:34 開始）
+
 接下來的步驟要在 **Windows** 進行，可以用 Windows 電腦，也可以用 Mac 上的虛擬機。截圖使用 Parallels Desktop、Windows 11 與申報軟體 11600.00 版，改版後畫面可能不同。
 
 ```mermaid
