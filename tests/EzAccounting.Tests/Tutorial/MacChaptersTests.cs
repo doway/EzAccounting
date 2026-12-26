@@ -298,7 +298,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             Assert.Null(Page<VatReturnViewModel>(window).ProblemText);
             return Highlight(Find<TextBlock>(window, "VatResult"), Find<TextBlock>(window, "VatStatus"));
         });
-        await Say(1, "下方是 401 申報書的各欄金額，中括號裡的數字，就是申報書上的欄位代號。", async () =>
+        await Say(1, "下方是 401 申報書的各欄金額，方括號裡的數字，就是申報書上的欄位代號。", async () =>
         {
             var sections = Find<ItemsControl>(window, "VatSections");
             await ScrollTo(sections);
