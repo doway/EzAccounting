@@ -28,6 +28,10 @@
 
 解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
 
+## 使用說明
+
+**[操作手冊](docs/manual/README.md)**：從安裝、記帳到用官方軟體審核營業稅申報，附有截圖與流程圖。教學影片製作中。
+
 ## 從原始碼建置
 
 需要 .NET SDK 10.0.4xx 與 Xcode Command Line Tools。
