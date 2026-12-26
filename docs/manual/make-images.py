@@ -47,11 +47,16 @@ IMAGES = {
     "05-documents": "5 6-2 6-1 6-2",
     "05-generated": "5 7-2 7-2",
     "06-copy": "6 5-3 5-1 5-2 5-3",
+    "06-open-1": "6 6-2 6-2",
+    "06-open-2": "6 6-4 6-4",
+    "06-open-3": "6 6-5 6-5",
     "06-folder": "6 7-1 7-1",
     "06-pasted": "6 8-2 8-1 8-2",
+    "06-icon": "6 9-1 9-1",
     "06-notice": "6 11-1 10-1 11-1",
     "06-period": "6 12-1 11-2 12-1",
     "06-version": "6 12-2 12-2",
+    "06-welcome": "6 13-1 13-1",
     "06-menu": "6 14-1 13-2 14-1",
     "06-company-1": "6 16-8 15-1 15-2 15-3 16-1 16-2 16-4 16-5 16-6 16-7",
     "06-company-2": "6 18-4 17-1 17-3 18-1 18-3 18-4",
@@ -65,8 +70,10 @@ IMAGES = {
     "07-statistics": "7 6-3 6-2 6-3",
     "07-report": "7 8-1 7-1 8-1",
     "07-close": "7 10-1 10-1",
+    "07-form-select": "7 11-3 11-2 11-3",
     "07-form": "7 12-1 12-1",
     "07-match-notice": "7 13-3 13-3",
+    "07-match-select": "7 14-2 14-1 14-2",
     "07-match": "7 15-1 15-1",
     "07-leave": "7 17-2 17-1 17-2",
     "08-filed": "8 5-1 4-2 5-1",
@@ -85,8 +92,11 @@ IMAGES = {
     "09-compare": "9 13-1 12-1 13-1",
 }
 
-# 只留下有內容的部分：上、下緣佔整張圖的比例
-CROPS = {"06-add": (0.78, 1), "06-refund": (0, 0.58)}
+# 只留下有內容的部分：左、上、右、下佔整張圖的比例
+CROPS = {"06-icon": (0, 0.3, 0.25, 0.75), "06-add": (0, 0.78, 1, 1), "06-refund": (0, 0, 1, 0.58)}
+
+# 欄位名稱都在左上方，編號通常放右上角；這幾張放右上角會蓋到勾選框或文字，改放左上角
+LEFT = {"06-menu", "07-select", "07-statistics", "07-form-select", "07-match-select"}
 
 
 def stills(step):
@@ -117,10 +127,10 @@ def main(recording, output):
         ratio = image.width / width_of(chapter, name)
         scale = min(1, MAX_WIDTH / image.width)
         image = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
-        draw(image, [[value * ratio * scale for value in rect] for _, rect in found[1:]])
+        draw(image, [[value * ratio * scale for value in rect] for _, rect in found[1:]], title in LEFT)
         if title in CROPS:
-            top, bottom = CROPS[title]
-            image = image.crop((0, round(image.height * top), image.width, round(image.height * bottom)))
+            left, top, right, bottom = CROPS[title]
+            image = image.crop((round(image.width * left), round(image.height * top), round(image.width * right), round(image.height * bottom)))
         image.quantize(128, dither=Image.Dither.NONE).save(output / f"{title}.png", optimize=True)
     print(f"{len(IMAGES)} 張圖片")
 
@@ -129,7 +139,7 @@ def width_of(chapter, name):
     return next(event["width"] for step in chapter["steps"] for event in step["events"] if event["kind"] == "frame" and event["file"] == name)
 
 
-def draw(image, rects):
+def draw(image, rects, on_left):
     canvas = ImageDraw.Draw(image)
     font = ImageFont.truetype(FONT, 26, index=1)
     boxes = []
@@ -139,8 +149,8 @@ def draw(image, rects):
         boxes.append(box)
     if len(boxes) < 2:
         return
-    for number, (_, top, right, _) in enumerate(boxes, 1):
-        x, y, r = min(image.width - 21, right), max(20, top), 18  # 欄位名稱都在左上方，編號放右上角才不會遮住
+    for number, (left, top, right, _) in enumerate(boxes, 1):
+        x, y, r = max(21, left) if on_left else min(image.width - 21, right), max(21, top), 18
         canvas.ellipse((x - r, y - r, x + r, y + r), fill=ORANGE, outline="white", width=3)
         canvas.text((x, y), str(number), "white", font, anchor="mm")
 
