@@ -1,6 +1,7 @@
 using System.Globalization;
 using EzAccounting.Core;
 using EzAccounting.Data;
+using EzAccounting.Tests.Tax;
 using Microsoft.Data.Sqlite;
 
 namespace EzAccounting.Tests.Data;
@@ -174,7 +175,77 @@ public sealed class PayPalStoreTests : IDisposable
         });
     }
 
-    /// <summary>隨機收款、付款、換匯與取消，每一步都和獨立的模型比對，最後依傳票順序重算一次。</summary>
+    [Fact]
+    public void 取消的日期不能早於同一幣別後來的傳票()
+    {
+        Store.Import([Transaction(100, "2026-03-01T00:00:00Z"), Transaction(-50, "2026-03-05T00:00:00Z")]);
+        var items = Store.List();
+        Post(items[0]);
+        Post(items[1]);
+        _book.Clock.Now = _book.Clock.Now.AddDays(10);
+        Undo(items[1].Id, new DateOnly(2026, 3, 8));
+
+        // 3/5 支出、3/8 取消。如果 3/6 就取消收款，依日期重算時 3/6 到 3/8 的餘額會是負數
+        Fails(AccountingError.PayPalDateOrder, () => Undo(items[0].Id, new DateOnly(2026, 3, 6)));
+        Assert.Equal(new DateOnly(2026, 3, 8), Store.EarliestReversal(Store.List()[0].VoucherId!.Value));
+        Undo(items[0].Id, new DateOnly(2026, 3, 8));
+
+        // 重新入帳也不能早於取消的日期
+        Fails(AccountingError.PayPalDateOrder, () => Store.Post([items[0].Id], documentId: null, sources => Content(sources, new DateOnly(2026, 3, 7))));
+        Assert.Equal(new DateOnly(2026, 3, 8), Post(items[0]));
+    }
+
+    [Fact]
+    public void 分錄和交易的淨額不同時全部復原()
+    {
+        Store.Import([Transaction(100)]);
+        var before = _book.Dump();
+
+        Assert.Throws<InvalidOperationException>(() => Store.Post([Store.List()[0].Id], documentId: null, sources =>
+            Content(sources with { Transactions = [sources.Transactions[0] with { Transaction = sources.Transactions[0].Transaction with { Gross = 99 } }] }, new DateOnly(2026, 3, 2))));
+
+        Assert.Equal(before, _book.Dump());
+    }
+
+    [Fact]
+    public void 收款只能對應已過帳的憑證()
+    {
+        var document = _book.Ledger.Documents.Add(new DocumentEntry(
+            Documents.Of(DocumentType.SalesElectronic) with
+            {
+                Month = new AccountingMonth(2026, 2), IssuedOn = new DateOnly(2026, 2, 10), FilingPeriod = new AccountingMonth(2026, 2),
+                AccountId = _book.Account("4121"), SettlementAccountId = _book.Account("1113"),
+            },
+            new VoucherContent(VoucherKind.Document, new DateOnly(2026, 2, 10), "x", SimpleEntry.Transfer(1_050, _book.Account("1113"), _book.Account("1111")))));
+        Store.Import([Transaction(100)]);
+        var item = Store.List()[0];
+
+        Fails(AccountingError.DocumentNotPosted, () => Store.Post([item.Id], document, sources => Content(sources, new DateOnly(2026, 3, 2))));
+        _book.Ledger.Documents.PostDrafts([document]);
+        Store.Post([item.Id], document, sources => Content(sources, new DateOnly(2026, 3, 2)));
+        Assert.True(_book.Ledger.Documents.Get(document).IsPaid);
+    }
+
+    [Fact]
+    public void 評價傳票不能改變原幣()
+    {
+        Store.Import([Transaction(100)]);
+        Post(Store.List()[0]);
+        var paypal = _book.Ledger.Accounts.ByRole(AccountRole.PayPal(Currency.Usd)).Id;
+        foreach (var foreign in new[] { null, new ForeignAmount(Currency.Usd, 1, 32) })
+        {
+            var draft = _book.Ledger.Vouchers.CreateDraft(new VoucherContent(
+                VoucherKind.ExchangeRevaluation, new DateOnly(2026, 3, 2), "x",
+                [JournalLine.DebitOf(paypal, 50) with { Foreign = foreign }, JournalLine.CreditOf(_book.Account("1113"), 50)]));
+
+            Fails(AccountingError.PayPalAccountLocked, () => _book.Ledger.Vouchers.Post(draft));
+        }
+    }
+
+    /// <summary>
+    /// 隨機收款、付款、換匯、取消與年底評價，日期跨年而且不照順序，並包含手續費。
+    /// 每一步檢查餘額，最後只看傳票，依日期與號碼重算一次平均成本。
+    /// </summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -182,37 +253,52 @@ public sealed class PayPalStoreTests : IDisposable
     [InlineData(4)]
     public void 任何順序的平均成本都能由傳票重算(int seed)
     {
+        const int steps = 60;
+        _book.Clock.Now = DateTimeOffset.Parse("2027-03-31T09:00:00+08:00", CultureInfo.InvariantCulture);
         var random = new Random(seed);
         Currency[] currencies = [Currency.Usd, Currency.Eur, Currency.Jpy, Currency.Twd];
-        var history = new List<(Ulid Id, Currency[] Currencies)>();
-        for (var step = 0; step < 60; step++)
+        var history = new List<Ulid>();
+        var (undone, late, revalued) = (0, 0, 0);
+        for (var step = 0; step < steps; step++)
         {
             var currency = currencies[random.Next(currencies.Length)];
             var held = Position(currency).Amount;
-            var choice = random.Next(10);
+            var choice = random.Next(11);
             if (choice < 2 && history.Count > 0)
             {
-                Undo(history[^1].Id);
+                // 取消的日期可以比最早可用的日期晚，最多晚 5 天
+                var item = Store.List().Single(item => item.Id == history[^1]);
+                Undo(item.Id, Store.EarliestReversal(item.VoucherId!.Value).AddDays(random.Next(6)));
                 history.RemoveAt(history.Count - 1);
+                undone++;
             }
-            else if (choice < 5 || held == 0)
+            else if (choice == 10)
             {
-                history.Add((Add(Amount(currency, 1, 90000), currency), [currency]));
+                var before = currencies.Select(item => Position(item)).ToList();
+                revalued += Revalue(random.Next(2900, 3500) / 100m) is null ? 0 : 1;
+                Assert.Equal(before, currencies.Select(item => Position(item)));
             }
-            else if (choice < 8)
+            else if (choice < 6 || held < 10)
             {
-                // 三次中約有一次全部用完
-                history.Add((Add(-(random.Next(3) == 0 ? held : Math.Min(held, Amount(currency, 1, 50000))), currency), [currency]));
+                var gross = Amount(currency, 1_000, 90_000);
+                Add(gross, -decimal.Round(gross * random.Next(0, 60) / 1000m, currency.DecimalPlaces), currency);
+            }
+            else if (choice < 9)
+            {
+                // 約三分之一全部用完，手續費也包含在內
+                var net = random.Next(3) == 0 ? held : Math.Min(held, Amount(currency, 1_000, 50_000));
+                var fee = decimal.Round(net * random.Next(0, 50) / 1000m, currency.DecimalPlaces);
+                Add(-(net - fee), -fee, currency);
             }
             else
             {
                 var target = currencies.Where(other => other != currency).ElementAt(random.Next(3));
-                var paid = Transaction(-Math.Min(held, Amount(currency, 100, 50000))) with { Currency = currency, Code = $"C{step}" };
-                var received = paid with { Gross = Amount(target, 100, 50000), Currency = target };
+                var paid = At(Transaction(-Math.Min(held, Amount(currency, 1_000, 50_000))) with { Currency = currency, Code = $"C{step}" });
+                var received = paid with { Gross = Amount(target, 1_000, 50_000), Currency = target };
                 Store.Import([paid, received]);
                 var pair = Store.List().Where(item => item.Transaction.Code == paid.Code).OrderBy(item => item.Transaction.Gross).ToList();
-                Post(pair[0], pair[1]);
-                history.Add((pair[0].Id, [currency, target]));
+                late += Post(pair[0], pair[1]) > paid.OccurredOn ? 1 : 0;
+                history.Add(pair[0].Id);
             }
 
             foreach (var balance in Store.Balances())
@@ -222,12 +308,15 @@ public sealed class PayPalStoreTests : IDisposable
             }
         }
 
-        // 只看傳票，依日期與號碼重算：每一筆支出都等於當時的平均成本
+        // 確認隨機的內容真的包含這些情況
+        Assert.True(undone > 0 && late > 0 && revalued > 0, $"取消 {undone}、延後 {late}、評價 {revalued}");
         var vouchers = _book.Ledger.Vouchers.List().Where(item => item.Number is not null).OrderBy(item => (item.Date, item.Number!.Value.Sequence))
             .Select(item => _book.Ledger.Vouchers.Get(item.Id)).ToList();
+        Assert.Equal([2026, 2027], vouchers.Select(voucher => voucher.Content.Date.Year).Distinct());
+        var revaluations = vouchers.Where(voucher => voucher.Content.Kind == VoucherKind.ExchangeRevaluation).Select(voucher => voucher.Id).ToHashSet();
         var roles = _book.Ledger.Accounts.List().ToDictionary(usage => usage.Account.Id, usage => usage.Account.Role);
         var positions = new Dictionary<Ulid, ExchangePosition>();
-        foreach (var voucher in vouchers)
+        foreach (var voucher in vouchers.Where(voucher => !revaluations.Contains(voucher.Id) && !revaluations.Contains(voucher.ReversesId ?? voucher.Id)))
         {
             foreach (var line in voucher.Content.Lines.Where(line => AccountRole.IsPayPal(roles[line.AccountId])))
             {
@@ -239,6 +328,7 @@ public sealed class PayPalStoreTests : IDisposable
                 }
 
                 positions[line.AccountId] = new(position.Amount + (line.Debit > 0 ? amount : -amount), position.Book + line.Debit - line.Credit);
+                Assert.True(positions[line.AccountId] is { Amount: >= 0, Book: >= 0 }, $"{seed}：{voucher.Number}");
             }
         }
 
@@ -246,14 +336,28 @@ public sealed class PayPalStoreTests : IDisposable
 
         decimal Amount(Currency currency, int min, int max) => random.Next(min, max) / (currency.DecimalPlaces == 0 ? 1m : 100m);
 
-        Ulid Add(decimal gross, Currency currency)
+        // 大致往後，但前後 10 天內不照順序，從 2026-12-01 到 2027-02
+        PayPalTransaction At(PayPalTransaction transaction) => transaction with
         {
-            var transaction = Transaction(gross) with { Currency = currency };
+            OccurredAt = new DateTimeOffset(2026, 12, 11, 3, 0, 0, TimeSpan.Zero).AddDays((history.Count * 60 / steps) + random.Next(-10, 11)),
+        };
+
+        void Add(decimal gross, decimal fee, Currency currency)
+        {
+            var transaction = At(Transaction(gross) with { Currency = currency, Fee = fee });
             Store.Import([transaction]);
             var item = Store.List().Single(item => item.Transaction.Code == transaction.Code);
-            Post(item);
-            return item.Id;
+            late += Post(item) > transaction.OccurredOn ? 1 : 0;
+            history.Add(item.Id);
         }
+
+        VoucherNumber? Revalue(decimal rate) => Store.Revalue(new DateOnly(2026, 12, 31), "迴轉", (balances, accountOf) =>
+        {
+            var lines = ExchangePosting.Revaluation(
+                balances.Where(balance => balance.Currency != Currency.Twd).Select(balance => (balance.Account.Id, balance.Currency, balance.Position, new RateInput(rate, "x"))),
+                accountOf(AccountRole.UnrealizedExchangeGain).Id, accountOf(AccountRole.UnrealizedExchangeLoss).Id);
+            return lines.Count == 0 ? null : new VoucherContent(VoucherKind.ExchangeRevaluation, new DateOnly(2026, 12, 31), "評價", lines);
+        });
     }
 
     private PayPalTransaction Transaction(decimal gross, string time = "2026-03-02T00:00:00Z") => new()
@@ -261,33 +365,39 @@ public sealed class PayPalStoreTests : IDisposable
         Code = $"TX{_next++}", Currency = Currency.Usd, Gross = gross, OccurredAt = DateTimeOffset.Parse(time, CultureInfo.InvariantCulture), Kind = PayPalKind.Unknown,
     };
 
-    /// <summary>收支都對應到業主往來，匯率 32；兩筆時是換匯。</summary>
+    /// <summary>兩筆時是換匯。日期不早於同一幣別最後的傳票。</summary>
     /// <returns>記帳日期。</returns>
     private DateOnly Post(params StoredPayPalTransaction[] items)
     {
         var date = default(DateOnly);
         Store.Post([.. items.Select(item => item.Id)], documentId: null, sources =>
         {
-            var (first, last) = (sources.Transactions[0].Transaction, sources.Transactions[^1].Transaction);
-            var accounts = AccountsOf(sources, first.Currency);
-            date = new[] { first.OccurredOn, sources.LastDate ?? first.OccurredOn }.Max();
-            var rate = new RateInput(first.Currency == Currency.Twd ? 1 : 32, "x");
-            return new VoucherContent(VoucherKind.PayPal, date, "x", items.Length == 2
-                ? ExchangePosting.Conversion(first, last, new RateInput(30, "x"), sources.PositionOf(first.Currency), accounts, sources.AccountOf(AccountRole.PayPal(last.Currency)).Id)
-                : ExchangePosting.Other(
-                    first, sources.AccountOf(AccountRole.OwnerAccount).Id, decimal.Round(Math.Abs(first.Gross) * rate.Rate, 2), rate, sources.PositionOf(first.Currency), accounts));
+            var occurred = sources.Transactions[0].Transaction.OccurredOn;
+            return Content(sources, date = sources.LastDate > occurred ? sources.LastDate.Value : occurred);
         });
         return date;
+    }
+
+    /// <summary>收支都對應到業主往來，匯率 32；換匯的目的幣別是 30。</summary>
+    private static VoucherContent Content(PayPalSources sources, DateOnly date)
+    {
+        var (first, last) = (sources.Transactions[0].Transaction, sources.Transactions[^1].Transaction);
+        var accounts = AccountsOf(sources, first.Currency);
+        var rate = new RateInput(first.Currency == Currency.Twd ? 1 : 32, "x");
+        return new VoucherContent(VoucherKind.PayPal, date, "x", sources.Transactions.Count == 2
+            ? ExchangePosting.Conversion(first, last, new RateInput(30, "x"), sources.PositionOf(first.Currency), accounts, sources.AccountOf(AccountRole.PayPal(last.Currency)).Id)
+            : ExchangePosting.Other(
+                first, sources.AccountOf(AccountRole.OwnerAccount).Id, decimal.Round(Math.Abs(first.Gross) * rate.Rate, 2), rate, sources.PositionOf(first.Currency), accounts));
     }
 
     private static ExchangeAccounts AccountsOf(PayPalSources sources, Currency currency) => new(
         sources.AccountOf(AccountRole.PayPal(currency)).Id, sources.AccountOf(AccountRole.FeeExpense).Id,
         sources.AccountOf(AccountRole.ExchangeGain).Id, sources.AccountOf(AccountRole.ExchangeLoss).Id);
 
-    private void Undo(Ulid id)
+    private void Undo(Ulid id, DateOnly? date = null)
     {
         var voucher = _book.Ledger.Vouchers.Get(Store.List().Single(item => item.Id == id).VoucherId!.Value);
-        _book.Ledger.Vouchers.Reverse(voucher.Id, voucher.Content.Date, "取消");
+        _book.Ledger.Vouchers.Reverse(voucher.Id, date ?? voucher.Content.Date, "取消");
     }
 
     private ExchangePosition Position(Currency currency, DateOnly? date = null) =>

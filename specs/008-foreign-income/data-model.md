@@ -18,7 +18,7 @@
 | 欄位 | 說明 |
 |---|---|
 | `transaction_code`、`reference_code` | PayPal 的交易編號與參考編號（沒有時為空字串） |
-| `currency`、`gross`、`fee` | 幣別、總額、手續費（最小單位，支出為負）。淨額＝兩者相加，不另外儲存 |
+| `currency`、`gross`、`fee` | 幣別、總額、手續費（最小單位，支出為負）。淨額＝兩者相加，不另外儲存。總額可以是 0（只有手續費） |
 | `balance` | PayPal 顯示的餘額，可能沒有 |
 | `occurred_at_utc`、`occurred_on` | 發生時間與台灣日期 |
 | `type_name`、`event_code`、`counterpart_name`、`invoice_number` | 原始文字，沒有時為空字串 |
@@ -36,7 +36,9 @@
 | `transaction_id`、`voucher_id` | 換匯是兩筆交易對應一張傳票 |
 | `document_id` | 客戶付款對應的銷項憑證 |
 
-**有效**是指傳票還沒被沖銷。一筆交易與一張憑證都最多一筆有效的入帳紀錄。紀錄不可修改或刪除。
+**有效**是指傳票還沒被沖銷。一筆交易與一張憑證都最多一筆有效的入帳紀錄，由觸發器檢查，以後要放寬時不必重建資料表。紀錄不可修改或刪除。
+
+檢視表 `paypal_voucher` 列出每個幣別的 PayPal 傳票，包含已取消的入帳與它的沖銷傳票，用來檢查日期只往後。
 
 ## 由資料庫拒絕的操作
 
@@ -46,7 +48,9 @@
 | `paypal_transaction_locked` | 修改或刪除交易與入帳紀錄 |
 | `paypal_posted` | 已經入帳，或標示為不入帳 |
 | `paypal_not_latest` | 同一幣別還有更晚的有效入帳時，沖銷較早的傳票 |
-| `paypal_account_locked` | 一般傳票使用 PayPal 科目 |
+| `paypal_date_order` | 入帳或取消的日期，早於同一幣別最後一張 PayPal 傳票 |
+| `paypal_account_locked` | 一般傳票使用 PayPal 科目，或年底評價改變原幣 |
+| `document_not_posted` | 收款對應的憑證沒有已過帳的傳票 |
 | `document_paid` | 憑證已有收款時，再對應一筆收款，或沖銷它的傳票 |
 
 ## 科目

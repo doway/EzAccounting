@@ -101,7 +101,9 @@ public sealed class PayPalStore
     /// <param name="documentId">客戶付款對應的銷項憑證。</param>
     public VoucherNumber Post(IReadOnlyList<Ulid> ids, Ulid? documentId, Func<PayPalSources, VoucherContent> prepare) => _database.Write(connection =>
     {
-        var content = prepare(Sources(connection, ids, documentId, role => AccountStore.GetOrAdd(connection, role)));
+        var sources = Sources(connection, ids, documentId, role => AccountStore.GetOrAdd(connection, role));
+        var content = prepare(sources);
+        EnsureMatches(sources, content);
         VoucherStore.EnsureAccountsActive(connection, content.Lines);
         var voucherId = VoucherStore.InsertDraft(connection, _database.TimeProvider, content, reversesId: null);
         foreach (var id in ids)
@@ -116,6 +118,14 @@ public sealed class PayPalStore
 
         return VoucherStore.Post(connection, _database.TimeProvider, voucherId);
     });
+
+    /// <summary>取消這張 PayPal 傳票時，最早可以使用的日期。</summary>
+    public DateOnly EarliestReversal(Ulid voucherId) => _database.Read(connection => connection.Query(
+        """
+        SELECT max(voucher_date) FROM paypal_voucher
+        WHERE currency IN (SELECT currency FROM paypal_voucher WHERE voucher_id = $voucher)
+        """,
+        reader => reader.GetDateOrNull(0), ("$voucher", voucherId)).Single() ?? throw new AccountingException(AccountingError.ReversalTargetInvalid));
 
     /// <summary>每個 PayPal 科目與外幣應收帳款的餘額。</summary>
     /// <param name="date">只計算到這一天；null 代表全部。</param>
@@ -138,6 +148,24 @@ public sealed class PayPalStore
         return number;
     });
 
+    /// <summary>PayPal 科目的變動必須剛好是每一筆交易的淨額，否則和 PayPal 的餘額會對不起來。</summary>
+    private static void EnsureMatches(PayPalSources sources, VoucherContent content)
+    {
+        var expected = sources.Transactions.GroupBy(item => item.Transaction.Currency)
+            .ToDictionary(group => sources.AccountOf(AccountRole.PayPal(group.Key)).Id, group => (group.Key, group.Sum(item => item.Transaction.Net)));
+        foreach (var (accountId, (currency, net)) in expected)
+        {
+            var actual = content.Lines.Where(line => line.AccountId == accountId).Sum(line =>
+                currency == Currency.Twd ? line.Debit - line.Credit
+                : line.Foreign?.Currency != currency ? throw new InvalidOperationException($"PayPal 分錄缺少 {currency.Code} 金額。")
+                : line.Debit > 0 ? line.Foreign.Amount : -line.Foreign.Amount);
+            if (actual != net)
+            {
+                throw new InvalidOperationException($"PayPal 分錄的 {currency.Code} 是 {actual}，和交易的淨額 {net} 不同。");
+            }
+        }
+    }
+
     private static PayPalSources Sources(SqliteConnection connection, IReadOnlyList<Ulid> ids, Ulid? documentId, Func<string, Account> accountOf)
     {
         var transactions = ids.Select(id => Query(connection, id).SingleOrDefault() ?? throw new AccountingException(AccountingError.PayPalPosted)).ToList();
@@ -157,13 +185,7 @@ public sealed class PayPalStore
 
     /// <summary>包含已取消的入帳與它的沖銷傳票。年底評價不影響平均成本，所以不計入。</summary>
     private static DateOnly? LastDate(SqliteConnection connection, Currency first, Currency second) => connection.Query(
-        """
-        WITH posted AS (
-            SELECT voucher_id FROM paypal_posting JOIN paypal_transaction ON paypal_transaction.id = transaction_id
-            WHERE currency IN ($first, $second))
-        SELECT max(voucher_date) FROM voucher
-        WHERE id IN (SELECT voucher_id FROM posted) OR reverses_voucher_id IN (SELECT voucher_id FROM posted)
-        """,
+        "SELECT max(voucher_date) FROM paypal_voucher WHERE currency IN ($first, $second)",
         reader => reader.GetDateOrNull(0), ("$first", first.Code), ("$second", second.Code)).Single();
 
     private static IReadOnlyList<ExchangeBalance> Balances(SqliteConnection connection, DateOnly? date) => connection.Query(

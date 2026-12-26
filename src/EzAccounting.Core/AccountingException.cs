@@ -44,11 +44,13 @@ public enum AccountingError
     ReturnNotNext,
     ReturnOutdated,
     DocumentPaid,
+    DocumentNotPosted,
     ExchangeInsufficient,
     PayPalTransactionExists,
     PayPalTransactionLocked,
     PayPalPosted,
     PayPalNotLatest,
+    PayPalDateOrder,
     PayPalAccountLocked,
 }
 
