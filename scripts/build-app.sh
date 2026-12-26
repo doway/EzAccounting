@@ -22,11 +22,14 @@ cp "$root/packaging/macos/Info.plist" "$app/Contents/"
 # 散布時必須附上本程式與第三方軟體的授權
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE.txt"
 "$root/scripts/third-party-notices.py" "$work/obj/EzAccounting.Desktop/project.assets.json" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+# 「關於」會用文字編輯器開啟這兩個檔案，設成唯讀以免改到而讓簽章失效
+chmod 444 "$app/Contents/Resources/LICENSE.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 
 # macOS 的版本號最多三段
 version="$(dotnet msbuild "$project" -getProperty:Version | cut -d. -f1-3)"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
+plutil -replace NSHumanReadableCopyright -string "$(dotnet msbuild "$project" -getProperty:Copyright)" "$app/Contents/Info.plist"
 
 # 先簽內部檔案，最後簽整個程式；不使用 codesign --deep
 find "$app/Contents/MacOS" -type f ! -name EzAccounting -exec codesign --force --sign - {} +
