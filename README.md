@@ -1,1 +1,44 @@
-A simple light accounting system for 1 man company.
+# EzAccounting
+
+給台灣一人公司使用的簡易會計系統，為 macOS 單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
+
+> **還在開發中，沒有實際用來報過稅。** 申報前請自行核對，或與會計師、國稅局確認。
+
+## 功能
+
+- 傳票、會計科目、沖銷與關帳
+- 進銷項憑證：匯入財政部平台的媒體申報檔、附件、自動產生傳票
+- 營業稅 401：計算並產生申報檔，搭配申報步驟引導與期限提醒
+- 財務報表：損益表、資產負債表、試算表、總分類帳、日記帳，可匯出 PDF 與 CSV
+- PayPal 匯入、外幣憑證與兌換損益
+- 備份（可加密）與還原
+
+資料只存在自己的電腦，程式不會上傳任何資料。營業稅的審核與上傳，要在 Windows 用財政部的官方申報軟體完成。目前還不支援零稅率與免稅申報。
+
+## 下載
+
+需要 Apple Silicon（M1 以後）的 Mac 與 macOS 14 以上。
+
+**[下載最新版本](https://github.com/doway/EzAccounting/releases/latest)**
+
+解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
+
+## 從原始碼建置
+
+需要 .NET SDK 10.0.4xx 與 Xcode Command Line Tools。
+
+```bash
+dotnet build
+dotnet test
+scripts/build-app.sh   # 產生 artifacts/EzAccounting.app
+```
+
+開發時請指定測試用的資料位置，避免動到正式資料：
+
+```bash
+EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccounting.Desktop
+```
+
+## 授權
+
+[GPL-3.0](LICENSE)。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。

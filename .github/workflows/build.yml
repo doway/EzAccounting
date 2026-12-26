@@ -1,0 +1,95 @@
+name: 建置與發佈
+
+# PR：建置、測試並打包。合併到 main：另外在版號還沒有 Release 時自動發佈，因此只有升版才會發佈。
+on:
+  pull_request:
+    paths-ignore: ['**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 建置、測試與打包
+    runs-on: macos-26 # Apple Silicon
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 使用同一系列最新的 SDK，程式自帶的 .NET 執行環境才會包含安全性更新
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.4xx
+
+      - name: 建置
+        run: dotnet build
+
+      - name: 測試
+        run: dotnet test --no-build
+
+      - name: 打包
+        id: package
+        run: |
+          scripts/build-app.sh
+          mkdir -p artifacts/release
+          cd artifacts/release
+          # ditto 會保留執行權限與簽章；解開後再驗證一次，確認下載的人拿到的是完整的程式
+          ditto -c -k --keepParent ../EzAccounting.app EzAccounting-macos-arm64.zip
+          shasum -a 256 EzAccounting-macos-arm64.zip > EzAccounting-macos-arm64.zip.sha256
+          ditto -x -k EzAccounting-macos-arm64.zip "$RUNNER_TEMP/unpacked"
+          codesign --verify --strict --deep "$RUNNER_TEMP/unpacked/EzAccounting.app"
+          cd "$GITHUB_WORKSPACE"
+          echo "version=$(dotnet msbuild src/EzAccounting.Desktop/EzAccounting.Desktop.csproj -getProperty:Version)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            artifacts/release/
+            packaging/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 發佈到 Release
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+
+      - name: 建立 Release
+        run: |
+          # 只有明確查到「沒有」才發佈；查詢失敗時停止，不當成沒有
+          tags="$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name')"
+          if grep -qxF "$TAG" <<< "$tags"; then
+            echo "::notice::$TAG 已經發佈過，略過。要發佈新版本請先升版。"
+            exit 0
+          fi
+          gh release create "$TAG" artifacts/release/* --target "$GITHUB_SHA" --title "EzAccounting ${TAG#v}" \
+            --notes-file packaging/release-notes.md --generate-notes
