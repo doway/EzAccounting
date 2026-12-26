@@ -7,7 +7,7 @@
   <Border Classes="card">
     <StackPanel Spacing="8">
       <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-      <SelectableTextBlock Name="AttachmentError" Foreground="#D13438" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <SelectableTextBlock Name="AttachmentError" Foreground="{DynamicResource ErrorTextBrush}" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <ItemsControl Name="AttachmentList" ItemsSource="{Binding Items}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="app:AttachmentItem">

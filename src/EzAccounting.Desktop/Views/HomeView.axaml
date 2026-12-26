@@ -5,8 +5,11 @@
              x:DataType="local:HomeViewModel">
   <UserControl.Styles>
     <Style Selector="TextBlock.overdue">
-      <Setter Property="Foreground" Value="#D13438" />
       <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- 選取的底色是系統強調色，紅字疊在上面看不清楚，因此選取時用一般的文字顏色 -->
+    <Style Selector="ListBoxItem:not(:selected) TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
     </Style>
     <Style Selector="TextBlock.soon">
       <Setter Property="FontWeight" Value="SemiBold" />
