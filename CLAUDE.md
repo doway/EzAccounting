@@ -15,7 +15,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
 - **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；外幣成本、匯率與兌換損益見 `specs/008-foreign-income/research.md`；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
-- **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。
+- **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。打包時由 `scripts/third-party-notices.py` 附上所有套件的授權全文；套件本身沒有附授權檔時會停止打包，要從原始專案取得並放進 `packaging/licenses/`。
 
 ## 常用指令
 
@@ -33,6 +33,8 @@ scripts/build-windows.sh                                  # 確認 win-arm64、w
 EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccounting.Desktop
 open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccounting.app
 ```
+
+GitHub Actions（`.github/workflows/build.yml`）會在每個 PR 建置、測試並打包。**合併到 `main` 時，版號還沒有 Release 就會自動發佈**，所以合併有升版的 PR 等於對外發佈新版本；只改 `.md` 時不執行。
 
 正式資料在 `~/Library/Application Support/EzAccounting`；升級、關帳與還原前的資料庫備份在其中的 `Backups`，備份設定在 `backup.json`。
 
@@ -152,7 +154,7 @@ gh api graphql -f query='mutation($p:ID!,$i:ID!){updateProjectV2ItemPosition(inp
 3. 一次 push 全部 commit 並建立 PR。程式、測試與升版都要在此之前到齊；PR 建好後只補推文件（例如走 SDD 時，在 `handoff.md` 填上 PR 編號）。
 4. PR 說明要有：`Closes #N`、變更摘要、clarify 自動採用的決策與紀錄位置（走 SDD 時）、各專案新舊版本號、實際做過的驗證、合併前檢查清單。沒跑的測試要照實寫沒跑。
 5. PR 指派給使用者、加入看板，Status 設為 In review；合併後才是 Done。
-6. approve 與 merge 只由使用者做。使用者要求合併時才合併，成功後刪除遠端與本機的功能分支。
+6. approve 與 merge 只由使用者做。PR 的自動檢查要通過，使用者要求合併時才合併，成功後刪除遠端與本機的功能分支。有升版時，確認 Release 已自動建立。
 
 ### Spec Kit 檔案
 

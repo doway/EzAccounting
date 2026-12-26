@@ -19,6 +19,10 @@ cp -R "$work/app/" "$app/Contents/MacOS/"
 cp "$root/packaging/macos/AppIcon.icns" "$app/Contents/Resources/"
 cp "$root/packaging/macos/Info.plist" "$app/Contents/"
 
+# 散布時必須附上本程式與第三方軟體的授權
+cp "$root/LICENSE" "$app/Contents/Resources/LICENSE.txt"
+"$root/scripts/third-party-notices.py" "$work/obj/EzAccounting.Desktop/project.assets.json" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+
 # macOS 的版本號最多三段
 version="$(dotnet msbuild "$project" -getProperty:Version | cut -d. -f1-3)"
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
