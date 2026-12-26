@@ -242,11 +242,12 @@ public sealed class TaskServiceTests : IDisposable
         Assert.Contains(Step("review").Instructions, text => text.Contains("11600.00", StringComparison.Ordinal));
     }
 
-    /// <summary>官方軟體沒有清單檔時勾稽審核會失敗，而且中途離開要全部重審，所以登錄要排在審核之前。</summary>
+    /// <summary>離開官方軟體要全部重審，所以登錄清單與審核要在同一個程式裡依序完成。</summary>
     [Fact]
-    public void 有退稅時先登錄退稅清單再審核()
+    public void 有退稅時在建檔程式依序登錄退稅清單與審核()
     {
         Assert.DoesNotContain(Service.Get(Vat).Steps.SelectMany(step => step.Instructions), text => text.Contains("退稅", StringComparison.Ordinal));
+        Assert.Contains(Step("review").Instructions, text => text.Contains("營業稅離線審核程式", StringComparison.Ordinal));
 
         _workspace.Documents.Save(null, new DocumentInput
         {
@@ -255,10 +256,22 @@ public sealed class TaskServiceTests : IDisposable
         });
 
         var review = Step("review").Instructions.ToList();
-        var register = review.FindIndex(text => text.Contains("登錄固定資產退稅清單", StringComparison.Ordinal));
-        Assert.InRange(register, 0, review.FindIndex(text => text.Contains("營業稅離線審核程式", StringComparison.Ordinal)) - 1);
-        Assert.Contains("還沒有實際", review[register]);
+        int[] order = [.. new[] { "營業稅離線建檔", "匯入進銷項：", "登錄退稅清單：", "轉出退稅清單：", "審核：", "重新產生申報檔時" }
+            .Select(title => review.FindIndex(text => text.Contains(title, StringComparison.Ordinal)))];
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order(), order);
+        Assert.Contains("115/10", review[order[0]]);
+        Assert.Contains("否則會覆蓋本程式產生的 .TXT", review[order[3]]);
+        Assert.Contains("否則會覆蓋本程式產生的 .TET_U", review[order[4]]);
+
+        // 步驟編號只有審核程式才有，退稅時不能出現
+        Assert.DoesNotContain(review, text => text.Contains("營業稅離線審核程式", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            Service.Get(Vat).Steps.SelectMany(step => step.Instructions),
+            text => new[] { "步驟一", "步驟五", "步驟六" }.Any(number => text.Contains(number, StringComparison.Ordinal)));
+        Assert.Contains(Step("file").Instructions, text => text.Contains("單家申報上傳", StringComparison.Ordinal));
         Assert.Contains(Step("file").Instructions, text => text.Contains("證明文件的 PDF", StringComparison.Ordinal));
+        沒有實測過的步驟都有標示();
     }
 
     // 收執聯

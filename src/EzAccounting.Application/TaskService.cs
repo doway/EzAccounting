@@ -221,6 +221,20 @@ public sealed class TaskService
             : ($"還有 {days} 天", days <= DueSoonDays ? TaskUrgency.DueSoon : TaskUrgency.Upcoming);
     }
 
+    /// <summary>
+    /// 退稅時的審核步驟。登錄退稅清單與四道審核都在建檔程式完成：它和審核程式不能同時開啟，而且離開任何一個都會清除審核紀錄。
+    /// 2026-12-26 用案例 9 實測，結果見 docs/vat-filing/README.md。
+    /// </summary>
+    private static string[] RefundReview(AccountingMonth period) =>
+    [
+        $"這一期有固定資產退稅，請全程使用桌面的「營業稅離線建檔(UTF8)」，所屬年月輸入 {period.Year - 1911}/{period.Month:00}。登錄退稅清單、審核和上傳都在這裡完成，中途離開會清除審核紀錄。",
+        "匯入進銷項：從選單「媒體檔匯入」選「進銷項資料」，勾選統一編號後按「確定」。詢問是否取代全部進銷項資料時，選「Yes」。",
+        "登錄退稅清單：在流程圖按「固定資產退稅資料登錄」。詢問是否由進項固定資產扣抵資料帶入時，選「Yes」，再和「營業稅」頁的清單核對號碼、金額與稅額，補上開立日、名稱、數量與用途，按「修改」存檔。",
+        "轉出退稅清單：從選單「申報資料作業」→「固定資產退稅資料建檔」選「固定資產退稅資料轉檔作業」。視窗預設勾選「進銷項資料轉檔」，請取消，只勾「固定資產退稅資料轉檔」，否則會覆蓋本程式產生的 .TXT。轉出後，同一個資料夾裡會有「統一編號.T08_U」。",
+        "審核：在流程圖依序執行「進銷審核」、「零稅率、固定資產退稅資料審核」（選固定資產退稅資料審核）、「申報書審核」、「勾稽審核」，每一步都要先勾選統一編號。不要執行「申報書轉出」，否則會覆蓋本程式產生的 .TET_U。",
+        "之後重新產生申報檔時，除了重新匯入，還要自行更正退稅清單並再轉出一次。重新匯入不會更新已登錄的清單。",
+    ];
+
     private static IEnumerable<AccountingMonth> MonthsOf(AccountingMonth period, DateOnly openedOn) =>
         new[] { period.AddMonths(-1), period }.Where(month => month.LastDay >= openedOn);
 
@@ -303,6 +317,7 @@ public sealed class TaskService
         var openMonths = MonthsOf(period, _ledger.Company.Find()!.OpenedOn)
             .Except(_ledger.Periods.List().Where(item => item.IsClosed).Select(item => item.Month)).ToList();
         var folder = string.Create(CultureInfo.InvariantCulture, $"{period.Year - 1911}{period.Month:00}");
+        var hasRefund = view.Refund > 0;
 
         // 審核的是舊檔案時要重做
         var isReviewed = marked.TryGetValue("review", out var reviewedAt) && isGenerated && reviewedAt >= sources.Current!.GeneratedAt;
@@ -331,33 +346,33 @@ public sealed class TaskService
             ("review", "在官方軟體審核", isFiled || isReviewed,
                 !isFiled && marked.ContainsKey("review") && !isReviewed ? "之前審核的檔案已經不是最新的，請用新的檔案重新審核" : "", !isFiled && isGenerated, GuidePage.None,
             [
-                "第一次使用時，在 Windows 從「財政部電子申報繳稅服務網」（tax.nat.gov.tw）下載並安裝營業稅申報軟體，再到「營業人基本資料建檔」新增公司。",
+                $"第一次使用時，在 Windows 從「財政部電子申報繳稅服務網」（tax.nat.gov.tw）下載並安裝營業稅申報軟體，再到「{(hasRefund ? "營業人資料登錄" : "營業人基本資料建檔")}」新增公司。",
                 $@"把兩個檔案複製到 Windows 的 C:\ETAX\BLR\UpLoad\Default\{folder}（沒有這個資料夾時自行建立）。使用 Parallels 時，可以從 Windows 桌面的「Mac Files」找到 Mac 上的檔案。",
-                .. view.Refund > 0 ?
+                .. hasRefund ? RefundReview(period) :
                 [
-                    "這一期有固定資產退稅：審核之前，先用桌面的「營業稅離線建檔」登錄固定資產退稅清單，內容列在「營業稅」頁。"
-                    + "登錄後要有「統一編號.T08_U」檔，和申報檔放在同一個資料夾，否則步驟四會失敗。登錄與產生這個檔案的步驟還沒有實際驗證過，請以官方軟體的說明為準。",
-                    "建檔程式和審核程式不能同時開啟，而結束審核程式會清除審核紀錄，要從步驟一重新開始。",
-                ] : Array.Empty<string>(),
-                $"開啟桌面的「營業稅離線審核程式(UTF8)」，所屬年月輸入 {period.Year - 1911}/{period.Month:00}。",
-                "依序執行步驟一（進銷項審核）、步驟二（統計表）、步驟三（申報書審核）、步驟四（勾稽審核），每一步都要先勾選統一編號。",
+                    $"開啟桌面的「營業稅離線審核程式(UTF8)」，所屬年月輸入 {period.Year - 1911}/{period.Month:00}。",
+                    "依序執行步驟一（進銷項審核）、步驟二（統計表）、步驟三（申報書審核）、步驟四（勾稽審核），每一步都要先勾選統一編號。",
+                ],
                 "出現錯誤時，請回到本程式更正並重新產生，不要直接在官方軟體修改，帳上的金額才會一致。",
-                $"{(view.Refund > 0 ? "除了登錄退稅清單，" : "")}以上步驟以申報軟體 {TestedVersion} 版實測過，改版後畫面可能不同。",
+                $"以上步驟以申報軟體 {TestedVersion} 版實測過，改版後畫面可能不同。",
             ]),
             (Pay, "繳稅", view.Payable == 0 || isPaid,
                 view.Payable == 0 ? "這一期不用繳稅"
                     : string.Create(CultureInfo.InvariantCulture, $"應繳 {view.Payable:#,0} 元{(!isPaid && wasPaid ? "，和之前標示繳稅時的金額不同，請確認差額" : "")}"),
                 view.Payable != 0, GuidePage.None,
             [
-                "在官方軟體的步驟五（繳稅方式登錄）選擇方式，預設是網際網路繳稅。已經先到銀行或超商繳納時，選「已赴代收稅款機構繳納」。",
-                "標示已申報後，在「傳票」頁新增「轉帳」：從銀行存款轉到「2194 應付營業稅」，記下這筆繳款。",
+                .. hasRefund ? ["這一期退稅，沒有應繳稅額。官方軟體的流程圖在上傳之前還有「繳稅方式登錄」。"] : new[]
+                {
+                    "在官方軟體的步驟五（繳稅方式登錄）選擇方式，預設是網際網路繳稅。已經先到銀行或超商繳納時，選「已赴代收稅款機構繳納」。",
+                    "標示已申報後，在「傳票」頁新增「轉帳」：從銀行存款轉到「2194 應付營業稅」，記下這筆繳款。",
+                },
                 NotTested,
             ]),
             ("file", "上傳並標示已申報", isFiled, isFiled ? view.StatusName : "", false, GuidePage.VatReturn,
             [
-                "在官方軟體執行步驟六（申報上傳），需要工商憑證或報稅網站的密碼。密碼只在官方軟體輸入，本程式不會詢問，也不會保存。",
+                $"{(hasRefund ? "在審核用的「營業稅離線建檔」執行「單家申報上傳」" : "在官方軟體執行步驟六（申報上傳）")}，需要工商憑證或報稅網站的密碼。密碼只在官方軟體輸入，本程式不會詢問，也不會保存。",
                 "審核和上傳要在同一次開啟內完成。關閉過官方軟體時，要重新審核才能上傳。",
-                .. view.Refund > 0 ? ["這一期有固定資產退稅，要在申報期限內上傳證明文件的 PDF。"] : Array.Empty<string>(),
+                .. hasRefund ? ["這一期有固定資產退稅，要在申報期限內上傳證明文件的 PDF。官方軟體審核時也提醒，要一併檢附固定資產退稅清單。"] : Array.Empty<string>(),
                 "上傳成功後，回到「營業稅」頁按「標示已申報」。",
                 NotTested,
             ]),
