@@ -1,4 +1,5 @@
 <img src="src/EzAccounting.Desktop/Assets/AppIcon.png" width="128" alt="EzAccounting 圖示">
+
 # EzAccounting
 
 給台灣一人公司使用的簡易會計系統，為 macOS 單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
