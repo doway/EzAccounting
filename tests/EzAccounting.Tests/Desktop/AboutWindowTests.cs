@@ -21,6 +21,7 @@ public sealed class AboutWindowTests : IDisposable
     {
         var window = Show();
 
+        Assert.NotNull(window.FindControl<Image>("AppIcon")!.Source);
         Assert.Equal($"版本 {DataInfo.AppVersion}", window.FindControl<TextBlock>("VersionText")!.Text);
         Assert.Contains("多維科技有限公司", Text(window, "CopyrightText"));
         Assert.Contains("GPL-3.0", Text(window, "LicenseText"));

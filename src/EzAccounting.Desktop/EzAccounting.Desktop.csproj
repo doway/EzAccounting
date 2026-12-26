@@ -15,6 +15,10 @@
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 由 packaging/macos/make-icon.swift 產生 -->
+    <AvaloniaResource Include="Assets/AppIcon.png" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="EzAccounting.Tests" />
   </ItemGroup>
 </Project>
