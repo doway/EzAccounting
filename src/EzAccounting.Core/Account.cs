@@ -34,6 +34,18 @@ public static class AccountRole
     public const string FeeExpense = "fee_expense";
     public const string ExchangeGain = "exchange_gain";
     public const string ExchangeLoss = "exchange_loss";
+
+    /// <summary>年底評價的損益，報稅時不計入。</summary>
+    public const string UnrealizedExchangeGain = "unrealized_exchange_gain";
+    public const string UnrealizedExchangeLoss = "unrealized_exchange_loss";
+
+    private const string PayPalPrefix = "paypal_";
+
+    /// <summary>每個幣別一個 PayPal 科目，例如 paypal_usd。</summary>
+    public static string PayPal(Currency currency) => PayPalPrefix + currency.Code.ToLowerInvariant();
+
+    /// <summary>不可以用在一般傳票與憑證，否則原幣餘額會不正確。</summary>
+    public static bool IsPayPal(string? role) => role?.StartsWith(PayPalPrefix, StringComparison.Ordinal) == true;
 }
 
 public sealed record Account(Ulid Id, string Code, string Name, AccountType Type, string? Role, bool IsActive);

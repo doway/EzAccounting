@@ -17,6 +17,12 @@ public static class VoucherKind
 
     /// <summary>標示營業稅已申報時產生的結轉傳票，只能以取消申報紀錄沖銷。</summary>
     public const string VatSettlement = "vat_settlement";
+
+    /// <summary>由 PayPal 交易產生，只能從最近一筆開始取消。</summary>
+    public const string PayPal = "paypal";
+
+    /// <summary>外幣餘額的年底評價。次年 1 月 1 日以沖銷傳票迴轉。</summary>
+    public const string ExchangeRevaluation = "exchange_revaluation";
 }
 
 /// <summary>過帳後的傳票號碼，每年度從 1 開始。</summary>

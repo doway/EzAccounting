@@ -12,6 +12,8 @@ public static class TaiwanDate
     public static DateOnly Today(TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
-        return DateOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(Offset).DateTime);
+        return Of(timeProvider.GetUtcNow());
     }
+
+    public static DateOnly Of(DateTimeOffset time) => DateOnly.FromDateTime(time.ToOffset(Offset).DateTime);
 }

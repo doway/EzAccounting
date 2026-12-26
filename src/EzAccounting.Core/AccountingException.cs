@@ -43,6 +43,13 @@ public enum AccountingError
     ReturnNotLatest,
     ReturnNotNext,
     ReturnOutdated,
+    DocumentPaid,
+    ExchangeInsufficient,
+    PayPalTransactionExists,
+    PayPalTransactionLocked,
+    PayPalPosted,
+    PayPalNotLatest,
+    PayPalAccountLocked,
 }
 
 /// <param name="detail">補充資訊，例如借貸差額；沒有時為空字串。</param>

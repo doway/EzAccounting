@@ -100,7 +100,7 @@ public static class DocumentRules
                 + (FilingPeriods.Latest(type, document.Month) == FilingPeriods.Of(document.Month) ? "。" : "或之後的期別。");
         }
 
-        foreach (var message in AmountErrors(document))
+        foreach (var message in AmountErrors(document).Concat(ForeignErrors(document)))
         {
             yield return message;
         }
@@ -160,6 +160,38 @@ public static class DocumentRules
             yield return document.Treatment == TaxTreatment.Taxable && !HasNoTax(document.Type)
                 ? "這種憑證的銷售額要填含稅總額，稅額填 0。"
                 : "這張憑證沒有營業稅，稅額必須是 0。";
+        }
+    }
+
+    private static IEnumerable<string> ForeignErrors(TaxDocument document)
+    {
+        if (document.Foreign is not { } foreign)
+        {
+            yield break;
+        }
+
+        if (document.Type.IsPurchase || document.Type.IsAllowance || !document.NeedsVoucher || document.NumberEnd is not null || foreign.Currency == Currency.Twd)
+        {
+            yield return "只有單張的銷項憑證才能填外幣金額。";
+        }
+
+        if (foreign.Amount <= 0 || decimal.Round(foreign.Amount, foreign.Currency.DecimalPlaces) != foreign.Amount)
+        {
+            yield return $"外幣金額必須大於 0，而且最多 {foreign.Currency.DecimalPlaces} 位小數。";
+        }
+
+        if (!ExchangeRate.IsValid(foreign.Rate))
+        {
+            yield return "匯率必須大於 0，而且最多 8 位小數。";
+        }
+        else if (document.Total != ExchangePosting.ToWholeTwd(foreign.Amount, foreign.Rate))
+        {
+            yield return $"新臺幣總額必須等於外幣金額乘以匯率（{ExchangePosting.ToWholeTwd(foreign.Amount, foreign.Rate):#,0} 元）。";
+        }
+
+        if (document.RateSource.Length is 0 or > 100)
+        {
+            yield return "請填寫匯率來源，例如「玉山銀行 2026-03-05 即期買入」，最多 100 個字。";
         }
     }
 

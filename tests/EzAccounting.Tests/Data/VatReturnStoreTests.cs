@@ -79,7 +79,7 @@ public sealed class VatReturnStoreTests : IDisposable
     [InlineData("UPDATE tax_document SET removed_at_utc = 'x' WHERE id = $document", "document_posted|return_filed")]
     [InlineData("UPDATE tax_document SET removed_at_utc = 'x' WHERE id = $receipt", "document_posted|return_filed")]
     [InlineData("UPDATE tax_document SET filing_period = '2026-02' WHERE id = $next", "return_filed")]
-    [InlineData("INSERT INTO tax_document SELECT $new, type, 'AB00000009', number_end, document_month, issued_on, '2026-02', counterpart_tax_id, counterpart_name, amount, tax, treatment, customs, is_fixed_asset, non_deductible_reason, description, NULL, NULL, source, created_at_utc, NULL FROM tax_document WHERE id = $next", "return_filed")]
+    [InlineData("INSERT INTO tax_document SELECT $new, type, 'AB00000009', number_end, document_month, issued_on, '2026-02', counterpart_tax_id, counterpart_name, amount, tax, treatment, customs, is_fixed_asset, non_deductible_reason, description, NULL, NULL, source, created_at_utc, NULL, NULL, NULL, NULL, NULL FROM tax_document WHERE id = $next", "return_filed")]
     // 傳票
     [InlineData("INSERT INTO voucher (id, kind, voucher_date, description, status, reverses_voucher_id, created_at_utc) SELECT $new, 'reversal', '2026-03-01', '', 'draft', voucher_id, '' FROM document_voucher WHERE document_id = $document", "return_filed")]
     [InlineData("INSERT INTO voucher (id, kind, voucher_date, description, status, reverses_voucher_id, created_at_utc) SELECT $new, 'reversal', '2026-03-01', '', 'draft', voucher_id, '' FROM document_voucher WHERE document_id = $receipt", "return_filed")]

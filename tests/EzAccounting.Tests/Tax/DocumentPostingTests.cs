@@ -103,6 +103,19 @@ public class DocumentPostingTests
         Assert.Throws<ArgumentException>(() => DocumentPosting.Lines(Classified(document) with { Treatment = TaxTreatment.Void }, InputVat, OutputVat));
     }
 
+    [Fact]
+    public void 外幣只記在收款的科目()
+    {
+        var foreign = new ForeignAmount(Currency.Usd, 1_000, 31.5m);
+        var document = Classified(Documents.Of(DocumentType.SalesElectronic, 30_000)) with { Foreign = foreign, RateSource = "某銀行" };
+
+        var lines = DocumentPosting.Lines(document, InputVat, OutputVat);
+
+        Assert.Equal(
+            [JournalLine.DebitOf(Settlement, 31_500, "USD 1,000.00 × 31.5（某銀行）") with { Foreign = foreign }, JournalLine.CreditOf(OutputVat, 1_500), JournalLine.CreditOf(Purpose, 30_000)],
+            lines);
+    }
+
     private static TaxDocument Classified(TaxDocument document) => document with { AccountId = Purpose, SettlementAccountId = Settlement };
 
     private static List<JournalLine> Lines((Ulid Account, int Amount)[] debit, (Ulid Account, int Amount)[] credit) =>

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using EzAccounting.Core;
 using EzAccounting.Data;
 using EzAccounting.Desktop;
 using EzAccounting.Tests.Rules;
@@ -12,7 +13,8 @@ namespace EzAccounting.Tests.Desktop;
 /// 用過去版本實際建立的資料庫升級。測試檔的內容是假資料：
 /// 0.2.0 是資本 100,000、4 張已過帳的支出（其中 1 張已沖銷）、1 張草稿；
 /// 0.3.0 是資本 100,000、3 張已過帳的憑證（含固定資產 60,000）、1 張草稿、1 張已移除；
-/// 0.4.0 是 2026-07-01 開始記帳，7–8 月已申報（退稅 3,000），9–10 月已產生申報檔並有 1 個附件，2026-07 已關帳。
+/// 0.4.0 是 2026-07-01 開始記帳，7–8 月已申報（退稅 3,000），9–10 月已產生申報檔並有 1 個附件，2026-07 已關帳；
+/// 0.7.0 是把 0.4.0 升級後，附上 7–8 月的收執聯、9–10 月標示已申報，12 月有 1 張已過帳的支出與 1 張草稿。
 /// 前兩個的 2026-01 都已關帳。
 /// </summary>
 public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
@@ -88,6 +90,24 @@ public sealed class UpgradeTests() : WindowTest("2026-03-20 09:00")
         // 舊的憑證附件仍屬於原來的憑證
         var documents = OpenWorkspace().Documents;
         Assert.Equal("invoice.pdf", Assert.Single(documents.List("2026-10"), item => item.AttachmentCount > 0) is { } item ? documents.Get(item.Id).Attachments[0].FileName : null);
+    }
+
+    [AvaloniaFact]
+    public async Task 從0_7_0升級後可以使用PayPal()
+    {
+        Now = "2026-12-20 09:00";
+        await UpgradeAsync("0.7.0");
+        var ledger = new Ledger(Path.Combine(DataDirectory, "ezaccounting.db"), new Data.TestClock("2026-12-20 09:00"));
+        Assert.All(ledger.Documents.List(), item => Assert.Null(item.Document.Foreign));
+        Assert.Empty(ledger.PayPal.Balances());
+
+        ledger.PayPal.Import([new PayPalTransaction { Code = "T1", Currency = Currency.Usd, Gross = 100, OccurredAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero) }]);
+        ledger.PayPal.Post([ledger.PayPal.List()[0].Id], documentId: null, sources => new VoucherContent(
+            VoucherKind.PayPal, new DateOnly(2026, 12, 1), "存入",
+            ExchangePosting.Other(
+                sources.Transactions[0].Transaction, sources.AccountOf(AccountRole.OwnerAccount).Id, 3_200, new RateInput(32, "x"), default,
+                new ExchangeAccounts(sources.AccountOf(AccountRole.PayPal(Currency.Usd)).Id, default, default, default))));
+        Assert.Equal(new ExchangePosition(100, 3_200), Assert.Single(ledger.PayPal.Balances()).Position);
     }
 
     /// <summary>開啟舊資料庫，並確認原有的每一欄都沒有改變。</summary>

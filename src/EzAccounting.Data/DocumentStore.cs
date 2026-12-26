@@ -6,8 +6,9 @@ namespace EzAccounting.Data;
 /// <param name="VoucherId">有效（沒被沖銷）的傳票。</param>
 /// <param name="VoucherNumber">傳票還是草稿時為 null。</param>
 /// <param name="IsFiled">已列入申報完成的期別，影響申報的內容不能再變動。</param>
+/// <param name="IsPaid">已對應 PayPal 收款，要先取消收款才能沖銷。</param>
 public sealed record StoredDocument(
-    Ulid Id, TaxDocument Document, bool IsRemoved, Ulid? VoucherId, VoucherNumber? VoucherNumber, int AttachmentCount, bool IsFiled)
+    Ulid Id, TaxDocument Document, bool IsRemoved, Ulid? VoucherId, VoucherNumber? VoucherNumber, int AttachmentCount, bool IsFiled, bool IsPaid)
 {
     public bool IsPosted => VoucherNumber is not null;
 }
@@ -95,7 +96,8 @@ public sealed class DocumentStore
                 type = $type, number = $number, number_end = $numberEnd, document_month = $month, issued_on = $issued,
                 filing_period = $period, counterpart_tax_id = $taxId, counterpart_name = $name, amount = $amount, tax = $tax,
                 treatment = $treatment, customs = $customs, is_fixed_asset = $asset, non_deductible_reason = $reason,
-                description = $description, account_id = $account, settlement_account_id = $settlement
+                description = $description, account_id = $account, settlement_account_id = $settlement,
+                currency = $currency, foreign_amount = $foreign, exchange_rate_e8 = $rate, exchange_rate_source = $rateSource
             WHERE id = $id
             """,
             [("$id", id), .. Values(entry.Document)]);
@@ -156,11 +158,11 @@ public sealed class DocumentStore
             INSERT INTO tax_document (
                 id, type, number, number_end, document_month, issued_on, filing_period, counterpart_tax_id, counterpart_name,
                 amount, tax, treatment, customs, is_fixed_asset, non_deductible_reason, description,
-                account_id, settlement_account_id, source, created_at_utc)
+                account_id, settlement_account_id, currency, foreign_amount, exchange_rate_e8, exchange_rate_source, source, created_at_utc)
             VALUES (
                 $id, $type, $number, $numberEnd, $month, $issued, $period, $taxId, $name,
                 $amount, $tax, $treatment, $customs, $asset, $reason, $description,
-                $account, $settlement, $source, $now)
+                $account, $settlement, $currency, $foreign, $rate, $rateSource, $source, $now)
             """,
             [("$id", id), ("$source", source), ("$now", _database.TimeProvider.UtcText()), .. Values(entry.Document)]);
         AddDraft(connection, id, entry.Voucher);
@@ -194,7 +196,7 @@ public sealed class DocumentStore
     internal static IReadOnlyList<StoredDocument> ListActive(SqliteConnection connection, AccountingMonth filingPeriod) =>
         [.. Query(connection, id: null, filingPeriod).Where(document => !document.IsRemoved).OrderBy(document => document.Id)];
 
-    private static StoredDocument Get(SqliteConnection connection, Ulid id) =>
+    internal static StoredDocument Get(SqliteConnection connection, Ulid id) =>
         Query(connection, id, filingPeriod: null).SingleOrDefault() ?? throw new AccountingException(AccountingError.DocumentMissing);
 
     private static List<StoredDocument> Query(SqliteConnection connection, Ulid? id, AccountingMonth? filingPeriod) => connection.Query(
@@ -206,7 +208,11 @@ public sealed class DocumentStore
                (SELECT count(*) FROM attachment WHERE document_id = tax_document.id AND removed_at_utc IS NULL),
                EXISTS (
                    SELECT 1 FROM vat_return_document JOIN vat_return ON vat_return.id = return_id
-                   WHERE document_id = tax_document.id AND vat_return.status = 'filed')
+                   WHERE document_id = tax_document.id AND vat_return.status = 'filed'),
+               currency, foreign_amount, exchange_rate_e8, exchange_rate_source,
+               EXISTS (
+                   SELECT 1 FROM paypal_posting WHERE document_id = tax_document.id
+                   AND NOT EXISTS (SELECT 1 FROM voucher AS reversal WHERE reversal.reverses_voucher_id = paypal_posting.voucher_id))
         FROM tax_document
         LEFT JOIN (
             SELECT document_id, voucher_id FROM document_voucher
@@ -239,12 +245,15 @@ public sealed class DocumentStore
             Description = reader.GetString(15),
             AccountId = reader.GetUlidOrNull(16),
             SettlementAccountId = reader.GetUlidOrNull(17),
+            Foreign = VoucherStore.ReadForeign(reader, 24),
+            RateSource = reader.GetStringOrNull(27) ?? "",
         },
         reader.GetBoolean(18),
         reader.GetUlidOrNull(19),
         reader.IsDBNull(20) ? null : new VoucherNumber(reader.GetInt32(20), reader.GetInt32(21)),
         reader.GetInt32(22),
-        reader.GetBoolean(23));
+        reader.GetBoolean(23),
+        reader.GetBoolean(28));
 
     private static (string, object?)[] Values(TaxDocument document) =>
     [
@@ -265,5 +274,9 @@ public sealed class DocumentStore
         ("$description", document.Description),
         ("$account", document.AccountId),
         ("$settlement", document.SettlementAccountId),
+        ("$currency", document.Foreign?.Currency.Code),
+        ("$foreign", document.Foreign is { } foreign ? MinorUnits.FromAmount(foreign.Amount, foreign.Currency) : null),
+        ("$rate", document.Foreign is { } rated ? ExchangeRate.ToStored(rated.Rate) : null),
+        ("$rateSource", document.Foreign is null ? null : document.RateSource),
     ];
 }
