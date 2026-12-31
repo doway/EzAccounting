@@ -65,7 +65,7 @@ flowchart TD
 - **備份與還原**：備份檔的寫出與核對在 `BackupArchive`，取代資料庫在 `DatabaseRestore`，設定、排程與清理在 `BackupService`（由 `StartupService` 持有，啟動失敗時也能使用）。還原一律先在暫存資料夾核對、升級並確認有公司資料，再整份取代；取代前保留目前的資料庫。`ZipArchive` 不檢查 CRC，讀出的內容都要核對指紋。新增存放資料的檔案或資料夾時，要一併放進備份。格式見 `specs/007-backup-restore/data-model.md`。
 - **PDF 字型**：只用蘋方（Windows 用微軟正黑體）。黑體、宋體會嵌入整套字型，檔案達數十 MB。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
-- **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。
+- **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。公司介紹與產品說明取自官網，視窗高度不可超過 680（有測試）。標誌 `Assets/DowayLogo.png` 是官網的原檔，不可改比例或顏色；DOWAY 名稱與標誌不在 GPL-3.0 的授權範圍內，還沒有註冊商標，不可寫成「商標」。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。

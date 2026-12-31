@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -29,6 +31,60 @@ public sealed class AboutWindowTests : IDisposable
         Assert.Contains("多維科技", Text(window, "AuthorText"));
         Assert.Equal("https://www.doway.com.tw/zh-tw/", window.FindControl<HyperlinkButton>("WebsiteLink")!.NavigateUri!.AbsoluteUri);
         Assert.Equal("https://github.com/doway/EzAccounting", window.FindControl<HyperlinkButton>("SourceLink")!.NavigateUri!.AbsoluteUri);
+    }
+
+    [AvaloniaFact]
+    public void 標誌連到官網而且聲明不在授權範圍內()
+    {
+        var window = Show();
+        var logo = window.FindControl<HyperlinkButton>("LogoLink")!;
+
+        Assert.Equal("https://www.doway.com.tw/zh-tw/", logo.NavigateUri!.AbsoluteUri);
+        Assert.Contains("DOWAY", AutomationProperties.GetName(logo));
+
+        // 不可改變標誌的比例
+        var image = window.FindControl<Image>("LogoImage")!;
+        Assert.Equal(image.Source!.Size.AspectRatio, image.Bounds.Size.AspectRatio, 0.05);
+
+        // DOWAY 還沒有註冊商標
+        Assert.Contains("不在 GPL-3.0 的授權範圍內", Text(window, "LogoNoticeText"));
+        Assert.DoesNotContain("商標", Text(window, "LogoNoticeText"));
+    }
+
+    [AvaloniaFact]
+    public void 其他產品都有連結()
+    {
+        var links = Show().FindControl<Grid>("Products")!.Children.OfType<HyperlinkButton>();
+
+        Assert.Equal(
+            [
+                ("戰股策", "https://www.stockwar.com.tw/"),
+                ("PageSnap 拍頁", "https://www.pagesnap.biz/zh-tw/"),
+                ("PageHello 頁問", "https://www.pagehello.biz/zh-tw"),
+                ("TracePixels", "https://github.com/flight-tom/TracePixels"),
+            ],
+            links.Select(link => ((string)link.Content!, link.NavigateUri!.AbsoluteUri)));
+    }
+
+    [AvaloniaFact]
+    public void 標誌與每個連結都按得到()
+    {
+        var window = Show();
+        var links = window.GetVisualDescendants().OfType<HyperlinkButton>().ToList();
+        Assert.Equal(7, links.Count);
+
+        foreach (var link in links)
+        {
+            var clicked = false;
+            link.Click += (_, _) => clicked = true;
+            var center = link.TranslatePoint(new Point(link.Bounds.Width / 2, link.Bounds.Height / 2), window)!.Value;
+
+            window.MouseMove(center);
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
+
+            Assert.True(clicked, $"{link.NavigateUri} 按不到");
+        }
     }
 
     [AvaloniaTheory]
