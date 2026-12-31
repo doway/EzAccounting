@@ -6,7 +6,8 @@ namespace EzAccounting.Desktop;
 /// <summary>主要畫面：左側選頁面，右側是頁面內容。</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(Workspace workspace, DataInfo data, IReminderScheduler scheduler, BackupService backups, RestoreViewModel restore)
+    public ShellViewModel(
+        Workspace workspace, DataInfo data, IReminderScheduler scheduler, BackupService backups, RestoreViewModel restore, AppearanceViewModel appearance)
     {
         Data = data;
         var reminders = new ReminderViewModel(workspace, scheduler, data.IsCustomLocation);
@@ -21,7 +22,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new AccountsViewModel(workspace),
             new PeriodsViewModel(workspace),
             new BackupViewModel(backups, restore),
-            new CompanyViewModel(workspace, data),
+            new CompanyViewModel(workspace, data, appearance),
         ];
         SelectedPage = Pages[0];
         workspace.TasksChanged += () => _ = reminders.UpdateAsync();

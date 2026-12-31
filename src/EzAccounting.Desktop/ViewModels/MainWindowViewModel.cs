@@ -14,10 +14,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         (_startup, _reminders) = (startup, reminders);
         Restore = NewRestore();
+        Appearance = new AppearanceViewModel(startup.Appearance);
 
         // 備份在背景執行，要回到畫面執行緒才能更新
         startup.Backups.Changed += () => Dispatcher.UIThread.Post(() => (Content as ShellViewModel)?.RefreshBackup());
     }
+
+    public AppearanceViewModel Appearance { get; }
 
     /// <summary>尚未完成時為 null。</summary>
     [ObservableProperty]
@@ -129,7 +132,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ? new SetupViewModel(ready.Workspace, NewRestore(), () => Content = NewShell())
             : NewShell();
 
-        ShellViewModel NewShell() => new(ready.Workspace, data, _reminders, _startup.Backups, NewRestore());
+        ShellViewModel NewShell() => new(ready.Workspace, data, _reminders, _startup.Backups, NewRestore(), Appearance);
     }
 }
 

@@ -9,14 +9,14 @@ namespace EzAccounting.Desktop;
 public sealed partial class TaskRow(TaskItem item) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOverdue), nameof(IsDueSoon), nameof(Opacity))]
+    [NotifyPropertyChangedFor(nameof(IsOverdue), nameof(IsDueSoon), nameof(IsDimmed))]
     public partial TaskItem Item { get; set; } = item;
 
     public bool IsOverdue => Item.Urgency == TaskUrgency.Overdue;
 
     public bool IsDueSoon => Item.Urgency == TaskUrgency.DueSoon;
 
-    public double Opacity => Item.Urgency == TaskUrgency.Done ? 0.5 : 1;
+    public bool IsDimmed => Item.Urgency == TaskUrgency.Done;
 }
 
 /// <summary>申報引導的一個步驟。</summary>

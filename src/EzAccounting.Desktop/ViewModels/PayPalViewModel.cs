@@ -17,7 +17,7 @@ public sealed class PayPalRow(PayPalItem item)
     public string DateText => $"{Item.Date:yyyy-MM-dd}";
 
     /// <summary>不需要入帳的比較淡。</summary>
-    public double Opacity => Item is { IsPosted: false, IsPending: false } ? 0.5 : 1;
+    public bool IsDimmed => Item is { IsPosted: false, IsPending: false };
 }
 
 /// <summary>一個幣別的核對，由上往下相加。</summary>

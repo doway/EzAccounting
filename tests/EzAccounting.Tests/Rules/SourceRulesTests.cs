@@ -17,6 +17,24 @@ public class SourceRulesTests
     [Fact]
     public void 介面以外沒有依賴特定平台() => AssertClean(SourceRules.PlatformSpecific, "Core", "Tax", "Data", "Application");
 
+    private const string FixedColor = @"(?:Foreground|Background|Brush|Fill|Stroke|Color)""?(?:\s+Value)?=""(?!\{|Transparent"")|""#[0-9A-Fa-f]{3,8}""";
+
+    /// <summary>顏色集中在 App.axaml，才能同時調整淺色與深色。</summary>
+    [Fact]
+    public void 畫面沒有寫死的顏色()
+    {
+        var views = RepositoryFiles.Sources("Desktop", "*.axaml").Where(path => !path.EndsWith("/App.axaml", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(views);
+        Assert.All(views, path => Assert.DoesNotMatch(FixedColor, File.ReadAllText(path)));
+    }
+
+    [Theory]
+    [InlineData("""<TextBlock Foreground="Red" />""")]
+    [InlineData("""<Border BorderBrush="#D13438" />""")]
+    [InlineData("""<Setter Property="Background" Value="White" />""")]
+    [InlineData("""<Setter Property="Tag" Value="#FFF" />""")]
+    public void 抓得到寫死的顏色(string view) => Assert.Matches(FixedColor, view);
+
     [Fact]
     public void 掃描範圍涵蓋所有專案()
     {

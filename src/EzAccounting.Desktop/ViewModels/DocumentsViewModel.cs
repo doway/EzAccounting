@@ -19,7 +19,7 @@ public sealed partial class DocumentRow(DocumentListItem item) : ObservableObjec
 
     public string Status => $"{Item.DirectionName}　{Item.StatusName}{(AttachmentCount > 0 ? $"　附件 {AttachmentCount}" : "")}";
 
-    public double Opacity => Item.IsRemoved ? 0.5 : 1;
+    public bool IsDimmed => Item.IsRemoved;
 }
 
 public sealed partial class DocumentsViewModel(Workspace workspace) : PageViewModel

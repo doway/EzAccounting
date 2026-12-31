@@ -11,6 +11,19 @@
       <Button Name="SaveCompanyButton" Classes="accent" Content="儲存" Command="{Binding SaveCommand}" />
       <Border Classes="card">
         <StackPanel Spacing="6">
+          <TextBlock Name="AppearanceTitle" Classes="title" Text="外觀" />
+          <StackPanel Orientation="Horizontal" Spacing="20">
+            <RadioButton Name="SystemAppearance" GroupName="Appearance" Content="跟隨系統" IsChecked="{Binding Appearance.IsSystem}" />
+            <RadioButton Name="LightAppearance" GroupName="Appearance" Content="淺色" IsChecked="{Binding Appearance.IsLight}" />
+            <RadioButton Name="DarkAppearance" GroupName="Appearance" Content="深色" IsChecked="{Binding Appearance.IsDark}" />
+          </StackPanel>
+          <TextBlock Classes="label" TextWrapping="Wrap" Text="選擇後立即套用，並記在這台電腦。" />
+          <SelectableTextBlock Name="AppearanceMessage" Text="{Binding Appearance.Message}"
+                               IsVisible="{Binding Appearance.Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="6">
           <TextBlock Classes="title" Text="資料與版本" />
           <TextBlock Name="VersionText" Text="{Binding AppVersion, StringFormat='版本 {0}'}" />
           <TextBlock Name="DatabaseVersionText" Text="{Binding Data.DatabaseVersion, StringFormat='資料庫版本 {0}'}" />

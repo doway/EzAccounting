@@ -32,12 +32,16 @@ public sealed class StartupService
         _initialize = initialize;
         _timeProvider = timeProvider ?? TimeProvider.System;
         Backups = new BackupService(location, _timeProvider);
+        Appearance = new AppearanceSettings(location);
     }
 
     public DataLocation Location { get; }
 
     /// <summary>啟動失敗時也可以使用。</summary>
     public BackupService Backups { get; }
+
+    /// <summary>不需要資料庫，啟動前就可以使用。</summary>
+    public AppearanceSettings Appearance { get; }
 
     /// <summary>可以重複呼叫；失敗時不會刪除或覆蓋既有的資料庫。</summary>
     public StartupResult Start()

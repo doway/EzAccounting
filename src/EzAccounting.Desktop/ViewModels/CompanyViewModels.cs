@@ -99,11 +99,13 @@ public sealed partial class SetupViewModel(Workspace workspace, RestoreViewModel
     }
 }
 
-public sealed partial class CompanyViewModel(Workspace workspace, DataInfo data) : PageViewModel
+public sealed partial class CompanyViewModel(Workspace workspace, DataInfo data, AppearanceViewModel appearance) : PageViewModel
 {
     public override string Title => "公司";
 
     public DataInfo Data { get; } = data;
+
+    public AppearanceViewModel Appearance { get; } = appearance;
 
     public string AppVersion => DataInfo.AppVersion;
 

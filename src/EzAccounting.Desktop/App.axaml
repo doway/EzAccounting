@@ -1,12 +1,22 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:EzAccounting.Desktop"
              x:Class="EzAccounting.Desktop.App"
+             x:DataType="local:MainWindowViewModel"
              Name="EzAccounting"
              RequestedThemeVariant="Default">
 
   <NativeMenu.Menu>
     <NativeMenu>
       <NativeMenuItem Header="關於 EzAccounting" Click="OnAboutClick" />
+      <NativeMenuItemSeparator />
+      <NativeMenuItem Header="外觀">
+        <NativeMenu>
+          <NativeMenuItem Header="跟隨系統" ToggleType="Radio" IsChecked="{Binding Appearance.IsSystem, Mode=OneWay}" Click="OnSystemAppearanceClick" />
+          <NativeMenuItem Header="淺色" ToggleType="Radio" IsChecked="{Binding Appearance.IsLight, Mode=OneWay}" Click="OnLightAppearanceClick" />
+          <NativeMenuItem Header="深色" ToggleType="Radio" IsChecked="{Binding Appearance.IsDark, Mode=OneWay}" Click="OnDarkAppearanceClick" />
+        </NativeMenu>
+      </NativeMenuItem>
       <NativeMenuItemSeparator />
       <NativeMenuItem Header="隱藏 EzAccounting" Gesture="Cmd+H" Click="OnHideClick" />
       <NativeMenuItemSeparator />
@@ -21,20 +31,53 @@
       <x:String x:Key="StringTextFlyoutCopyText">拷貝</x:String>
       <x:String x:Key="StringTextFlyoutPasteText">貼上</x:String>
 
-      <!-- 錯誤與逾期的文字。同一個紅色在深色與淺色底上不會都清楚，所以分開設定 -->
+      <!-- 佈景預設是 0.5，輸入框的提示文字看不清楚 -->
+      <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+
+      <!-- 所有顏色都集中在這裡和下方的 FluentTheme，不可寫在各個畫面。同一個顏色在深色與淺色底上不會都清楚，所以分開設定；
+           文字與連結的對比要有 4.5 以上，由測試的 Readability 檢查 -->
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="ErrorTextBrush" Color="#C42B1C" />
+          <SolidColorBrush x:Key="ErrorBorderBrush" Color="#D13438" />
+          <SolidColorBrush x:Key="NoticeBorderBrush" Color="#107C10" />
+          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#00589F" />
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#99000000" />
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#99000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="ErrorTextBrush" Color="#FF99A4" />
+          <SolidColorBrush x:Key="ErrorBorderBrush" Color="#F1707B" />
+          <SolidColorBrush x:Key="NoticeBorderBrush" Color="#54B054" />
+          <!-- 選取的項目，依序為一般、滑過、按下 -->
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#006BC7" Opacity="0.42" />
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#006BC7" Opacity="0.5" />
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentHighBrush" Color="#006BC7" Opacity="0.55" />
+          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#00589F" />
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#99E4E4E7" />
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocusedPressed" Color="#99E4E4E7" />
+          <SolidColorBrush x:Key="HyperlinkButtonForeground" Color="#6CB4FF" />
+          <SolidColorBrush x:Key="HyperlinkButtonForegroundPointerOver" Color="#9CCBFF" />
+          <SolidColorBrush x:Key="HyperlinkButtonForegroundPressed" Color="#6CB4FF" />
+          <SolidColorBrush x:Key="HyperlinkButtonForegroundVisited" Color="#6CB4FF" />
+          <SolidColorBrush x:Key="HyperlinkButtonForegroundVisitedPointerOver" Color="#9CCBFF" />
+          <SolidColorBrush x:Key="HyperlinkButtonForegroundVisitedPressed" Color="#6CB4FF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
-    <FluentTheme />
+    <!-- 固定強調色：跟著 macOS 的強調色時，連結與按鈕上的字可能看不清楚。深色用深灰底與柔和的淺色字，不用純黑與純白 -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#0067C0" />
+        <ColorPaletteResources x:Key="Dark" Accent="#006BC7" RegionColor="#1E1E1E"
+                               BaseHigh="#E4E4E7" BaseMediumHigh="#CCE4E4E7" BaseMedium="#99E4E4E7" BaseMediumLow="#66E4E4E7" BaseLow="#33E4E4E7"
+                               AltHigh="#1E1E1E" AltMediumHigh="#CC1E1E1E" AltMedium="#991E1E1E" AltMediumLow="#661E1E1E" AltLow="#331E1E1E"
+                               ChromeWhite="#F0F0F0" ListLow="#14FFFFFF" ListMedium="#1AFFFFFF" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <!-- 指定繁體中文字型，避免共用漢字顯示成日文或簡體字形 -->
     <Style Selector="Window">
       <Setter Property="FontFamily" Value="PingFang TC, Microsoft JhengHei UI, $Default" />
@@ -49,6 +92,13 @@
     <Style Selector="TextBlock.label">
       <Setter Property="Opacity" Value="0.75" />
     </Style>
+    <!-- 清單中已經處理完的項目。再淡就看不清楚；選取時底色較深，所以不淡化 -->
+    <Style Selector="StackPanel.dimmed">
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+    <Style Selector="ListBoxItem:selected StackPanel.dimmed">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="SelectableTextBlock">
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
@@ -60,11 +110,11 @@
     </Style>
     <Style Selector="Border.error">
       <Setter Property="Padding" Value="12" />
-      <Setter Property="BorderBrush" Value="#D13438" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
     </Style>
     <Style Selector="Border.notice">
       <Setter Property="Padding" Value="12" />
-      <Setter Property="BorderBrush" Value="#107C10" />
+      <Setter Property="BorderBrush" Value="{DynamicResource NoticeBorderBrush}" />
     </Style>
     <!-- 欄位：上方是名稱，下方是輸入框 -->
     <Style Selector="StackPanel.field">
