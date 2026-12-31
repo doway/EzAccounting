@@ -38,9 +38,9 @@ flowchart LR
 
 ## 關於 EzAccounting
 
-每次開啟程式，都會先看到這個視窗，裡面有版本、授權和作者資訊。看完之後按「關閉」。
+每次開啟程式，都會先看到這個視窗，裡面有版本、授權，以及作者 [DOWAY 多維科技](https://www.doway.com.tw/zh-tw/) 的介紹。按標誌、網址或產品名稱，會用瀏覽器開啟網站。看完之後按「關閉」。
 
-<img src="images/01-about.png" width="560" alt="關於 EzAccounting 視窗，右下角有關閉按鈕">
+<img src="images/01-about.png" width="560" alt="關於 EzAccounting 視窗，有版權與授權、作者標誌與產品連結，右下角有關閉按鈕">
 
 第一次使用時，接著會進入公司設定。
 

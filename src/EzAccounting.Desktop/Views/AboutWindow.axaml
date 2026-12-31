@@ -3,10 +3,10 @@
         xmlns:local="using:EzAccounting.Desktop"
         x:Class="EzAccounting.Desktop.AboutWindow"
         Title="關於 EzAccounting"
-        Width="500" SizeToContent="Height"
+        Width="560" SizeToContent="Height"
         CanResize="False" CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
-  <StackPanel Margin="24" Spacing="14">
+  <StackPanel Margin="24" Spacing="12">
 
     <DockPanel HorizontalSpacing="12">
       <Image Name="AppIcon" Source="/Assets/AppIcon.png" Width="88" Height="88" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -35,10 +35,30 @@
 
     <Border Classes="card">
       <StackPanel Spacing="8">
-        <TextBlock Classes="title" Text="作者：DOWAY 多維科技" />
+        <DockPanel HorizontalSpacing="12">
+          <TextBlock Classes="title" Text="作者" VerticalAlignment="Center" />
+          <HyperlinkButton Name="WebsiteLink" DockPanel.Dock="Right" Content="www.doway.com.tw" Padding="0" VerticalAlignment="Center"
+                           ToolTip.Tip="用瀏覽器開啟多維科技的官方網站" NavigateUri="https://www.doway.com.tw/zh-tw/" />
+          <HyperlinkButton Name="LogoLink" Padding="0" HorizontalAlignment="Left" AutomationProperties.Name="DOWAY 多維科技官方網站"
+                           ToolTip.Tip="用瀏覽器開啟多維科技的官方網站" NavigateUri="https://www.doway.com.tw/zh-tw/">
+            <Image Name="LogoImage" Source="/Assets/DowayLogo.png" Height="28" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          </HyperlinkButton>
+        </DockPanel>
+        <!-- 公司介紹與產品說明取自官網，官網更新時要一起改 -->
         <SelectableTextBlock Name="AuthorText"
-                             Text="多維科技專注於開放資料、金融科技與人工智慧，希望把過去只有企業才用得起的技術，做成一般人也能上手、負擔得起的工具。產品包括台股選股與模擬回測工具「戰股策」，以及填一張表就能製作活動頁的「PageSnap 拍頁」。" />
-        <HyperlinkButton Name="WebsiteLink" Content="官方網站 www.doway.com.tw" Padding="0" NavigateUri="https://www.doway.com.tw/zh-tw/" />
+                             Text="把專業，降維成日常。多維科技專注於開放資料、金融科技與人工智慧，把過去只有企業才用得起的技術，做成一般人打開就能用的工具。" />
+        <Grid Name="Products" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <HyperlinkButton Content="戰股策" Padding="0" NavigateUri="https://www.stockwar.com.tw" />
+          <SelectableTextBlock Grid.Column="1" Text="台股選股與模擬回測" />
+          <HyperlinkButton Grid.Row="1" Content="PageSnap 拍頁" Padding="0" NavigateUri="https://www.pagesnap.biz/zh-tw/" />
+          <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="填一張表，做好活動頁" />
+          <HyperlinkButton Grid.Row="2" Content="PageHello 頁問" Padding="0" NavigateUri="https://www.pagehello.biz/zh-tw" />
+          <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="貼上一行程式碼，和網站訪客即時對話" />
+          <HyperlinkButton Grid.Row="3" Content="TracePixels" Padding="0" NavigateUri="https://github.com/flight-tom/TracePixels" />
+          <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="開源的 macOS 截圖工具" />
+        </Grid>
+        <SelectableTextBlock Name="LogoNoticeText" Classes="label" FontSize="12"
+                             Text="DOWAY 名稱與標誌屬於多維科技有限公司，不在 GPL-3.0 的授權範圍內。" />
       </StackPanel>
     </Border>
 

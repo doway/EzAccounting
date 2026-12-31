@@ -56,4 +56,4 @@ EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccou
 
 ## 授權
 
-© 2026 多維科技有限公司。採用 [GPL-3.0](LICENSE)，不提供任何擔保。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。
+© 2026 多維科技有限公司。採用 [GPL-3.0](LICENSE)，不提供任何擔保。DOWAY 名稱與標誌屬於[多維科技有限公司](https://www.doway.com.tw/zh-tw/)，不在 GPL-3.0 的授權範圍內。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。
