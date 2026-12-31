@@ -67,11 +67,24 @@ public sealed class AboutWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void 有操作手冊與教學影片的連結()
+    {
+        var links = Show().GetVisualDescendants().OfType<HelpLinks>().Single().Children.OfType<HyperlinkButton>();
+
+        Assert.Equal(
+            [
+                ("操作手冊", "https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md"),
+                ("教學影片", "https://www.youtube.com/watch?v=FHpYG_bzw7E"),
+            ],
+            links.Select(link => ((string)link.Content!, link.NavigateUri!.AbsoluteUri)));
+    }
+
+    [AvaloniaFact]
     public void 標誌與每個連結都按得到()
     {
         var window = Show();
         var links = window.GetVisualDescendants().OfType<HyperlinkButton>().ToList();
-        Assert.Equal(7, links.Count);
+        Assert.Equal(9, links.Count);
 
         foreach (var link in links)
         {

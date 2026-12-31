@@ -21,12 +21,7 @@
       <DockPanel Margin="0,12">
         <TextBlock Name="CustomLocationText" DockPanel.Dock="Bottom" Margin="12,8" FontSize="12" TextWrapping="Wrap" FontWeight="SemiBold"
                    IsVisible="{Binding Data.IsCustomLocation}" Text="測試資料" ToolTip.Tip="{Binding CustomLocationNotice}" />
-        <StackPanel Name="HelpLinks" DockPanel.Dock="Bottom" Margin="0,8,0,0">
-          <HyperlinkButton Name="ManualLink" Content="操作手冊" Padding="12,4" ToolTip.Tip="用瀏覽器開啟操作手冊"
-                           NavigateUri="https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md" />
-          <HyperlinkButton Name="VideoLink" Content="教學影片" Padding="12,4" ToolTip.Tip="用瀏覽器開啟 YouTube 的教學影片"
-                           NavigateUri="https://www.youtube.com/watch?v=FHpYG_bzw7E" />
-        </StackPanel>
+        <local:HelpLinks DockPanel.Dock="Bottom" Margin="0,8,0,0" />
         <ListBox Name="PageList" Background="Transparent" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" SelectionMode="AlwaysSelected">
           <ListBox.Styles>
             <!-- 比佈景預設的矮，視窗最小時所有頁面與下方的連結才放得下 -->

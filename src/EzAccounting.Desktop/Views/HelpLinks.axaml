@@ -1,0 +1,8 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            x:Class="EzAccounting.Desktop.HelpLinks">
+  <HyperlinkButton Name="ManualLink" Content="操作手冊" Padding="12,4" ToolTip.Tip="用瀏覽器開啟操作手冊"
+                   NavigateUri="https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md" />
+  <HyperlinkButton Name="VideoLink" Content="教學影片" Padding="12,4" ToolTip.Tip="用瀏覽器開啟 YouTube 的教學影片"
+                   NavigateUri="https://www.youtube.com/watch?v=FHpYG_bzw7E" />
+</StackPanel>

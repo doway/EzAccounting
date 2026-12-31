@@ -287,6 +287,35 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
     [AvaloniaTheory]
     [InlineData("Light")]
     [InlineData("Dark")]
+    public async Task 還沒有公司資料時不必捲動就看得到操作手冊與教學影片(string theme)
+    {
+        var window = await OpenAsync(setUp: false);
+        window.RequestedThemeVariant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;
+        Settle(window);
+        Snapshot(window, $"開始使用 {theme}");
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        Settle(window);
+        Snapshot(window, $"開始使用（最小） {theme}");
+
+        foreach (var name in new[] { "ManualLink", "VideoLink" })
+        {
+            var link = Find<HyperlinkButton>(window, name);
+            var bounds = link.GetTransformedBounds()!.Value;
+            Assert.True(bounds.Clip.Contains(bounds.Bounds.TransformToAABB(bounds.Transform)), $"{name} 沒有完整顯示");
+
+            var clicks = 0;
+            link.Click += (_, _) => clicks++;
+            Click(window, link);
+            Assert.True(link.Focus(NavigationMethod.Tab));
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Settle(window);
+            Assert.Equal(2, clicks);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
     public async Task 每一頁都有操作手冊與教學影片的連結(string theme)
     {
         var window = await OpenAsync();
