@@ -10,6 +10,8 @@
 
     <DockPanel HorizontalSpacing="12">
       <Image Name="AppIcon" Source="/Assets/AppIcon.png" Width="88" Height="88" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <!-- 抵銷連結本身的右邊距，和下方卡片對齊 -->
+      <local:HelpLinks DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,-12,0" />
       <StackPanel Spacing="2" VerticalAlignment="Center">
         <TextBlock FontSize="26" FontWeight="SemiBold" Text="EzAccounting" />
         <TextBlock Name="VersionText" Classes="label" Text="{Binding Source={x:Static local:DataInfo.AppVersion}, StringFormat='版本 {0}'}" />
