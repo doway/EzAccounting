@@ -67,6 +67,7 @@ flowchart TD
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。公司介紹與產品說明取自官網，視窗高度不可超過 680（有測試）。標誌 `Assets/DowayLogo.png` 是官網的原檔，不可改比例或顏色；DOWAY 名稱與標誌不在 GPL-3.0 的授權範圍內，還沒有註冊商標，不可寫成「商標」。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
+- **外觀**：「淺色、深色、跟隨系統」存在資料資料夾的 `appearance.json`（`AppearanceSettings`），不放進備份。`AppearanceViewModel` 由 `MainWindowViewModel` 在視窗出現前建立並套用，否則會閃過另一種外觀；「公司」頁與選單列共用它。所有顏色集中在 `App.axaml`，深色不用純黑與純白，畫面裡不可寫死顏色（有測試）。`WindowTest.Snapshot` 會在兩種外觀檢查文字對比（4.5 以上），新增畫面時要呼叫它。
 - **操作手冊與教學影片的連結**：網址只寫在 `HelpLinks`，主畫面、「開始使用」與「關於」共用。已安裝的舊版會一直連到原本的網址，更換影片時不可刪除原影片。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。

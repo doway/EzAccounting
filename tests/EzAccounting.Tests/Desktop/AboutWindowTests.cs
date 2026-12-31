@@ -116,6 +116,15 @@ public sealed class AboutWindowTests : IDisposable
             frame.Save(Path.Combine(directory, $"關於 {theme}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
 
+        Readability.AssertReadable(window, "關於");
+        foreach (var link in window.GetVisualDescendants().OfType<HyperlinkButton>())
+        {
+            link.IsVisited = true;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Readability.AssertReadable(window, "關於，連結都按過");
+
         // 最小的 MacBook 螢幕扣掉選單列與 Dock 後仍放得下
         Assert.InRange(window.ClientSize.Height, 300, 680);
         Assert.All(
@@ -168,7 +177,7 @@ public sealed class AboutWindowTests : IDisposable
     {
         var items = NativeMenu.GetMenu(Avalonia.Application.Current!)!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator);
 
-        Assert.Equal(["關於 EzAccounting", "隱藏 EzAccounting", "結束 EzAccounting"], items.Select(item => item.Header));
+        Assert.Equal(["關於 EzAccounting", "外觀", "隱藏 EzAccounting", "結束 EzAccounting"], items.Select(item => item.Header));
     }
 
     private static string Text(Window window, string name) => window.FindControl<SelectableTextBlock>(name)!.Text!;

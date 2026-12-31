@@ -18,7 +18,7 @@
                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="local:PayPalRow">
-            <StackPanel Opacity="{Binding Opacity}">
+            <StackPanel Classes.dimmed="{Binding IsDimmed}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="1" Text="{Binding Item.AmountText}" />

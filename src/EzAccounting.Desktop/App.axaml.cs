@@ -14,10 +14,9 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var window = new MainWindow
-            {
-                DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment()), new MacReminderScheduler()),
-            };
+            // 選單列的「外觀」也要用
+            DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment()), new MacReminderScheduler());
+            var window = new MainWindow { DataContext = DataContext };
             window.Opened += (_, _) => AboutWindow.Open(window);
             desktop.MainWindow = window;
         }
@@ -32,6 +31,14 @@ public partial class App : Avalonia.Application
             AboutWindow.Open(window);
         }
     }
+
+    private AppearanceViewModel? Appearance => (DataContext as MainWindowViewModel)?.Appearance;
+
+    private void OnSystemAppearanceClick(object? sender, EventArgs e) => Appearance?.IsSystem = true;
+
+    private void OnLightAppearanceClick(object? sender, EventArgs e) => Appearance?.IsLight = true;
+
+    private void OnDarkAppearanceClick(object? sender, EventArgs e) => Appearance?.IsDark = true;
 
     private void OnHideClick(object? sender, EventArgs e) =>
         (TryGetFeature(typeof(IActivatableLifetime)) as IActivatableLifetime)?.TryEnterBackground();

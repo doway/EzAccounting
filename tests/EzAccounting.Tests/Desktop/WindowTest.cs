@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using EzAccounting.Application;
@@ -58,14 +59,27 @@ public abstract class WindowTest(string now) : IDisposable
         }
     }
 
-    /// <summary>設定環境變數時把畫面存成圖片，供人工檢查版面。</summary>
+    /// <summary>檢查文字在淺色與深色外觀都看得清楚；測試已經指定外觀時只檢查那一種。設定環境變數時把畫面存成圖片，供人工檢查版面。</summary>
     protected static void Snapshot(Window window, string name)
     {
-        if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
+        var requested = window.RequestedThemeVariant;
+        ThemeVariant[] themes = requested is null || requested == ThemeVariant.Default ? [ThemeVariant.Light, ThemeVariant.Dark] : [requested];
+        foreach (var theme in themes)
         {
-            Directory.CreateDirectory(directory);
-            window.CaptureRenderedFrame()!.Save(Path.Combine(directory, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            window.RequestedThemeVariant = theme;
+            Settle(window);
+            if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
+            {
+                Directory.CreateDirectory(directory);
+                var suffix = themes.Length > 1 && theme == ThemeVariant.Dark ? "（深色）" : "";
+                window.CaptureRenderedFrame()!.Save(Path.Combine(directory, $"{name}{suffix}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            }
+
+            Readability.AssertReadable(window, name);
         }
+
+        window.RequestedThemeVariant = requested;
+        Settle(window);
     }
 
     /// <summary>開啟程式並停在傳票頁；停在第一頁時用 <paramref name="startOnHome"/>。</summary>

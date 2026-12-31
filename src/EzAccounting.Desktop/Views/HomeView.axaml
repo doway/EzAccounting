@@ -51,7 +51,7 @@
              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemTemplate>
         <DataTemplate DataType="local:TaskRow">
-          <StackPanel Opacity="{Binding Opacity}">
+          <StackPanel Classes.dimmed="{Binding IsDimmed}">
             <TextBlock Text="{Binding Item.Name}" TextWrapping="Wrap" />
             <TextBlock Classes="label" FontSize="12" Text="{Binding Item.DateText, StringFormat='期限 {0}'}" />
             <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding Item.StatusText}"
