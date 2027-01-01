@@ -3,6 +3,7 @@
         xmlns:local="using:EzAccounting.Desktop"
         x:Class="EzAccounting.Desktop.AboutWindow"
         Title="關於 EzAccounting"
+        Icon="/Assets/AppIcon.ico"
         Width="560" SizeToContent="Height"
         CanResize="False" CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">

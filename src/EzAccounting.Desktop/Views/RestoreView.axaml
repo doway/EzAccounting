@@ -15,7 +15,7 @@
 
     <StackPanel Classes="field" IsVisible="{Binding NeedsPassword}">
       <TextBlock TextWrapping="Wrap" Text="這份備份有加密，請輸入備份時設定的密碼" />
-      <TextBox Name="RestorePasswordBox" PasswordChar="•" Text="{Binding Password}" />
+      <TextBox Classes="plain" Name="RestorePasswordBox" PasswordChar="•" Text="{Binding Password}" />
       <Button Name="CheckBackupButton" Classes="accent" Content="檢查備份" Command="{Binding CheckCommand}" IsEnabled="{Binding IsReady}" />
     </StackPanel>
 

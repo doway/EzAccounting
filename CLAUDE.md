@@ -13,7 +13,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 與
 已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）、財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV）、備份與還原（#9：單一檔案、加密、自動備份、還原與復原），以及國外收入的第一階段（#10：PayPal 匯入與入帳、外幣憑證、年底評價、兌換損益計算表）。#10 的零稅率申報還沒開始，缺少的資訊見 `specs/008-foreign-income/handoff.md`。
 
 - **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon 與 Windows 11 x64，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
-- **Windows 版**：使用者於 2027-01-01 決定正式支援，第一版在 #47 開發，還沒有發佈。第一版沒有程式碼簽章，也沒有系統通知。
+- **Windows 版**：使用者於 2027-01-01 決定正式支援（#47），0.16.0.0 起和 macOS 版一起發佈，只支援 Windows 11 x64。沒有程式碼簽章（開啟「智慧型應用程式控制」的電腦會直接擋下），也沒有系統通知。和官方申報軟體在同一台電腦的流程，已用假資料通過四個審核步驟，沒有實際上傳。取得免費簽章的做法見 #49。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
 - **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；外幣成本、匯率與兌換損益見 `specs/008-foreign-income/research.md`；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。打包時由 `scripts/third-party-notices.py` 附上所有套件的授權全文；套件本身沒有附授權檔時會停止打包，要從原始專案取得並放進 `packaging/licenses/`。
@@ -28,14 +28,14 @@ dotnet test                                               # 全部測試
 dotnet test --filter "FullyQualifiedName~UlidTests"       # 單一測試類別
 dotnet test --filter "FullyQualifiedName~UlidTests.系統時間倒退時仍然遞增"   # 單一測試
 scripts/build-app.sh                                      # 打包成 artifacts/EzAccounting.app
-scripts/build-windows.sh                                  # 確認 win-arm64、win-x64 可建置
+scripts/build-windows.sh                                  # 在 macOS 打包成 artifacts/windows/EzAccounting-windows-x64.zip
 
 # 執行。開發時一定要指定測試用的資料位置，否則會建立或升級使用者的正式資料庫
 EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccounting.Desktop
 open --env EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" artifacts/EzAccounting.app
 ```
 
-GitHub Actions（`.github/workflows/build.yml`）會在每個 PR 建置、測試並打包。**合併到 `main` 時，版號還沒有 Release 就會自動發佈**，所以合併有升版的 PR 等於對外發佈新版本；只改 `.md` 時不執行。
+GitHub Actions（`.github/workflows/build.yml`）會在每個 PR 於 macOS 與 Windows 執行全部測試、打包兩種系統的檔案，並在 Windows 用 `packaging/windows/check-app.ps1` 實際開啟要發佈的檔案；全部通過才會發佈。**合併到 `main` 時，版號還沒有 Release 就會自動發佈**，所以合併有升版的 PR 等於對外發佈新版本；只改 `.md` 時不執行。
 
 正式資料在 `~/Library/Application Support/EzAccounting`；升級、關帳與還原前的資料庫備份在其中的 `Backups`，備份設定在 `backup.json`。
 
@@ -64,12 +64,17 @@ flowchart TD
 - **外幣與 PayPal**：明細的解析在 `PayPalFile`（只接受英文版，日期順序與時區不明時由使用者選擇，不可猜測），流程在 `PayPalService`，成本與分錄在 `ExchangePosting`，`PayPalStore` 在過帳的同一個交易內讀取餘額並計算。PayPal 科目只能由這裡入帳，傳票與憑證頁都不列出；取消只能從最近一筆開始，移動平均成本才能重算。客戶付款一定要對應銷項憑證，還有沒處理的收款時不能產生申報檔，否則會漏報銷售額。
 - **年底評價**：在 `RevaluationService`，12 月 31 日過帳並在次年 1 月 1 日迴轉，用獨立的未實現科目，不影響成本；兌換損益計算表把已實現與未實現分開列示。
 - **備份與還原**：備份檔的寫出與核對在 `BackupArchive`，取代資料庫在 `DatabaseRestore`，設定、排程與清理在 `BackupService`（由 `StartupService` 持有，啟動失敗時也能使用）。還原一律先在暫存資料夾核對、升級並確認有公司資料，再整份取代；取代前保留目前的資料庫。`ZipArchive` 不檢查 CRC，讀出的內容都要核對指紋。新增存放資料的檔案或資料夾時，要一併放進備份。格式見 `specs/007-backup-restore/data-model.md`。
-- **PDF 字型**：只用蘋方（Windows 用微軟正黑體）。黑體、宋體會嵌入整套字型，檔案達數十 MB。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
+- **PDF 字型**：macOS 用蘋方，Windows 用微軟正黑體。微軟正黑體是 TrueType，會嵌入整套字型而達數十 MB，所以由 `FontSubset` 先精簡成只有用到的字，並重做字碼對照表，否則搜尋與複製會得到部首符號（例如「目」變成 U+2F6C）。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。公司介紹與產品說明取自官網，視窗高度不可超過 680（有測試）。標誌 `Assets/DowayLogo.png` 是官網的原檔，不可改比例或顏色；DOWAY 名稱與標誌不在 GPL-3.0 的授權範圍內，還沒有註冊商標，不可寫成「商標」。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **外觀**：「淺色、深色、跟隨系統」存在資料資料夾的 `appearance.json`（`AppearanceSettings`），不放進備份。`AppearanceViewModel` 由 `MainWindowViewModel` 在視窗出現前建立並套用，否則會閃過另一種外觀；「公司」頁與選單列共用它。所有顏色集中在 `App.axaml`，深色不用純黑與純白，畫面裡不可寫死顏色（有測試）。`WindowTest.Snapshot` 會在兩種外觀檢查文字對比（4.5 以上），新增畫面時要呼叫它。
 - **操作手冊與教學影片的連結**：網址只寫在 `HelpLinks`，主畫面、「開始使用」與「關於」共用。已安裝的舊版會一直連到原本的網址，更換影片時不可刪除原影片。
+- **系統的差異**：使用中的系統由 `HostSystem` 從 `StartupService` 傳入，文字依它改變，測試可以在 Mac 檢查 Windows 的文字與畫面；判斷實際系統的程式只放在 `EzAccounting.Desktop/Platform/`。
+- **輸入法**：只有數字、英文或密碼的輸入框要加 `Classes="plain"`，否則 Windows 在注音中文模式時輸入不進去；可以輸入中文的欄位不加。新增輸入框時要同時更新 `WindowsVersionTests` 的分類。
+- **同一份資料只開啟一個程式**（Windows）：`Platform/SingleInstance` 依資料位置判斷，再次開啟時切換到原本的視窗。
+- **寫入排隊**：`LedgerDatabase` 讓同一個程式內的寫入依序進行，只靠 SQLite 的等候時間，連續寫入時備份會一直搶不到而失敗。
+- **兩種系統的備份**：`CrossSystemBackupTests` 會還原 macOS 與 Windows 實際產生的備份，這些固定檔只放假資料，不可為了讓測試通過而重新產生。
 - **共用實作各只有一份**：主鍵用 `Ulid.NewUlid()` 與 `ToByteArray()`，金額用 `MinorUnits`，不可另外自行換算。
 - **資料庫連線**：一律用 `DatabaseConnection.Open()`，它會啟用外鍵檢查並關閉連線集區。
 - **macOS 專屬功能**（鑰匙圈、通知等）：介面定義放在 `EzAccounting.Application`，實作放在 `EzAccounting.Desktop/Platform/`，並確認在 Windows 上會回報不能使用。

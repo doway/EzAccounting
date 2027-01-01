@@ -242,6 +242,11 @@ public sealed class DatabaseInitializerTests : IDisposable
     [UnsupportedOSPlatform("windows")]
     public void 資料夾無法寫入時拒絕()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         var readOnly = _directory.File("唯讀");
         Directory.CreateDirectory(readOnly);
         File.SetUnixFileMode(readOnly, UnixFileMode.UserRead | UnixFileMode.UserExecute);

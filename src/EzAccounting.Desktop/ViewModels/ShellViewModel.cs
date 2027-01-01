@@ -10,6 +10,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Workspace workspace, DataInfo data, IReminderScheduler scheduler, BackupService backups, RestoreViewModel restore, AppearanceViewModel appearance)
     {
         Data = data;
+        HasAboutLink = workspace.Host == HostSystem.Windows;
         var reminders = new ReminderViewModel(workspace, scheduler, data.IsCustomLocation);
         Pages =
         [
@@ -30,6 +31,9 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     public DataInfo Data { get; }
+
+    /// <summary>macOS 從選單列開啟「關於」，Windows 沒有選單列。</summary>
+    public bool HasAboutLink { get; }
 
     public string CustomLocationNotice => DataInfo.CustomLocationNotice;
 

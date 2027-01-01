@@ -44,7 +44,7 @@
               <TextBlock Classes="title" Text="新增科目" />
               <StackPanel Classes="field">
                 <TextBlock Text="編號" />
-                <TextBox Name="NewCodeBox" Text="{Binding NewCode}" />
+                <TextBox Classes="plain" Name="NewCodeBox" Text="{Binding NewCode}" />
               </StackPanel>
               <StackPanel Classes="field">
                 <TextBlock Text="名稱" />

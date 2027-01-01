@@ -9,7 +9,7 @@ flowchart LR
     subgraph win[Windows　官方軟體]
         A[步驟五<br/>繳稅方式登錄] --> B[步驟六<br/>申報上傳]
     end
-    subgraph mac[Mac　EzAccounting]
+    subgraph mac[EzAccounting]
         C[標示已申報] --> D[記下繳稅] --> E[關帳] --> F[標示繳稅完成<br/>附上收執聯]
     end
     B --> C

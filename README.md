@@ -2,7 +2,7 @@
 
 # EzAccounting
 
-給台灣一人公司使用的簡易會計系統，為 macOS 單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
+給台灣一人公司使用的簡易會計系統，為 macOS 與 Windows 的單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
 
 > **還在開發中，沒有實際用來報過稅。** 申報前請自行核對，或與會計師、國稅局確認。
 
@@ -10,10 +10,10 @@
 
 - 傳票、會計科目、沖銷與關帳
 - 進銷項憑證：匯入財政部平台的媒體申報檔、附件、自動產生傳票
-- 營業稅 401：計算並產生申報檔，搭配申報步驟引導與期限提醒
+- 營業稅 401：計算並產生申報檔，搭配申報步驟引導與期限提醒（Windows 版沒有系統通知，期限顯示在程式裡）
 - 財務報表：損益表、資產負債表、試算表、總分類帳、日記帳，可匯出 PDF 與 CSV
 - PayPal 匯入、外幣憑證與兌換損益
-- 備份（可加密）與還原
+- 備份（可加密）與還原，macOS 與 Windows 的備份可以互相還原
 
 資料只存在自己的電腦，程式不會上傳任何資料。營業稅的審核與上傳，要在 Windows 用財政部的官方申報軟體完成。目前還不支援零稅率與免稅申報。
 
@@ -22,11 +22,16 @@
 
 ## 下載
 
-需要 Apple Silicon（M1 以後）的 Mac 與 macOS 14 以上。
-
 **[下載最新版本](https://github.com/doway/EzAccounting/releases/latest)**
 
-解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
+| 系統 | 需要 | 檔案 |
+|---|---|---|
+| macOS | Apple Silicon（M1 以後）的 Mac，macOS 14 以上 | `EzAccounting-macos-arm64.zip` |
+| Windows | Windows 11，x64（Intel 或 AMD 處理器） | `EzAccounting-windows-x64.zip` |
+
+**macOS**：解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
+
+**Windows**：解壓縮後開啟 `EzAccounting.exe`，不需要安裝。本程式還沒有數位簽章，第一次開啟時系統可能會警告；電腦有開啟「智慧型應用程式控制」時會直接擋下，[而且不能只放行單一程式](https://support.microsoft.com/zh-tw/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)。做法見[操作手冊](docs/manual/01-install.md#第一次開啟被擋下時)。
 
 ## 使用說明
 
@@ -36,12 +41,13 @@
 
 ## 從原始碼建置
 
-需要 .NET SDK 10.0.4xx 與 Xcode Command Line Tools。
+需要 .NET SDK 10.0.4xx；打包 macOS 版另外需要 Xcode Command Line Tools。
 
 ```bash
 dotnet build
 dotnet test
-scripts/build-app.sh   # 產生 artifacts/EzAccounting.app
+scripts/build-app.sh       # 產生 artifacts/EzAccounting.app
+scripts/build-windows.sh   # 產生 artifacts/windows/EzAccounting-windows-x64.zip，可以在 macOS 執行
 ```
 
 開發時請指定測試用的資料位置，避免動到正式資料：
@@ -56,4 +62,4 @@ EZACCOUNTING_DATA_DIR="$PWD/artifacts/dev-data" dotnet run --project src/EzAccou
 
 ## 授權
 
-© 2026 多維科技有限公司。採用 [GPL-3.0](LICENSE)，不提供任何擔保。DOWAY 名稱與標誌屬於[多維科技有限公司](https://www.doway.com.tw/zh-tw/)，不在 GPL-3.0 的授權範圍內。使用到的第三方軟體與授權，打包時會寫入 `EzAccounting.app/Contents/Resources/THIRD-PARTY-NOTICES.txt`。
+© 2026 多維科技有限公司。採用 [GPL-3.0](LICENSE)，不提供任何擔保。DOWAY 名稱與標誌屬於[多維科技有限公司](https://www.doway.com.tw/zh-tw/)，不在 GPL-3.0 的授權範圍內。使用到的第三方軟體與授權，打包時會寫入 `THIRD-PARTY-NOTICES.txt`：macOS 版在 `EzAccounting.app/Contents/Resources`，Windows 版在壓縮檔裡。

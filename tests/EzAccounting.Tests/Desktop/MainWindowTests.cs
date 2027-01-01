@@ -122,7 +122,7 @@ public sealed class MainWindowTests : IDisposable
     [AvaloniaFact]
     public async Task 切換深淺色時不必重開就改變()
     {
-        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path)));
+        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path), HostSystem.Mac));
         await WaitUntilStarted(window);
         var app = Avalonia.Application.Current!;
         try
@@ -148,7 +148,8 @@ public sealed class MainWindowTests : IDisposable
         Assert.True(Avalonia.Application.Current.TryGetResource("StringTextFlyoutCopyText", ThemeVariant.Default, out var copy));
         Assert.True(Avalonia.Application.Current.TryGetResource("StringTextFlyoutPasteText", ThemeVariant.Default, out var paste));
 
-        Assert.Equal(["剪下", "拷貝", "貼上"], new[] { cut, copy, paste });
+        // 兩種系統的用詞不同：macOS 是「拷貝」，Windows 是「複製」
+        Assert.Equal(["剪下", OperatingSystem.IsWindows() ? "複製" : "拷貝", "貼上"], new[] { cut, copy, paste });
     }
 
     private static MainWindow Show(StartupService service)

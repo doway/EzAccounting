@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- 只有 Platform/ 用到，以呼叫 macOS 系統函式 -->
+    <!-- 只有 Platform/ 用到，以呼叫系統函式 -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OutputType>WinExe</OutputType>
     <AssemblyName>EzAccounting</AssemblyName>
     <RootNamespace>EzAccounting.Desktop</RootNamespace>
+    <!-- Windows 的執行檔圖示，以及檔案內容的名稱與說明 -->
+    <ApplicationIcon>Assets/AppIcon.ico</ApplicationIcon>
+    <Product>EzAccounting</Product>
+    <AssemblyTitle>EzAccounting</AssemblyTitle>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\EzAccounting.Application\EzAccounting.Application.csproj" />
@@ -17,6 +21,8 @@
   <ItemGroup>
     <!-- 由 packaging/macos/make-icon.swift 產生 -->
     <AvaloniaResource Include="Assets/AppIcon.png" />
+    <!-- 由 packaging/windows/make-icon.py 產生 -->
+    <AvaloniaResource Include="Assets/AppIcon.ico" />
     <!-- 官網的 images/doway-logo-2.png，不可改比例或顏色；不在 GPL-3.0 的授權範圍內 -->
     <AvaloniaResource Include="Assets/DowayLogo.png" />
   </ItemGroup>

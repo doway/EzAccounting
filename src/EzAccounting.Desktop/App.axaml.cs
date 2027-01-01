@@ -1,6 +1,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using EzAccounting.Application;
 
 namespace EzAccounting.Desktop;
@@ -8,6 +9,8 @@ namespace EzAccounting.Desktop;
 // 要寫完整名稱：Application 在這裡會被解讀成 EzAccounting.Application 命名空間
 public partial class App : Avalonia.Application
 {
+    internal SingleInstance? Instance { get; init; }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -15,10 +18,11 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 選單列的「外觀」也要用
-            DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment()), new MacReminderScheduler());
+            DataContext = new MainWindowViewModel(new StartupService(DataLocation.FromEnvironment(), CurrentSystem.Host), new MacReminderScheduler());
             var window = new MainWindow { DataContext = DataContext };
             window.Opened += (_, _) => AboutWindow.Open(window);
             desktop.MainWindow = window;
+            Instance?.OnOpenedAgain(() => Dispatcher.UIThread.Post(window.BringToFront));
         }
 
         base.OnFrameworkInitializationCompleted();

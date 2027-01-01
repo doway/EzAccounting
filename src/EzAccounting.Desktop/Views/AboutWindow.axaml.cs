@@ -14,8 +14,7 @@ public partial class AboutWindow : Window
     public static string Copyright { get; } =
         typeof(AboutWindow).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()!.Copyright;
 
-    /// <summary>打包時放授權檔的位置，見 scripts/build-app.sh。</summary>
-    internal string NoticeDirectory { get; init; } = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources"));
+    internal string NoticeDirectory { get; init; } = CurrentSystem.NoticeDirectory;
 
     /// <summary>使用者關閉之前不能操作 <paramref name="owner"/>。已經開啟時不會再開一個。</summary>
     public static void Open(Window owner)

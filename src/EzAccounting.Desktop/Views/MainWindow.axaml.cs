@@ -60,6 +60,17 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
+    /// <summary>開啟著彈窗時切換到彈窗，因為這時不能操作主視窗。</summary>
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        (OwnedWindows.LastOrDefault(window => window.IsDialog) ?? this).Activate();
+    }
+
     /// <summary>備份位置沒有回應時也要能關閉。</summary>
     private void OnCloseNowClick(object? sender, RoutedEventArgs e) => CloseNow();
 

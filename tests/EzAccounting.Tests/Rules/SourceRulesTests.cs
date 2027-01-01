@@ -23,7 +23,7 @@ public class SourceRulesTests
     [Fact]
     public void 畫面沒有寫死的顏色()
     {
-        var views = RepositoryFiles.Sources("Desktop", "*.axaml").Where(path => !path.EndsWith("/App.axaml", StringComparison.Ordinal)).ToList();
+        var views = RepositoryFiles.Sources("Desktop", "*.axaml").Where(path => Path.GetFileName(path) != "App.axaml").ToList();
         Assert.NotEmpty(views);
         Assert.All(views, path => Assert.DoesNotMatch(FixedColor, File.ReadAllText(path)));
     }
@@ -39,7 +39,7 @@ public class SourceRulesTests
     public void 掃描範圍涵蓋所有專案()
     {
         Assert.All(["Core", "Tax", "Data", "Application", "Desktop"], project => Assert.NotEmpty(RepositoryFiles.Sources(project, "*.cs")));
-        Assert.Contains(RepositoryFiles.Sources("Core", "*.cs"), path => path.EndsWith("/Ulid.cs", StringComparison.Ordinal));
+        Assert.Contains(RepositoryFiles.Sources("Core", "*.cs"), path => Path.GetFileName(path) == "Ulid.cs");
 
         var projects = Directory.GetDirectories(Path.Combine(RepositoryFiles.Root, "src")).Select(Path.GetFileName);
         Assert.Equal(RepositoryFiles.Projects.Select(project => $"EzAccounting.{project}").Order(), projects.Order());

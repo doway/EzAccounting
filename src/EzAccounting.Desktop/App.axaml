@@ -28,7 +28,7 @@
     <ResourceDictionary>
       <!-- 文字框右鍵選單，覆寫佈景內建的英文 -->
       <x:String x:Key="StringTextFlyoutCutText">剪下</x:String>
-      <x:String x:Key="StringTextFlyoutCopyText">拷貝</x:String>
+      <OnPlatform x:Key="StringTextFlyoutCopyText" x:TypeArguments="x:String" Default="拷貝" Windows="複製" />
       <x:String x:Key="StringTextFlyoutPasteText">貼上</x:String>
 
       <!-- 佈景預設是 0.5，輸入框的提示文字看不清楚 -->
@@ -122,6 +122,13 @@
       <Style Selector="^ > ComboBox, ^ > CalendarDatePicker">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
       </Style>
+    </Style>
+    <!-- 只有數字、英文或密碼的欄位。注音的中文模式會把數字鍵變成注音符號，所以在 Windows 不使用輸入法。
+         只有這種內容的新欄位都要加上 plain，由測試檢查 -->
+    <Style Selector="TextBox.plain, CalendarDatePicker /template/ TextBox">
+      <Setter Property="InputMethod.IsInputMethodEnabled">
+        <OnPlatform x:TypeArguments="x:Boolean" Default="True" Windows="False" />
+      </Setter>
     </Style>
     <!-- 右側留給捲軸，避免壓到欄位 -->
     <Style Selector="ScrollViewer.page > StackPanel">

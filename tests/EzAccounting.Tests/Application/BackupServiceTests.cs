@@ -100,7 +100,7 @@ public sealed class BackupServiceTests : IDisposable
         var source = _directory.File("收據.png");
         File.WriteAllText(source, "收據");
         _book.Ledger.Attachments.AddToFiling(new(2026, 2), source);
-        Directory.Delete(Path.Combine(DataFolder(_book), "Attachments"), recursive: true);
+        TestDirectory.Delete(Path.Combine(DataFolder(_book), "Attachments"));
         _service.ChooseFolder(_folder);
         Assert.Contains("1 個附件（收據.png）沒有備份到", _service.BackUp());
 
@@ -400,6 +400,17 @@ public sealed class BackupServiceTests : IDisposable
 
         TestContext.Current.TestOutputHelper!.WriteLine($"備份 {plain.Elapsed}，加密 {encrypted.Elapsed}，還原 {restore.Elapsed}");
         Assert.True(plain.Elapsed < TimeSpan.FromSeconds(30) && encrypted.Elapsed < TimeSpan.FromSeconds(30));
+    }
+
+    [Theory]
+    [InlineData(HostSystem.Mac, "iCloud Drive")]
+    [InlineData(HostSystem.Windows, "OneDrive")]
+    public void 建議的備份位置符合使用中的系統(HostSystem host, string cloudDrive)
+    {
+        var service = new BackupService(new DataLocation(DataFolder(_book), IsCustom: true), _book.Clock, host);
+
+        Assert.Contains($"外接硬碟或 {cloudDrive}", service.FolderHint);
+        Assert.Contains($"外接硬碟或 {cloudDrive}", Assert.Throws<UserErrorException>(() => service.ChooseFolder(DataFolder(_book))).Message);
     }
 
     private static BackupService Service(TestLedger book) => new(new DataLocation(DataFolder(book), IsCustom: true), book.Clock);

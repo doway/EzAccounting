@@ -4,6 +4,7 @@
         x:Class="EzAccounting.Desktop.MainWindow"
         x:DataType="local:MainWindowViewModel"
         Title="EzAccounting"
+        Icon="/Assets/AppIcon.ico"
         Width="1080" Height="720"
         MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen">

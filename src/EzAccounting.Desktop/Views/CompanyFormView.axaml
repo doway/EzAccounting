@@ -14,11 +14,11 @@
     </StackPanel>
     <StackPanel Grid.Row="1" Classes="field">
       <TextBlock Text="統一編號（還沒有可留空）" />
-      <TextBox Name="BusinessTaxIdBox" Text="{Binding BusinessTaxId}" MaxLength="8" />
+      <TextBox Classes="plain" Name="BusinessTaxIdBox" Text="{Binding BusinessTaxId}" MaxLength="8" />
     </StackPanel>
     <StackPanel Grid.Row="1" Grid.Column="1" Classes="field">
       <TextBlock Text="稅籍編號（還沒有可留空）" />
-      <TextBox Name="TaxRegistrationBox" Text="{Binding TaxRegistrationNumber}" MaxLength="9" />
+      <TextBox Classes="plain" Name="TaxRegistrationBox" Text="{Binding TaxRegistrationNumber}" MaxLength="9" />
     </StackPanel>
     <StackPanel Grid.Row="2" Classes="field">
       <TextBlock Text="負責人" />
@@ -46,16 +46,16 @@
       </StackPanel>
       <StackPanel Grid.Row="2" Classes="field">
         <TextBlock Text="電話區碼" />
-        <TextBox Name="PhoneAreaBox" Text="{Binding PhoneArea}" />
+        <TextBox Classes="plain" Name="PhoneAreaBox" Text="{Binding PhoneArea}" />
       </StackPanel>
       <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="2*,*" ColumnSpacing="8">
         <StackPanel Classes="field">
           <TextBlock Text="電話" />
-          <TextBox Name="PhoneBox" Text="{Binding Phone}" />
+          <TextBox Classes="plain" Name="PhoneBox" Text="{Binding Phone}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Classes="field">
           <TextBlock Text="分機" />
-          <TextBox Text="{Binding PhoneExtension}" />
+          <TextBox Classes="plain" Text="{Binding PhoneExtension}" />
         </StackPanel>
       </Grid>
     </Grid>

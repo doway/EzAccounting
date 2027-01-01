@@ -21,21 +21,23 @@ public sealed class StartupService
     private readonly Func<string, DatabaseReady> _initialize;
     private readonly TimeProvider _timeProvider;
 
-    public StartupService(DataLocation location)
-        : this(location, directory => new DatabaseInitializer(directory).Initialize())
+    public StartupService(DataLocation location, HostSystem host)
+        : this(location, directory => new DatabaseInitializer(directory).Initialize(), host: host)
     {
     }
 
-    internal StartupService(DataLocation location, Func<string, DatabaseReady> initialize, TimeProvider? timeProvider = null)
+    internal StartupService(DataLocation location, Func<string, DatabaseReady> initialize, TimeProvider? timeProvider = null, HostSystem host = HostSystem.Mac)
     {
-        Location = location;
+        (Location, Host) = (location, host);
         _initialize = initialize;
         _timeProvider = timeProvider ?? TimeProvider.System;
-        Backups = new BackupService(location, _timeProvider);
+        Backups = new BackupService(location, _timeProvider, host);
         Appearance = new AppearanceSettings(location);
     }
 
     public DataLocation Location { get; }
+
+    public HostSystem Host { get; }
 
     /// <summary>啟動失敗時也可以使用。</summary>
     public BackupService Backups { get; }
@@ -57,7 +59,7 @@ public sealed class StartupService
         try
         {
             var ready = _initialize(Location.Directory);
-            return new StartupResult.Ready(ready.Version, ready.BackupPath, new Workspace(ready.DatabasePath, _timeProvider));
+            return new StartupResult.Ready(ready.Version, ready.BackupPath, new Workspace(ready.DatabasePath, _timeProvider, Host));
         }
         catch (DatabaseStartupException exception)
         {

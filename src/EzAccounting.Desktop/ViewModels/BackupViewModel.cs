@@ -29,6 +29,8 @@ public sealed partial class BackupViewModel : PageViewModel
     [ObservableProperty]
     public partial string RepeatedPassword { get; set; } = "";
 
+    public string FolderHint => _backups.FolderHint;
+
     public bool HasFolder => Status.Folder is not null;
 
     public string FolderText => Status.Folder ?? "還沒選擇";

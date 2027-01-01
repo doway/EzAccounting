@@ -86,7 +86,8 @@ public abstract class WindowTest(string now) : IDisposable
     /// <param name="isTestData">false 時和正式資料一樣會安排提醒，但仍使用測試用的資料夾。</param>
     /// <param name="company">預設是還沒有統一編號、2026-01-15 開始記帳的公司。</param>
     protected async Task<MainWindow> OpenAsync(
-        bool setUp = true, decimal capital = 0, CompanyProfile? company = null, bool startOnHome = false, bool isTestData = true)
+        bool setUp = true, decimal capital = 0, CompanyProfile? company = null, bool startOnHome = false, bool isTestData = true,
+        HostSystem host = HostSystem.Mac)
     {
         if (setUp)
         {
@@ -95,7 +96,7 @@ public abstract class WindowTest(string now) : IDisposable
         }
 
         var service = new StartupService(
-            new DataLocation(DataDirectory, isTestData), directory => new DatabaseInitializer(directory).Initialize(), _clock);
+            new DataLocation(DataDirectory, isTestData), directory => new DatabaseInitializer(directory).Initialize(), _clock, host);
         var window = new MainWindow { DataContext = new MainWindowViewModel(service, Scheduler) };
         window.Show();
         await MainWindowTests.WaitUntilStarted(window);

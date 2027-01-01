@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""列出打包進程式的套件與 .NET 執行環境的授權全文。用法：third-party-notices.py <project.assets.json> <輸出檔>
+"""列出打包進程式的套件與 .NET 執行環境的授權全文。用法：third-party-notices.py <osx-arm64 或 win-x64> <project.assets.json> <輸出檔>
 
 套件本身附有授權檔時使用該檔案，沒有時使用 packaging/licenses/ 裡從原始專案取得的檔案；兩者都沒有就失敗。
 """
@@ -8,13 +8,12 @@ import re
 import sys
 from pathlib import Path
 
-RUNTIME = "osx-arm64"
 LICENSES = Path(__file__).resolve().parent.parent / "packaging" / "licenses"
 
 
-def shipped_packages(assets):
+def shipped_packages(assets, runtime):
     """執行時會用到的套件，以及自帶的 .NET 執行環境。"""
-    target = next(value for key, value in assets["targets"].items() if key.endswith("/" + RUNTIME))
+    target = next(value for key, value in assets["targets"].items() if key.endswith("/" + runtime))
     for key, item in target.items():
         files = [*item.get("runtime", {}), *item.get("native", {})]
         if item["type"] == "package" and any(not name.endswith("_._") for name in files):
@@ -37,10 +36,10 @@ def license_text(name, version, folders):
     return "\n\n".join(path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").strip() for path in texts)
 
 
-def main(assets_path, output):
+def main(runtime, assets_path, output):
     assets = json.loads(Path(assets_path).read_text(encoding="utf-8"))
     names_by_text = {}
-    for name, version in sorted(set(shipped_packages(assets)), key=lambda item: item[0].lower()):
+    for name, version in sorted(set(shipped_packages(assets, runtime)), key=lambda item: item[0].lower()):
         names_by_text.setdefault(license_text(name, version, assets["packageFolders"]), []).append(f"{name} {version}")
     if not any("Microsoft.NETCore.App.Runtime." in name for names in names_by_text.values() for name in names):
         sys.exit("找不到自帶的 .NET 執行環境")

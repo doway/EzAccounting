@@ -49,11 +49,13 @@ public sealed partial class BackupService
     private readonly string _directory;
     private readonly TimeProvider _timeProvider;
     private readonly BackupStore _store;
+    private readonly string _cloudDrive;
     private readonly Lock _gate = new();
     private readonly Lock _settingsGate = new();
 
-    internal BackupService(DataLocation location, TimeProvider timeProvider)
+    internal BackupService(DataLocation location, TimeProvider timeProvider, HostSystem host = HostSystem.Mac)
     {
+        _cloudDrive = host == HostSystem.Windows ? "OneDrive" : "iCloud Drive";
         _directory = location.Directory;
         _timeProvider = timeProvider;
         _store = new BackupStore(location.Directory, timeProvider);
@@ -64,6 +66,9 @@ public sealed partial class BackupService
 
     /// <summary>可以選擇的檔案，包含舊版與升級、關帳、還原前自動產生的資料庫備份。</summary>
     public static IReadOnlyList<string> Patterns { get; } = [$"*.{Extension}", "*.db", "*.zip"];
+
+    public string FolderHint =>
+        $"請選擇外接硬碟或 {_cloudDrive} 裡的資料夾。放在同一顆硬碟時，硬碟損壞會連備份一起遺失。每份備份都包含全部帳務與附件，程式每天與關閉時會自動備份。";
 
     public BackupStatus Status()
     {
@@ -103,7 +108,7 @@ public sealed partial class BackupService
 
         if (Contains(_directory, folder))
         {
-            throw new UserErrorException("備份不能放在程式的資料資料夾內，否則會和資料一起遺失。請選擇外接硬碟或 iCloud Drive。");
+            throw new UserErrorException($"備份不能放在程式的資料資料夾內，否則會和資料一起遺失。請選擇外接硬碟或 {_cloudDrive}。");
         }
 
         Change(settings => settings with { Folder = Path.GetFullPath(folder), LastError = null, LastSha256 = null, UpToDateAt = null });

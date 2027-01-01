@@ -87,7 +87,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[查看記錄檔] --> B[回 Mac<br/>修改憑證] --> C[重新產生<br/>申報檔] --> D[複製到 Windows<br/>取代舊檔] --> E[從步驟一<br/>重新審核]
+    A[查看記錄檔] --> B[回 EzAccounting<br/>修改憑證] --> C[重新產生<br/>申報檔] --> D[複製到官方軟體的<br/>資料夾，取代舊檔] --> E[從步驟一<br/>重新審核]
 ```
 
 常見的異常見[第 10 章](10-troubleshooting.md#官方軟體審核時)。

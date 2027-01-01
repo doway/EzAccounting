@@ -37,7 +37,7 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,0,0,10">
             <StackPanel Classes="field">
               <TextBlock Text="{Binding RateLabel}" TextWrapping="Wrap" />
-              <TextBox Name="RevaluationRateBox" Text="{Binding Rate}" />
+              <TextBox Classes="plain" Name="RevaluationRateBox" Text="{Binding Rate}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Classes="field">
               <TextBlock Text="匯率來源" />

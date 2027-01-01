@@ -11,8 +11,7 @@
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Classes="title" Text="備份" />
-            <TextBlock TextWrapping="Wrap"
-                       Text="請選擇外接硬碟或 iCloud Drive 裡的資料夾。放在同一顆硬碟時，硬碟損壞會連備份一起遺失。每份備份都包含全部帳務與附件，程式每天與關閉時會自動備份。" />
+            <TextBlock Name="FolderHint" TextWrapping="Wrap" Text="{Binding FolderHint}" />
             <StackPanel>
               <TextBlock Classes="label" Text="備份位置" />
               <SelectableTextBlock Name="BackupFolder" Text="{Binding FolderText}" />
@@ -44,11 +43,11 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
               <StackPanel Classes="field">
                 <TextBlock Text="新密碼（至少 8 個字）" />
-                <TextBox Name="BackupPasswordBox" PasswordChar="•" Text="{Binding Password}" />
+                <TextBox Classes="plain" Name="BackupPasswordBox" PasswordChar="•" Text="{Binding Password}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="field">
                 <TextBlock Text="再輸入一次" />
-                <TextBox Name="RepeatedPasswordBox" PasswordChar="•" Text="{Binding RepeatedPassword}" />
+                <TextBox Classes="plain" Name="RepeatedPasswordBox" PasswordChar="•" Text="{Binding RepeatedPassword}" />
               </StackPanel>
             </Grid>
             <WrapPanel ItemSpacing="8" LineSpacing="8">

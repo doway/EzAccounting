@@ -347,4 +347,37 @@ public sealed class LedgerTests : IDisposable
         command.CommandText = "SELECT sum(debit) - sum(credit) FROM voucher_line JOIN voucher ON voucher.id = voucher_id WHERE status = 'posted'";
         Assert.Equal(0L, command.ExecuteScalar());
     }
+
+    /// <summary>連續寫入（例如大量過帳）時，備份也要輪得到。</summary>
+    [Fact]
+    public async Task 連續寫入時另一個寫入不會一直等不到()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var book = new TestLedger();
+        var database = new LedgerDatabase(book.DatabasePath, book.Clock);
+        using var stop = new CancellationTokenSource();
+        using var started = new ManualResetEventSlim();
+        var busy = Task.Run(
+            () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    database.Write(_ =>
+                    {
+                        started.Set();
+                        Thread.Sleep(100);
+                    });
+                }
+            },
+            cancellation);
+        started.Wait(cancellation);
+
+        // 備份會另外建立一個 LedgerDatabase
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        await Task.Run(() => new LedgerDatabase(book.DatabasePath, book.Clock).Write(_ => { }), cancellation);
+        await stop.CancelAsync();
+        await busy;
+
+        Assert.InRange(waited.Elapsed.TotalSeconds, 0, 2);
+    }
 }

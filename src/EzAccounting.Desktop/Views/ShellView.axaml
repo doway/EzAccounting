@@ -19,8 +19,12 @@
   <Grid ColumnDefinitions="132,*">
     <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
       <DockPanel Margin="0,12">
-        <TextBlock Name="CustomLocationText" DockPanel.Dock="Bottom" Margin="12,8" FontSize="12" TextWrapping="Wrap" FontWeight="SemiBold"
-                   IsVisible="{Binding Data.IsCustomLocation}" Text="測試資料" ToolTip.Tip="{Binding CustomLocationNotice}" />
+        <!-- 放在同一列，視窗最小時才放得下所有頁面 -->
+        <DockPanel DockPanel.Dock="Bottom">
+          <HyperlinkButton Name="AboutLink" Content="關於" Padding="12,4" VerticalAlignment="Center" IsVisible="{Binding HasAboutLink}" Click="OnAboutClick" />
+          <TextBlock Name="CustomLocationText" Margin="12,8" FontSize="12" TextWrapping="Wrap" FontWeight="SemiBold"
+                     IsVisible="{Binding Data.IsCustomLocation}" Text="測試資料" ToolTip.Tip="{Binding CustomLocationNotice}" />
+        </DockPanel>
         <local:HelpLinks DockPanel.Dock="Bottom" Margin="0,8,0,0" />
         <ListBox Name="PageList" Background="Transparent" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" SelectionMode="AlwaysSelected">
           <ListBox.Styles>
