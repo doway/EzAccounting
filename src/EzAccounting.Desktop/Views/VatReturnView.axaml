@@ -45,7 +45,7 @@
 
             <StackPanel Classes="field" IsVisible="{Binding Return.CanEditCarriedForward, FallbackValue=False}">
               <TextBlock TextWrapping="Wrap" Text="上期累積留抵稅額（以前用其他方式申報過時，填上一期申報書第 115 欄；沒有就填 0）" />
-              <TextBox Name="CarriedForwardBox" HorizontalAlignment="Left" Width="160" Text="{Binding CarriedForward}" />
+              <TextBox Classes="plain" Name="CarriedForwardBox" HorizontalAlignment="Left" Width="160" Text="{Binding CarriedForward}" />
             </StackPanel>
 
             <WrapPanel ItemSpacing="8" LineSpacing="8">

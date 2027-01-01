@@ -16,11 +16,12 @@
       <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
         <StackPanel Classes="field">
           <TextBlock Text="{Binding NumberLabel}" TextWrapping="Wrap" />
-          <TextBox Name="NumberBox" Text="{Binding Number}" PlaceholderText="AB12345678" MaxLength="40" />
+          <!-- 收據等憑證的號碼可以有中文 -->
+          <TextBox Name="NumberBox" Classes.plain="{Binding SelectedType.HasTax}" Text="{Binding Number}" PlaceholderText="AB12345678" MaxLength="40" />
         </StackPanel>
         <StackPanel Grid.Column="1" Classes="field" IsVisible="{Binding HasRange}">
           <TextBlock Text="連續發票的訖號" TextWrapping="Wrap" />
-          <TextBox Name="NumberEndBox" Text="{Binding NumberEnd}" PlaceholderText="只有一張留空" MaxLength="8" />
+          <TextBox Classes="plain" Name="NumberEndBox" Text="{Binding NumberEnd}" PlaceholderText="只有一張留空" MaxLength="8" />
         </StackPanel>
       </Grid>
       <StackPanel Classes="field">
@@ -29,7 +30,7 @@
       </StackPanel>
       <StackPanel Classes="field" IsVisible="{Binding HasTaxId}">
         <TextBlock Text="{Binding TaxIdLabel}" TextWrapping="Wrap" />
-        <TextBox Name="CounterpartTaxIdBox" Text="{Binding CounterpartTaxId}" MaxLength="8" />
+        <TextBox Classes="plain" Name="CounterpartTaxIdBox" Text="{Binding CounterpartTaxId}" MaxLength="8" />
       </StackPanel>
     </StackPanel>
 
@@ -55,11 +56,11 @@
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
           <StackPanel Classes="field">
             <TextBlock Text="外幣總額（含稅）" TextWrapping="Wrap" />
-            <TextBox Name="ForeignAmountBox" Text="{Binding ForeignAmount}" />
+            <TextBox Classes="plain" Name="ForeignAmountBox" Text="{Binding ForeignAmount}" />
           </StackPanel>
           <StackPanel Grid.Column="1" Classes="field">
             <TextBlock Text="匯率（1 外幣 = ? 新臺幣）" TextWrapping="Wrap" />
-            <TextBox Name="ExchangeRateBox" Text="{Binding Rate}" />
+            <TextBox Classes="plain" Name="ExchangeRateBox" Text="{Binding Rate}" />
           </StackPanel>
         </Grid>
         <StackPanel Classes="field">
@@ -72,11 +73,11 @@
       <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding HasTwdAmount}">
         <StackPanel Classes="field">
           <TextBlock Text="{Binding AmountLabel}" />
-          <TextBox Name="DocumentAmountBox" Text="{Binding Amount}" />
+          <TextBox Classes="plain" Name="DocumentAmountBox" Text="{Binding Amount}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Classes="field" IsVisible="{Binding HasTaxBox}">
           <TextBlock Text="稅額（自動計算，可修改）" TextWrapping="Wrap" />
-          <TextBox Name="TaxBox" Text="{Binding Tax}" />
+          <TextBox Classes="plain" Name="TaxBox" Text="{Binding Tax}" />
         </StackPanel>
       </Grid>
       <StackPanel Spacing="10" IsVisible="{Binding HasDeduction}">

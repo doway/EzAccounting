@@ -108,7 +108,7 @@
                     <StackPanel Spacing="10" IsVisible="{Binding HasRate}">
                       <StackPanel Classes="field">
                         <TextBlock Text="{Binding RateLabel}" TextWrapping="Wrap" />
-                        <TextBox Name="PayPalRateBox" Text="{Binding Rate}" />
+                        <TextBox Classes="plain" Name="PayPalRateBox" Text="{Binding Rate}" />
                       </StackPanel>
                       <StackPanel Classes="field">
                         <TextBlock Text="匯率來源" />
@@ -117,7 +117,7 @@
                     </StackPanel>
                     <StackPanel Classes="field" IsVisible="{Binding HasTwdAmount}">
                       <TextBlock Text="{Binding TwdAmountLabel}" TextWrapping="Wrap" />
-                      <TextBox Name="PayPalTwdBox" Text="{Binding TwdAmount}" />
+                      <TextBox Classes="plain" Name="PayPalTwdBox" Text="{Binding TwdAmount}" />
                     </StackPanel>
                     <SelectableTextBlock Name="PayPalPreviewText" Text="{Binding PreviewText}" />
                     <local:LinesView Name="PayPalPreviewList" Lines="{Binding Preview}" IsVisible="{Binding Preview.Count}" />

@@ -24,7 +24,7 @@
     <StackPanel Name="SimpleView" Spacing="10" IsVisible="{Binding IsSimple}">
       <StackPanel Classes="field">
         <TextBlock Text="金額（新臺幣）" />
-        <TextBox Name="AmountBox" Text="{Binding Amount}" />
+        <TextBox Classes="plain" Name="AmountBox" Text="{Binding Amount}" />
       </StackPanel>
       <StackPanel Classes="field">
         <TextBlock Text="{Binding ToLabel}" TextWrapping="Wrap" />
@@ -52,8 +52,8 @@
                           SelectedItem="{Binding Account}" DisplayMemberBinding="{Binding Display}" />
                 <Button Grid.Column="2" Content="移除"
                         Command="{Binding #Root.((local:VoucherEditorViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />
-                <TextBox Grid.Row="1" Text="{Binding Debit}" PlaceholderText="借方金額" />
-                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Credit}" PlaceholderText="貸方金額" />
+                <TextBox Classes="plain" Grid.Row="1" Text="{Binding Debit}" PlaceholderText="借方金額" />
+                <TextBox Classes="plain" Grid.Row="1" Grid.Column="1" Text="{Binding Credit}" PlaceholderText="貸方金額" />
               </Grid>
             </Border>
           </DataTemplate>

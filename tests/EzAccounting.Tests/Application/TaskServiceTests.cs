@@ -115,7 +115,13 @@ public sealed class TaskServiceTests : IDisposable
         Generate();
         AssertCurrent("review");
         Assert.Contains(Step("review").Instructions, text => text.Contains(@"C:\ETAX\BLR\UpLoad\Default\11510", StringComparison.Ordinal));
+        Assert.Contains(Step("review").Instructions, text => text.Contains("Mac Files", StringComparison.Ordinal));
         Assert.Contains(Step("review").Instructions, text => text.Contains("115/10", StringComparison.Ordinal));
+
+        // 在 Windows，官方軟體可以和本程式在同一台電腦
+        var windows = new Workspace(_database, _clock, HostSystem.Windows).Tasks.Get(Vat).Steps.Single(step => step.Code == "review").Instructions;
+        Assert.Contains(windows, text => text.Contains(@"複製到 C:\ETAX\BLR\UpLoad\Default\11510", StringComparison.Ordinal));
+        Assert.DoesNotContain(windows, text => text.Contains("Mac", StringComparison.Ordinal) || text.Contains("Parallels", StringComparison.Ordinal));
 
         Service.MarkStep(Vat, "review");
         AssertCurrent("pay");

@@ -1,6 +1,6 @@
 name: 建置與發佈
 
-# PR：建置、測試並打包。合併到 main：另外在版號還沒有 Release 時自動發佈，因此只有升版才會發佈。
+# PR：在 macOS 與 Windows 建置、測試，打包後在 Windows 實際開啟。合併到 main：另外在版號還沒有 Release 時自動發佈，因此只有升版才會發佈。
 on:
   pull_request:
     paths-ignore: ['**/*.md']
@@ -55,11 +55,12 @@ jobs:
           ditto -x -k EzAccounting-macos-arm64.zip "$RUNNER_TEMP/unpacked"
           codesign --verify --strict --deep "$RUNNER_TEMP/unpacked/EzAccounting.app"
           cd "$GITHUB_WORKSPACE"
+          scripts/build-windows.sh
+          mv artifacts/windows/* artifacts/release/
           echo "version=$(dotnet msbuild src/EzAccounting.Desktop/EzAccounting.Desktop.csproj -getProperty:Version)" >> "$GITHUB_OUTPUT"
 
-      # 只用來交給發佈工作。每份約 60 MB，私有 repo 的免費空間有限，所以 PR 不上傳，也只保留 1 天
+      # 交給 Windows 的檢查與發佈工作，兩者用的是同一份檔案
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.ref == 'refs/heads/main'
         with:
           name: release
           path: |
@@ -68,9 +69,59 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  windows-test:
+    name: Windows 測試（${{ matrix.part.name }}）
+    runs-on: windows-latest # x64
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: 資料, filter: 'FullyQualifiedName~Tests.Data' }
+          - { name: 介面, filter: 'FullyQualifiedName~Tests.Desktop' }
+          - { name: 其他, filter: 'FullyQualifiedName!~Tests.Data&FullyQualifiedName!~Tests.Desktop' }
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.4xx
+
+      - name: 建置
+        run: dotnet build
+
+      - name: 測試
+        run: dotnet test --no-build --filter "${{ matrix.part.filter }}"
+
+  windows-open:
+    name: 在 Windows 開啟要發佈的檔案
+    needs: build
+    runs-on: windows-latest # x64
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: 檢查
+        run: packaging/windows/check-app.ps1 -Archive release/artifacts/release/EzAccounting-windows-x64.zip -Version $env:VERSION
+
   release:
     name: 發佈到 Release
-    needs: build
+    needs: [build, windows-test, windows-open]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

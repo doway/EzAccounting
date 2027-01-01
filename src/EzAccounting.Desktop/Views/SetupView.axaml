@@ -17,7 +17,7 @@
       <local:CompanyFormView DataContext="{Binding Form}" />
       <StackPanel Classes="field">
         <TextBlock Text="開業資本額（已存入銀行的金額，沒有可留空）" />
-        <TextBox Name="CapitalBox" Text="{Binding Capital}" />
+        <TextBox Classes="plain" Name="CapitalBox" Text="{Binding Capital}" />
       </StackPanel>
       <TextBlock Classes="label" TextWrapping="Wrap"
                  Text="籌備期間自己先付的費用，設定完成後用「支出」輸入：付款方式選「業主（股東）往來」，日期填帳務開始日，並在說明寫上實際日期。" />

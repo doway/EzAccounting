@@ -43,11 +43,11 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
               <StackPanel Classes="field">
                 <TextBlock Text="新密碼（至少 8 個字）" />
-                <TextBox Name="BackupPasswordBox" PasswordChar="•" Text="{Binding Password}" />
+                <TextBox Classes="plain" Name="BackupPasswordBox" PasswordChar="•" Text="{Binding Password}" />
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="field">
                 <TextBlock Text="再輸入一次" />
-                <TextBox Name="RepeatedPasswordBox" PasswordChar="•" Text="{Binding RepeatedPassword}" />
+                <TextBox Classes="plain" Name="RepeatedPasswordBox" PasswordChar="•" Text="{Binding RepeatedPassword}" />
               </StackPanel>
             </Grid>
             <WrapPanel ItemSpacing="8" LineSpacing="8">

@@ -22,30 +22,30 @@ internal static class ReportPdf
     private const float MaxFontSize = 9;
     private const float MinFontSize = 5;
 
-    public static byte[] Write(Report report)
+    /// <param name="families">依序嘗試的字型；測試用。</param>
+    public static byte[] Write(Report report, params string[] families)
     {
-        using var fonts = new FontSet();
+        using var fonts = new FontSet(families);
         var (size, widths) = Columns(report, fonts);
         var header = Row(report, fonts, size, widths, new ReportRow(ReportRowStyle.Heading, [.. report.Columns.Select(column => new ReportCell(column.Name))]), isHeader: true);
         var pages = Paginate(Blocks(report, fonts, size, widths), HeaderTop + header.Height + 4);
 
+        // 先畫一次但不輸出，才知道要嵌入哪些字
+        using (var nowhere = new SKNoDrawCanvas((int)PageWidth, (int)PageHeight))
+        {
+            for (var i = 0; i < pages.Count; i++)
+            {
+                DrawPage(nowhere, i);
+            }
+        }
+
+        fonts.KeepDrawnOnly();
         using var stream = new MemoryStream();
         using (var document = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = $"{report.CompanyName} {report.Title} {report.PeriodText}" }))
         {
             for (var i = 0; i < pages.Count; i++)
             {
-                var canvas = document.BeginPage(PageWidth, PageHeight);
-                DrawTitle(canvas, report, fonts);
-                Line(canvas, HeaderTop - 2, 0.8f);
-                header.Draw(canvas, HeaderTop);
-                Line(canvas, HeaderTop + header.Height + 1, 0.8f);
-                foreach (var (block, top) in pages[i])
-                {
-                    block.Draw(canvas, top);
-                }
-
-                var number = $"第 {i + 1} 頁，共 {pages.Count} 頁";
-                fonts.Draw(canvas, number, (PageWidth - fonts.Measure(number, 8, false)) / 2, PageHeight - Margin + 6, 8, false);
+                DrawPage(document.BeginPage(PageWidth, PageHeight), i);
                 document.EndPage();
             }
 
@@ -53,6 +53,21 @@ internal static class ReportPdf
         }
 
         return stream.ToArray();
+
+        void DrawPage(SKCanvas canvas, int index)
+        {
+            DrawTitle(canvas, report, fonts);
+            Line(canvas, HeaderTop - 2, 0.8f);
+            header.Draw(canvas, HeaderTop);
+            Line(canvas, HeaderTop + header.Height + 1, 0.8f);
+            foreach (var (block, top) in pages[index])
+            {
+                block.Draw(canvas, top);
+            }
+
+            var number = $"第 {index + 1} 頁，共 {pages.Count} 頁";
+            fonts.Draw(canvas, number, (PageWidth - fonts.Measure(number, 8, false)) / 2, PageHeight - Margin + 6, 8, false);
+        }
     }
 
     private const float HeaderTop = Margin + 62;
@@ -200,9 +215,17 @@ internal static class ReportPdf
         private readonly Dictionary<bool, SKTypeface> _main;
         private readonly Dictionary<(int Character, bool IsBold), SKTypeface> _others = [];
         private readonly Dictionary<(SKTypeface Typeface, float Size), SKFont> _fonts = [];
+
+        /// <summary>每種字型畫過的字形，以及只含這些字形的字型。</summary>
+        private readonly Dictionary<SKTypeface, HashSet<ushort>> _drawn = [];
+        private readonly Dictionary<SKTypeface, SKTypeface> _subsets = [];
         private readonly SKPaint _paint = new() { Color = SKColors.Black, IsAntialias = true };
 
-        public FontSet() => _main = new() { [false] = Load(SKFontStyle.Normal), [true] = Load(SKFontStyle.Bold) };
+        public FontSet(params string[] families)
+        {
+            var names = families.Length > 0 ? families : Families;
+            _main = new() { [false] = Load(names, SKFontStyle.Normal), [true] = Load(names, SKFontStyle.Bold) };
+        }
 
         public float Measure(string text, float size, bool isBold) =>
             Runs(text, isBold).Sum(run => Font(run.Typeface, size).MeasureText(run.Text));
@@ -212,8 +235,25 @@ internal static class ReportPdf
             foreach (var (typeface, run) in Runs(text, isBold))
             {
                 var font = Font(typeface, size);
-                canvas.DrawText(run, x, baseline, SKTextAlign.Left, font, _paint);
+                if (_subsets.Count == 0)
+                {
+                    (_drawn.TryGetValue(typeface, out var drawn) ? drawn : _drawn[typeface] = []).UnionWith(font.GetGlyphs(run));
+                }
+
+                canvas.DrawText(run, x, baseline, SKTextAlign.Left, Font(_subsets.GetValueOrDefault(typeface, typeface), size), _paint);
                 x += font.MeasureText(run);
+            }
+        }
+
+        /// <summary>之後只用畫過的字形，寫出的檔案才不會嵌入整套字型。</summary>
+        public void KeepDrawnOnly()
+        {
+            foreach (var (typeface, glyphs) in _drawn)
+            {
+                if (FontSubset.Create(typeface, glyphs) is { } subset)
+                {
+                    _subsets[typeface] = subset;
+                }
             }
         }
 
@@ -256,7 +296,7 @@ internal static class ReportPdf
 
         public void Dispose()
         {
-            foreach (var item in _fonts.Values.Cast<IDisposable>().Concat(_main.Values).Concat(_others.Values).Distinct())
+            foreach (var item in _fonts.Values.Cast<IDisposable>().Concat(_main.Values).Concat(_others.Values).Concat(_subsets.Values).Distinct())
             {
                 item.Dispose();
             }
@@ -266,9 +306,9 @@ internal static class ReportPdf
 
         private static string Clean(string text) => string.Concat(text.Select(character => char.IsControl(character) ? ' ' : character));
 
-        private static SKTypeface Load(SKFontStyle style)
+        private static SKTypeface Load(string[] families, SKFontStyle style)
         {
-            foreach (var family in Families)
+            foreach (var family in families)
             {
                 var typeface = SKFontManager.Default.MatchFamily(family, style);
                 if (typeface is not null)

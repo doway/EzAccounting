@@ -21,7 +21,7 @@ cp "$root/packaging/macos/Info.plist" "$app/Contents/"
 
 # 散布時必須附上本程式與第三方軟體的授權
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE.txt"
-"$root/scripts/third-party-notices.py" "$work/obj/EzAccounting.Desktop/project.assets.json" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+"$root/scripts/third-party-notices.py" osx-arm64 "$work/obj/EzAccounting.Desktop/project.assets.json" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 # 「關於」會用文字編輯器開啟這兩個檔案，設成唯讀以免改到而讓簽章失效
 chmod 444 "$app/Contents/Resources/LICENSE.txt" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 

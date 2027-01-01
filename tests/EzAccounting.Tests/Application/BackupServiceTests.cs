@@ -402,6 +402,17 @@ public sealed class BackupServiceTests : IDisposable
         Assert.True(plain.Elapsed < TimeSpan.FromSeconds(30) && encrypted.Elapsed < TimeSpan.FromSeconds(30));
     }
 
+    [Theory]
+    [InlineData(HostSystem.Mac, "iCloud Drive")]
+    [InlineData(HostSystem.Windows, "OneDrive")]
+    public void 建議的備份位置符合使用中的系統(HostSystem host, string cloudDrive)
+    {
+        var service = new BackupService(new DataLocation(DataFolder(_book), IsCustom: true), _book.Clock, host);
+
+        Assert.Contains($"外接硬碟或 {cloudDrive}", service.FolderHint);
+        Assert.Contains($"外接硬碟或 {cloudDrive}", Assert.Throws<UserErrorException>(() => service.ChooseFolder(DataFolder(_book))).Message);
+    }
+
     private static BackupService Service(TestLedger book) => new(new DataLocation(DataFolder(book), IsCustom: true), book.Clock);
 
     private static string DataFolder(TestLedger book) => Path.GetDirectoryName(book.DatabasePath)!;

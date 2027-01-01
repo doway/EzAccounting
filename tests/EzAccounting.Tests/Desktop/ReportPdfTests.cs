@@ -36,6 +36,21 @@ public sealed partial class ReportPdfTests
         Assert.InRange(pdf.Length, 1_000, 3_000_000);
     }
 
+    /// <summary>TrueType 字型整套有數十 MB。Windows 的微軟正黑體也是這種字型；沒有黑體的系統會改用其他字型。</summary>
+    [Theory]
+    [InlineData("Heiti TC")]
+    [InlineData("Arial Unicode MS")]
+    [InlineData("Microsoft JhengHei")]
+    public void TrueType字型也只嵌入用到的字(string family)
+    {
+        var pdf = Encoding.Latin1.GetString(ReportPdf.Write(Sample([Row("營業稅申報　한국　😀　é", 1_234_567_890.12m)]), family));
+
+        Assert.InRange(pdf.Length, 1_000, 3_000_000);
+
+        // 有這份對照表才能搜尋與複製文字
+        Assert.Contains("/ToUnicode", pdf, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void 沒有任何資料時仍有一頁() => Assert.Single(MediaBox().Matches(Write("空白", Sample([]))));
 
