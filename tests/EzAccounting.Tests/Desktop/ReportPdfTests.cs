@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using EzAccounting.Application;
@@ -43,30 +42,15 @@ public sealed partial class ReportPdfTests
     [InlineData("Arial Unicode MS")]
     public void TrueType字型也只嵌入用到的字(string family)
     {
-        var pdf = Encoding.Latin1.GetString(ReportPdf.Write(Sample([Row("科目　한국　😀　é", 1_234_567_890.12m)]), family));
+        var pdf = ReportPdf.Write(Sample([Row("科目　한국　😀　é", 1_234_567_890.12m)]), family);
 
-        Save($"字型 {family}", Encoding.Latin1.GetBytes(pdf));
+        Save($"字型 {family}", pdf);
         Assert.InRange(pdf.Length, 1_000, 3_000_000);
 
         // 搜尋與複製用的對照表要是「目」U+76EE，不可以是外觀相同的部首符號 U+2F6C
-        var maps = string.Concat(Stream().Matches(pdf).Select(match => Inflate(Encoding.Latin1.GetBytes(match.Groups[1].Value)))
-            .Where(text => text.Contains("beginbfchar", StringComparison.Ordinal) || text.Contains("beginbfrange", StringComparison.Ordinal)));
-        Assert.Contains("76EE", maps, StringComparison.Ordinal);
-        Assert.DoesNotContain("2F6C", maps, StringComparison.Ordinal);
-
-        static string Inflate(byte[] content)
-        {
-            try
-            {
-                using var stream = new ZLibStream(new MemoryStream(content), CompressionMode.Decompress);
-                using var reader = new StreamReader(stream, Encoding.Latin1);
-                return reader.ReadToEnd();
-            }
-            catch (Exception exception) when (exception is InvalidDataException or IOException)
-            {
-                return "";
-            }
-        }
+        var text = PdfText.Read(pdf);
+        Assert.Contains('目', text.Mapped);
+        Assert.DoesNotContain(text.Mapped, PdfText.IsRadical);
     }
 
     [Fact]
@@ -130,9 +114,6 @@ public sealed partial class ReportPdfTests
     private static Report Sample(IEnumerable<ReportRow> rows) => new(
         new ReportRequest(ReportKind.Journal, "2026-01", "2026-01"), "日記帳_2026-01", "日記帳", "測試有限公司", "2026-01-01 至 2026-01-31",
         [new("摘要", ReportColumnKind.Text), new("金額", ReportColumnKind.Amount)], [.. rows], ["還有 1 張草稿沒有計入，過帳後才會出現在報表。"], null);
-
-    [GeneratedRegex(@"stream\r?\n(.*?)\r?\nendstream", RegexOptions.Singleline)]
-    private static partial Regex Stream();
 
     [GeneratedRegex(@"/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]")]
     private static partial Regex MediaBox();
