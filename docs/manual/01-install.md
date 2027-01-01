@@ -74,4 +74,26 @@ flowchart LR
 
 第一次使用時，接著會進入公司設定。
 
+## 移除 EzAccounting
+
+> [!WARNING]
+> **帳務資料刪除後就無法復原。** 刪除之前，請先[備份](09-reports-backup.md#備份)到其他位置。只刪除程式、保留資料的話，之後重新下載就能繼續使用。紙本憑證仍要保存，見[第 4 章](04-documents.md#附上發票的照片或-pdf)。
+
+您自己選擇的備份位置不會受影響，不需要時請自行刪除裡面的備份檔。
+
+### Mac
+
+> [!NOTE]
+> 檔案的位置已經確認過，但沒有照這些步驟實際移除過。
+
+1. 結束 EzAccounting，把「應用程式」裡的 EzAccounting 移到垃圾桶。
+2. 要連同帳務資料一起刪除時，在 Finder 的選單列選「前往」→「前往檔案夾…」，輸入 `~/Library/Application Support`，再刪除裡面的 `EzAccounting` 資料夾。程式自動保留的備份也在裡面，會一起刪除。
+3. 系統另外記錄了選擇檔案視窗的大小與上次開啟的資料夾，檔案是 `~/Library/Preferences/com.doway.ezaccounting.plist`，裡面沒有帳務資料，可以一起刪除。
+
+### Windows
+
+1. 關閉 EzAccounting，刪除解壓縮後的資料夾。
+2. 要連同帳務資料一起刪除時，在檔案總管上方的網址列輸入 `%APPDATA%`，再刪除裡面的 `EzAccounting` 資料夾。程式自動保留的備份也在裡面，會一起刪除。
+3. 程式執行時會把元件放在 `%TEMP%\.net\EzAccounting`，裡面沒有帳務資料，可以一起刪除。
+
 [下一章：公司設定 →](02-setup.md)

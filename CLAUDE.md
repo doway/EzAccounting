@@ -81,6 +81,8 @@ flowchart TD
 
 `tests/EzAccounting.Tests/Rules/` 會自動檢查憲章規則，違反時測試失敗並指出檔案與行號。新增套件或專案參考時，要同時更新 `ProjectRules.cs` 的允許清單。
 
+- **簽章與隱私政策**：`docs/code-signing-policy.md` 是申請 Windows 免費簽章（#49）要用的文件，目前還沒有簽章。新增連線、蒐集資料、修改系統設定，或在新的位置存放檔案時，要同時更新這一頁與手冊第 1 章的移除說明。
+
 ## 新增資料表
 
 在 `src/EzAccounting.Data/Migrations/` 新增下一個編號的 `NNNN_小寫英文名稱.sql`，規則見 `specs/001-app-skeleton/contracts/storage.md`。**已合併到 `main` 的腳本不可修改**，既有資料庫會因為指紋不符而拒絕開啟。
