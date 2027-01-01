@@ -37,6 +37,8 @@ try {
     Expand-Archive $Archive "$folder\app"
     $files = (Get-ChildItem "$folder\app" -Recurse -File).Name | Sort-Object
     Check (($files -join ' ') -eq 'EzAccounting.exe LICENSE.txt THIRD-PARTY-NOTICES.txt') '壓縮檔只有執行檔與授權檔'
+    $notices = Get-Content "$folder\app\THIRD-PARTY-NOTICES.txt" -Raw -Encoding UTF8
+    Check ($notices.Contains('MICROSOFT .NET LIBRARY') -and $notices.Contains('The MIT License')) '授權聲明包含 .NET 執行環境的兩種授權'
 
     $info = (Get-Item "$folder\app\EzAccounting.exe").VersionInfo
     Check ($info.FileVersion -eq $Version) "檔案版本是 $Version"

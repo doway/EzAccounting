@@ -2,6 +2,7 @@
 """列出打包進程式的套件與 .NET 執行環境的授權全文。用法：third-party-notices.py <osx-arm64 或 win-x64> <project.assets.json> <輸出檔>
 
 套件本身附有授權檔時使用該檔案，沒有時使用 packaging/licenses/ 裡從原始專案取得的檔案；兩者都沒有就失敗。
+Windows 版的 .NET 執行環境另外加上 .NET Library License，套件裡只附 MIT 授權（#52）。
 """
 import json
 import re
@@ -9,6 +10,11 @@ import sys
 from pathlib import Path
 
 LICENSES = Path(__file__).resolve().parent.parent / "packaging" / "licenses"
+DOTNET_PACKS = ("Microsoft.NETCore.App.Runtime.", "Microsoft.NETCore.App.Host.")
+# 取自官方的 dotnet-runtime-10.0.16-win-x64.zip
+DOTNET_LIBRARY_LICENSE = (LICENSES / "dotnet-library-license.txt").read_text(encoding="utf-8").strip()
+DOTNET_WINDOWS_NOTE = """EzAccounting.exe 內含 .NET 執行環境。這個部分適用下列的 MICROSOFT .NET LIBRARY 授權條款，使用或轉散布 Windows 版時也要遵守；其他部分適用接在後面的 MIT 授權與第三方聲明。
+微軟的說明：https://github.com/dotnet/core/blob/main/license-information-windows.md"""
 
 
 def shipped_packages(assets, runtime):
@@ -20,7 +26,7 @@ def shipped_packages(assets, runtime):
             yield tuple(key.split("/"))
     for framework in assets["project"]["frameworks"].values():
         for pack in framework.get("downloadDependencies", []):
-            if pack["name"].startswith("Microsoft.NETCore.App.Runtime."):
+            if pack["name"].startswith(DOTNET_PACKS):
                 yield pack["name"], re.match(r"\[([^,\]]+)", pack["version"]).group(1)
 
 
@@ -33,7 +39,10 @@ def license_text(name, version, folders):
     texts = bundled if any(path.name.lower().startswith("licen") for path in bundled) else [*kept, *bundled]
     if not texts:
         sys.exit(f"套件 {name} {version} 沒有授權檔，請從原始專案取得並放進 packaging/licenses/")
-    return "\n\n".join(path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").strip() for path in texts)
+    parts = [path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").strip() for path in texts]
+    if name.startswith(tuple(pack + "win-" for pack in DOTNET_PACKS)):
+        parts = [DOTNET_WINDOWS_NOTE, DOTNET_LIBRARY_LICENSE, *parts]
+    return "\n\n".join(parts)
 
 
 def main(runtime, assets_path, output):
@@ -43,6 +52,8 @@ def main(runtime, assets_path, output):
         names_by_text.setdefault(license_text(name, version, assets["packageFolders"]), []).append(f"{name} {version}")
     if not any("Microsoft.NETCore.App.Runtime." in name for names in names_by_text.values() for name in names):
         sys.exit("找不到自帶的 .NET 執行環境")
+    if runtime.startswith("win-") and not any(DOTNET_LIBRARY_LICENSE in text for text in names_by_text):
+        sys.exit("Windows 版沒有附上 .NET Library License")
     line = "=" * 80
     parts = ["EzAccounting 使用以下第三方軟體，各自適用下列授權。EzAccounting 本身採用 GPL-3.0，見 LICENSE.txt。"]
     parts += [f"{line}\n" + "\n".join(names) + f"\n{line}\n\n{text}" for text, names in names_by_text.items()]
