@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案目的
 
-EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
+EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 與 Windows 的單機版桌面應用程式，先以軟體開發服務業為對象。目標是讓使用者不靠會計師或記帳士，自己完成稅務申報。
 
 整體 PRD 見 issue #1。它要拆成子 issue 逐一開發，不要直接對它執行 `/speckit-specify`。
 
@@ -12,7 +12,8 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 單
 
 已完成專案骨架（#3）、會計核心（#4：公司設定、科目、傳票、沖銷、關帳）、進銷項憑證（#5：匯入媒體申報檔、輸入、附件、產生傳票）、營業稅 401（#6：計算、產生申報檔、申報紀錄、結轉）、申報引導（#7：待辦、稅務行事曆、期限提醒）、財務報表（#8：損益表、資產負債表、試算表、總分類帳、日記帳、匯出 PDF 與 CSV）、備份與還原（#9：單一檔案、加密、自動備份、還原與復原），以及國外收入的第一階段（#10：PayPal 匯入與入帳、外幣憑證、年底評價、兌換損益計算表）。#10 的零稅率申報還沒開始，缺少的資訊見 `specs/008-foreign-income/handoff.md`。
 
-- **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
+- **技術棧**：.NET 10、Avalonia、SQLite，執行於 macOS Apple Silicon 與 Windows 11 x64，必要時才以 Swift 輔助。限制見 `.specify/memory/constitution.md`。
+- **Windows 版**：使用者於 2027-01-01 決定正式支援，第一版在 #47 開發，還沒有發佈。第一版沒有程式碼簽章，也沒有系統通知。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
 - **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；外幣成本、匯率與兌換損益見 `specs/008-foreign-income/research.md`；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
 - **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。打包時由 `scripts/third-party-notices.py` 附上所有套件的授權全文；套件本身沒有附授權檔時會停止打包，要從原始專案取得並放進 `packaging/licenses/`。
