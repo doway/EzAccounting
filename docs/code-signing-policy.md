@@ -1,7 +1,7 @@
 # Code signing policy（程式碼簽章政策）
 
 > [!IMPORTANT]
-> **目前所有版本都還沒有數位簽章，也還沒有申請。** 這一頁是為了向 SignPath Foundation 申請免費簽章而訂的規則，核准之後才會開始簽章。進度見 [issue #49](https://github.com/doway/EzAccounting/issues/49)。
+> **目前所有版本都沒有數位簽章，還沒有申請，也還沒有決定申請的時間。** 這一頁是預先訂好的規則，向 SignPath Foundation 申請並核准之後才會適用。進度見 [issue #49](https://github.com/doway/EzAccounting/issues/49)。
 
 ## 簽章由誰提供
 

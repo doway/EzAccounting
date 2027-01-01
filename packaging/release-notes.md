@@ -23,7 +23,7 @@
 
 ### Code signing policy
 
-目前所有版本都還沒有數位簽章，正在準備申請。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](https://github.com/doway/EzAccounting/blob/main/docs/code-signing-policy.md)；移除程式的方法見[操作手冊](https://github.com/doway/EzAccounting/blob/main/docs/manual/01-install.md#移除-ezaccounting)。
+目前所有版本都沒有數位簽章，還沒有決定申請的時間。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](https://github.com/doway/EzAccounting/blob/main/docs/code-signing-policy.md)；移除程式的方法見[操作手冊](https://github.com/doway/EzAccounting/blob/main/docs/manual/01-install.md#移除-ezaccounting)。
 
 ### 授權
 
