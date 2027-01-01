@@ -5,7 +5,7 @@
 | 系統 | 需要 | 檔案 |
 |---|---|---|
 | macOS | Apple Silicon（M1 以後）的 Mac，macOS 14 以上 | `EzAccounting-macos-arm64.zip` |
-| Windows | Windows 11，x64（Intel 或 AMD 處理器） | `EzAccounting-windows-x64.zip` |
+| Windows | Windows 11，Intel、AMD 或 Arm 處理器都可以 | `EzAccounting-windows-x64.zip`（Arm 電腦也下載這一個） |
 
 **macOS**
 
