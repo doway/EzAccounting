@@ -96,6 +96,20 @@ public sealed class WindowsVersionTests() : WindowTest("2026-11-05 10:00")
         Assert.IsType<AboutWindow>(Assert.Single(window.OwnedWindows));
     }
 
+    [AvaloniaTheory]
+    [InlineData(HostSystem.Mac, "https://www.youtube.com/watch?v=O2FMokQhqU4")]
+    [InlineData(HostSystem.Windows, "https://www.youtube.com/watch?v=6Z5QsY2J8ao")]
+    public async Task 教學影片依系統開啟對應的版本(HostSystem host, string address)
+    {
+        var setup = await OpenAsync(setUp: false, host: host);
+        Assert.IsType<SetupViewModel>(((MainWindowViewModel)setup.DataContext!).Content);
+        Assert.Equal(address, Find<HyperlinkButton>(setup, "VideoLink").NavigateUri!.AbsoluteUri);
+        setup.Close();
+
+        var window = await OpenAsync(host: host);
+        Assert.Equal(address, Find<HyperlinkButton>(window, "VideoLink").NavigateUri!.AbsoluteUri);
+    }
+
     [AvaloniaFact]
     public async Task macOS從選單列開啟關於所以主畫面沒有入口()
     {

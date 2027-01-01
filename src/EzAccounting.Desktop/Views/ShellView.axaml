@@ -25,7 +25,7 @@
           <TextBlock Name="CustomLocationText" Margin="12,8" FontSize="12" TextWrapping="Wrap" FontWeight="SemiBold"
                      IsVisible="{Binding Data.IsCustomLocation}" Text="測試資料" ToolTip.Tip="{Binding CustomLocationNotice}" />
         </DockPanel>
-        <local:HelpLinks DockPanel.Dock="Bottom" Margin="0,8,0,0" />
+        <local:HelpLinks Host="{Binding Host}" DockPanel.Dock="Bottom" Margin="0,8,0,0" />
         <ListBox Name="PageList" Background="Transparent" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" SelectionMode="AlwaysSelected">
           <ListBox.Styles>
             <!-- 比佈景預設的矮，視窗最小時所有頁面與下方的連結才放得下 -->
