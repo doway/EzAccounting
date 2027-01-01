@@ -3,10 +3,11 @@
 ## 目前進度
 
 - [x] specify
+- [x] clarify：兩輪共 10 題，見 `clarify-log.md`
 
 ## 下一步
 
-1. clarify
+1. plan
 
 ## 已定案的決策與原因
 
