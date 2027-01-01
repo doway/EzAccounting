@@ -19,7 +19,7 @@ public abstract class WindowTest(string now) : IDisposable
     private readonly TestDirectory _directory = new();
     private readonly TestClock _clock = new(now);
 
-    protected string DataDirectory => _directory.Path;
+    protected virtual string DataDirectory => _directory.Path;
 
     /// <summary>改變現在時間，台灣時間。</summary>
     protected string Now

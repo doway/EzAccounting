@@ -1,7 +1,8 @@
-"""把 Windows 虛擬機的擷取畫面剪成第 6、7 章，格式和 Mac 章節相同，再交給 compose.py 合成。
+"""把 Windows 虛擬機的擷取畫面剪成第 6、7 章，格式和其他章節相同，再交給 compose.py 合成。
 
-用法：python3 docs/tutorial/windows_chapters.py <record-window 的輸出資料夾> <錄製資料夾>
+用法：python3 docs/tutorial/windows_chapters.py <record-window 的輸出資料夾> <錄製資料夾> [--windows]
 
+- 加上 --windows 是 Windows 版：EzAccounting 也在同一台電腦，不提 Mac 與搬移檔案。
 - 座標以虛擬機視窗的 1456×819 為準；畫面裡只保留報稅需要的視窗，桌面與工作列換成單色。
 - 檔案總管左側會列出使用者自己的資料夾，一律遮住。
 - 時間是擷取時的時刻。重新錄製後，時間與座標都要重新對過。
@@ -20,6 +21,9 @@ BACKDROP = (203, 216, 214)
 MAIN = (417, 215, 1039.7, 568)                  # 審核程式的主畫面
 EXPLORER = (431, 214.5, 1284, 696)
 SIDEBAR = (432.5, 314, 605.5, 677)              # 檔案總管左側的資料夾清單
+
+
+WINDOWS_EDITION = "--windows" in sys.argv
 
 
 class Shot:
@@ -52,7 +56,7 @@ class Chapter:
         self.directory = output / f"chapter{number:02d}"
         shutil.rmtree(self.directory, ignore_errors=True)
         self.directory.mkdir(parents=True)
-        self.data = {"number": number, "title": title, "sections": list(sections), "platform": "windows", "steps": []}
+        self.data = {"number": number, "title": title, "sections": list(sections), "platform": "desktop", "steps": []}
         self.shot, self.last, self.cursor, self.files = None, None, (728, 400), {}
 
     def save(self):
@@ -112,7 +116,7 @@ class Chapter:
         self.shot, self.last = shot, path
         if self.events and self.time == 0:  # 一開始就換畫面時，不留下前一步的畫面
             self.events.clear()
-        self.emit("frame", file=self.picture(path, shot), shot=f"{shot.x},{shot.y}", window="Windows 11", width=shot.width, height=shot.height, cursor=self.local(*self.cursor))
+        self.emit("frame", file=self.picture(path, shot), shot=f"{shot.x},{shot.y}", window="" if WINDOWS_EDITION else "Windows 11", width=shot.width, height=shot.height, cursor=self.local(*self.cursor))
 
 
 def show(shot, moment):
@@ -173,14 +177,23 @@ def wait(seconds):
 
 
 def chapter_six(raw, output):
-    c = Chapter(raw, output, 6, "官方軟體準備", "準備 Windows", "搬移申報檔", "開啟審核程式", "建立公司資料")
-    c.card(1, "接下來的步驟要在 Windows 進行。可以用 Windows 電腦，也可以在 Mac 上安裝虛擬機。", "準備一台 Windows",
-           ["Windows 電腦，或 Mac 上的 Windows 虛擬機", "影片使用 Parallels Desktop 與 Windows 11"], flow=["Mac\nEzAccounting", "申報檔", "Windows\n官方軟體"], active=2)
+    sections = ("安裝官方軟體", "複製申報檔") if WINDOWS_EDITION else ("準備 Windows", "搬移申報檔")
+    c = Chapter(raw, output, 6, "官方軟體準備", *sections, "開啟審核程式", "建立公司資料")
+    if WINDOWS_EDITION:
+        c.card(1, "申報檔產生之後，要用財政部的營業稅申報軟體審核和上傳，一樣在這台電腦上操作。", "接下來使用官方申報軟體",
+               ["EzAccounting 負責記帳與產生申報檔", "審核與上傳，都由財政部的申報軟體處理"], flow=["EzAccounting\n產生申報檔", "複製到官方\n軟體的資料夾", "官方軟體\n審核並上傳"])
+    else:
+        c.card(1, "接下來的步驟要在 Windows 進行。可以用 Windows 電腦，也可以在 Mac 上安裝虛擬機。", "準備一台 Windows",
+               ["Windows 電腦，或 Mac 上的 Windows 虛擬機", "影片使用 Parallels Desktop 與 Windows 11"], flow=["Mac\nEzAccounting", "申報檔", "Windows\n官方軟體"], active=2)
     c.card(1, "第一次使用時，先從財政部電子申報繳稅服務網，下載並安裝營業稅申報軟體。安裝位置使用預設值。", "安裝官方申報軟體",
            ["網站：tax.nat.gov.tw", r"安裝位置：C:\ETAX\BLR", "影片使用 11600.00 版，請下載當時的最新版"])
-    c.card(2, "把申報檔從 Mac 拿到 Windows。使用 Parallels 時，可以從 Windows 桌面的「Mac Files」找到 Mac 上的檔案。", "把檔案拿到 Windows",
-           ["Parallels：開啟 Windows 桌面的「Mac Files」", "Windows 電腦：可以用隨身碟複製", "申報檔有客戶與金額資料，用完請從隨身碟刪除"])
-    c.step(2, "這是 EzAccounting 產生的資料夾，已經拿到 Windows。11510 是 115 年 10 月，裡面有兩個檔案。",
+    if WINDOWS_EDITION:
+        c.card(2, "接著用檔案總管，把剛才產生的申報檔，複製到官方軟體的資料夾。", "把申報檔複製到官方軟體的資料夾",
+               [r"從這裡複製：產生時選擇的位置，影片是 C:\申報檔\11510", r"貼到這裡：C:\ETAX\BLR\UpLoad\Default\11510"])
+    else:
+        c.card(2, "把申報檔從 Mac 拿到 Windows。使用 Parallels 時，可以從 Windows 桌面的「Mac Files」找到 Mac 上的檔案。", "把檔案拿到 Windows",
+               ["Parallels：開啟 Windows 桌面的「Mac Files」", "Windows 電腦：可以用隨身碟複製", "申報檔有客戶與金額資料，用完請從隨身碟刪除"])
+    c.step(2, f"這是 EzAccounting 產生的資料夾{'' if WINDOWS_EDITION else '，已經拿到 Windows'}。11510 是 115 年 10 月，裡面有兩個檔案。",
            show(FILES, 190851621), when("裡面有"), look(612, 339, 520, 41, 2.2))
     c.step(2, "把兩個檔案都選取，再按上方的「複製」。",
            click(672, 350, 128, 19, 190859778), click(658, 371, 128, 19, 190901696), when("再按"), click(559, 299, 26, 24, 190904449))
@@ -246,7 +259,9 @@ def chapter_seven(raw, output):
     c.step(4, "勾選公司，再按「確定」。", click(493, 316, 14, 14, 191705539), when("再按"), click(941, 329, 46, 58, 191709500, MENU))
     c.step(4, "成功 1 家、異常 0 家，四個審核步驟就全部通過了。", look(621, 377, 238, 46, 2.4))
     c.card(5, "如果出現異常，先開啟視窗上寫的記錄檔，查看原因。修改憑證後要重新產生申報檔，再從步驟一重新審核。", "審核出現異常時",
-           ["記錄檔的位置，寫在審核結果的視窗裡", "不要在 Windows 直接修改申報檔"], flow=["查看記錄檔", "回 Mac\n修改憑證", "重新產生\n申報檔", "複製到\nWindows", "從步驟一\n重新審核"])
+           ["記錄檔的位置，寫在審核結果的視窗裡", "不要直接修改申報檔" if WINDOWS_EDITION else "不要在 Windows 直接修改申報檔"],
+           flow=["查看記錄檔", "在 EzAccounting\n修改憑證" if WINDOWS_EDITION else "回 Mac\n修改憑證", "重新產生\n申報檔",
+                 "複製到官方\n軟體的資料夾" if WINDOWS_EDITION else "複製到\nWindows", "從步驟一\n重新審核"])
     c.step(5, "通過之後先不要離開。離開官方軟體會清除審核紀錄，之後要上傳，就得全部重新審核。",
            show(LEAVE, 191901912), when("離開官方"), look(350, 366, 760, 32, 2.6), when("就得"), click(799, 420, 134, 20, 191729400, MENU))
     c.step(5, "接著是「繳稅方式登錄」和「申報上傳」，在下一章說明。影片使用示範資料，所以沒有上傳。", look(689, 363, 334, 41, 2.6))
