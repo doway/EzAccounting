@@ -42,6 +42,7 @@ public sealed partial class ReminderViewModel(Workspace workspace, IReminderSche
                 ReminderAccess.Allowed => await ScheduleAsync(),
                 ReminderAccess.Denied => "提醒已關閉。要開啟時，請到「系統設定 › 通知 › EzAccounting」允許通知，再重新開啟本程式。",
                 ReminderAccess.NotAsked => ask ? "系統沒有完成詢問。請再按一次「開啟提醒」，或到「系統設定 › 通知」允許 EzAccounting。" : "",
+                _ when workspace.Host == HostSystem.Windows => "Windows 版還沒有系統通知，期限快到時不會提醒。請定期開啟本程式，在這一頁查看期限。",
                 _ => "這個執行方式不能使用系統通知。請用打包後的 EzAccounting.app 開啟。",
             };
         }

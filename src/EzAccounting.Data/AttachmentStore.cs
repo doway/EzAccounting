@@ -102,6 +102,7 @@ public sealed class AttachmentStore
         try
         {
             File.Copy(sourcePath, partial);
+            AllowChanges(partial);
 
             // 以複製後的內容計算，來源檔案在複製途中被改也不會不一致
             var hash = Hash(partial);
@@ -120,11 +121,18 @@ public sealed class AttachmentStore
     {
         if (!File.Exists(target) || Hash(target) != hash)
         {
-            File.SetAttributes(partial, File.GetAttributes(partial) & ~FileAttributes.ReadOnly);
+            if (File.Exists(target))
+            {
+                AllowChanges(target);
+            }
+
             File.Move(partial, target, overwrite: true);
             File.SetAttributes(target, File.GetAttributes(target) | FileAttributes.ReadOnly);
         }
     }
+
+    /// <summary>Windows 不能覆蓋或刪除唯讀的檔案，而且複製檔案時會一起複製唯讀屬性。</summary>
+    private static void AllowChanges(string path) => File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
 
     internal static string Hash(string path)
     {

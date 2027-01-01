@@ -100,7 +100,7 @@ public sealed class BackupServiceTests : IDisposable
         var source = _directory.File("收據.png");
         File.WriteAllText(source, "收據");
         _book.Ledger.Attachments.AddToFiling(new(2026, 2), source);
-        Directory.Delete(Path.Combine(DataFolder(_book), "Attachments"), recursive: true);
+        TestDirectory.Delete(Path.Combine(DataFolder(_book), "Attachments"));
         _service.ChooseFolder(_folder);
         Assert.Contains("1 個附件（收據.png）沒有備份到", _service.BackUp());
 

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using EzAccounting.Core;
 using Microsoft.Data.Sqlite;
@@ -9,6 +10,14 @@ internal sealed partial class LedgerDatabase(string path, TimeProvider timeProvi
 {
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// 同一個程式內的寫入先在這裡排隊。資料庫被鎖定時，SQLite 每隔一段時間才重試，
+    /// 另一個工作連續寫入時（例如大量過帳時同時備份）會一直搶不到。
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Lock> Queues = new();
+
+    private readonly Lock _queue = Queues.GetOrAdd(System.IO.Path.GetFullPath(path), _ => new Lock());
+
     public string Path { get; } = path;
 
     public TimeProvider TimeProvider { get; } = timeProvider;
@@ -17,7 +26,22 @@ internal sealed partial class LedgerDatabase(string path, TimeProvider timeProvi
     public T Read<T>(Func<SqliteConnection, T> action) => Run(action, SqliteOpenMode.ReadOnly);
 
     /// <summary>開始時就取得寫入鎖，先讀後寫也不會被另一份程式插隊；失敗時全部復原。</summary>
-    public T Write<T>(Func<SqliteConnection, T> action) => Run(action, SqliteOpenMode.ReadWrite);
+    public T Write<T>(Func<SqliteConnection, T> action)
+    {
+        if (!_queue.TryEnter(LockTimeout))
+        {
+            throw new StorageException(StorageError.Busy, "等候其他寫入超過時間");
+        }
+
+        try
+        {
+            return Run(action, SqliteOpenMode.ReadWrite);
+        }
+        finally
+        {
+            _queue.Exit();
+        }
+    }
 
     public void Write(Action<SqliteConnection> action) => Write(connection =>
     {

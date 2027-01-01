@@ -82,5 +82,5 @@ public sealed class StartupServiceTests : IDisposable
         Assert.Contains("測試用", failed.Detail);
     }
 
-    private StartupService Service() => new(DataLocation.Resolve(_directory.Path));
+    private StartupService Service() => new(DataLocation.Resolve(_directory.Path), HostSystem.Mac);
 }

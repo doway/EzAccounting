@@ -259,6 +259,7 @@ public sealed class BackupStoreTests : IDisposable
         var receipt = Directory.GetFiles(folder, "*.jpg").Single();
         File.SetAttributes(receipt, FileAttributes.Normal);
         File.WriteAllText(receipt, "被改過");
+        File.SetAttributes(invoice, FileAttributes.Normal);
         File.Delete(invoice);
         var path = _output.File("不完整.ezbackup");
         using (var snapshot = _store.TakeSnapshot())
@@ -447,7 +448,14 @@ public sealed class BackupStoreTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        var content = File.ReadAllBytes(journal);
+        // SQLite 還開著日誌，Windows 要允許共用才能讀取
+        using var copy = new MemoryStream();
+        using (var file = new FileStream(journal, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            file.CopyTo(copy);
+        }
+
+        var content = copy.ToArray();
         Assert.NotEmpty(content);
         using (var command = connection.CreateCommand())
         {

@@ -89,10 +89,12 @@ public sealed class TaskService
     private readonly Ledger _ledger;
     private readonly TimeProvider _timeProvider;
     private readonly VatReturnService _vatReturns;
+    private readonly HostSystem _host;
     private readonly Action _changed;
 
-    internal TaskService(Ledger ledger, TimeProvider timeProvider, VatReturnService vatReturns, Action changed)
+    internal TaskService(Ledger ledger, TimeProvider timeProvider, VatReturnService vatReturns, HostSystem host, Action changed)
     {
+        _host = host;
         _changed = changed;
         _ledger = ledger;
         _timeProvider = timeProvider;
@@ -347,7 +349,9 @@ public sealed class TaskService
                 !isFiled && marked.ContainsKey("review") && !isReviewed ? "之前審核的檔案已經不是最新的，請用新的檔案重新審核" : "", !isFiled && isGenerated, GuidePage.None,
             [
                 $"第一次使用時，在 Windows 從「財政部電子申報繳稅服務網」（tax.nat.gov.tw）下載並安裝營業稅申報軟體，再到「{(hasRefund ? "營業人資料登錄" : "營業人基本資料建檔")}」新增公司。",
-                $@"把兩個檔案複製到 Windows 的 C:\ETAX\BLR\UpLoad\Default\{folder}（沒有這個資料夾時自行建立）。使用 Parallels 時，可以從 Windows 桌面的「Mac Files」找到 Mac 上的檔案。",
+                _host == HostSystem.Windows
+                    ? $@"把兩個檔案複製到 C:\ETAX\BLR\UpLoad\Default\{folder}（沒有這個資料夾時自行建立）。官方軟體裝在另一台電腦時，用隨身碟複製，用完請從隨身碟刪除。"
+                    : $@"把兩個檔案複製到 Windows 的 C:\ETAX\BLR\UpLoad\Default\{folder}（沒有這個資料夾時自行建立）。使用 Parallels 時，可以從 Windows 桌面的「Mac Files」找到 Mac 上的檔案。",
                 .. hasRefund ? RefundReview(period) :
                 [
                     $"開啟桌面的「營業稅離線審核程式(UTF8)」，所屬年月輸入 {period.Year - 1911}/{period.Month:00}。",

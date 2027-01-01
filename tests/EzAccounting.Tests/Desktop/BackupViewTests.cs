@@ -331,7 +331,7 @@ public sealed class BackupViewTests : WindowTest, IDisposable
     [AvaloniaFact]
     public async Task 開啟時在背景備份並更新畫面()
     {
-        await File.WriteAllTextAsync(Path.Combine(DataDirectory, "backup.json"), $$"""{ "Id": "ABCDEFGHJK", "Folder": "{{_folder}}" }""", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(DataDirectory, "backup.json"), $$"""{ "Id": "ABCDEFGHJK", "Folder": {{System.Text.Json.JsonSerializer.Serialize(_folder)}} }""", TestContext.Current.CancellationToken);
         var window = await OpenAsync(startOnHome: true);
 
         await WaitUntil(() => ((HomeViewModel)Shell(window).SelectedPage).BackupWarning is null);

@@ -122,7 +122,7 @@ public sealed class MainWindowTests : IDisposable
     [AvaloniaFact]
     public async Task 切換深淺色時不必重開就改變()
     {
-        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path)));
+        var window = Show(new StartupService(DataLocation.Resolve(_directory.Path), HostSystem.Mac));
         await WaitUntilStarted(window);
         var app = Avalonia.Application.Current!;
         try

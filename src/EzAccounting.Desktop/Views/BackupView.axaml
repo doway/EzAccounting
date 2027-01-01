@@ -11,8 +11,7 @@
         <Border Classes="card">
           <StackPanel Spacing="8">
             <TextBlock Classes="title" Text="備份" />
-            <TextBlock TextWrapping="Wrap"
-                       Text="請選擇外接硬碟或 iCloud Drive 裡的資料夾。放在同一顆硬碟時，硬碟損壞會連備份一起遺失。每份備份都包含全部帳務與附件，程式每天與關閉時會自動備份。" />
+            <TextBlock Name="FolderHint" TextWrapping="Wrap" Text="{Binding FolderHint}" />
             <StackPanel>
               <TextBlock Classes="label" Text="備份位置" />
               <SelectableTextBlock Name="BackupFolder" Text="{Binding FolderText}" />
