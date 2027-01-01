@@ -41,7 +41,7 @@ flowchart LR
 不需要安裝。要更新版本時，先關閉程式，再用新的檔案取代舊的。帳務資料另外放在 `%APPDATA%\EzAccounting`，更換或刪除程式都不會影響。
 
 > [!NOTE]
-> 在 Windows 11 測試過記帳、產生報表、備份與還原。**還沒有測試過**在同一台電腦接著用官方申報軟體審核，以及 Windows 10 和 ARM 處理器的電腦。
+> 在 Mac 上的 Windows 11 虛擬機實際操作過記帳、報表、備份與還原；Intel 與 AMD 處理器的電腦只做過自動測試。**還沒有測試過**在同一台電腦接著用官方申報軟體審核，也沒有測試過 Windows 10。
 
 ## 第一次開啟被擋下時
 
@@ -59,7 +59,7 @@ flowchart LR
 ### Windows
 
 > [!NOTE]
-> 這一段依[微軟的說明](https://learn.microsoft.com/zh-tw/windows/apps/package-and-deploy/smartscreen-reputation)整理，沒有實際看過這些警告，畫面上的文字可能不同。
+> 系統可能顯示警告，是依[微軟的說明](https://learn.microsoft.com/zh-tw/windows/apps/package-and-deploy/smartscreen-reputation)整理的。我們測試時沒有出現警告，所以按鈕的名稱與步驟沒有實際確認過，請以畫面為準。
 
 程式還沒有數位簽章，系統無法確認是誰發佈的。請先確認檔案是從上面的頁面下載的。
 

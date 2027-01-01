@@ -31,7 +31,7 @@
 
 **macOS**：解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
 
-**Windows**：解壓縮後開啟 `EzAccounting.exe`，不需要安裝。本程式還沒有數位簽章，第一次開啟時系統可能會警告；電腦有開啟「智慧型應用程式控制」時會直接擋下，[而且不能只放行單一程式](https://support.microsoft.com/zh-tw/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)。做法見[操作手冊](docs/manual/01-install.md#windows)。
+**Windows**：解壓縮後開啟 `EzAccounting.exe`，不需要安裝。本程式還沒有數位簽章，第一次開啟時系統可能會警告；電腦有開啟「智慧型應用程式控制」時會直接擋下，[而且不能只放行單一程式](https://support.microsoft.com/zh-tw/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)。做法見[操作手冊](docs/manual/01-install.md#第一次開啟被擋下時)。
 
 ## 使用說明
 
