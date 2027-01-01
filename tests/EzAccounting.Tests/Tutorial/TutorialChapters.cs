@@ -96,7 +96,7 @@ public abstract class TutorialChapters(HostSystem host) : TutorialRecorder("2026
         await Card(1, "營業稅每兩個月申報一次。從記帳、產生申報檔，到用財政部的申報軟體審核和上傳，都在同一台 Windows 電腦完成。", new TutorialCard(
             "一台 Windows 電腦，從記帳做到申報", ["EzAccounting：收集發票、整理憑證、產生申報檔", "財政部的申報軟體：審核並上傳", "上傳成功後，回到 EzAccounting 標示已申報"]) { Flow = flow });
         await Card(1, "開始之前，請準備一台 Windows 11 的電腦、公司的統一編號和稅籍編號，還有上傳申報用的憑證或密碼。", new TutorialCard(
-            "開始之前，請先準備", ["Windows 11 的電腦，Intel 或 AMD 處理器（x64）", "公司的統一編號與稅籍編號", "上傳申報用的工商憑證，或報稅網站的密碼"]));
+            "開始之前，請先準備", ["Windows 11 的電腦，Intel、AMD 或 Arm 處理器都可以", "公司的統一編號與稅籍編號", "上傳申報用的工商憑證，或報稅網站的密碼"]));
         await Card(2, "請到 GitHub 的發佈頁面，下載檔名是 windows x64 的壓縮檔。", new TutorialCard(
             "下載", ["開啟 github.com/doway/EzAccounting/releases/latest", "下載 EzAccounting-windows-x64.zip"]));
         await Card(2, "在壓縮檔按右鍵，選「解壓縮全部」，把資料夾放到固定的位置，再開啟裡面的 EzAccounting.exe。不需要安裝。", new TutorialCard(

@@ -27,7 +27,7 @@
 | 系統 | 需要 | 檔案 |
 |---|---|---|
 | macOS | Apple Silicon（M1 以後）的 Mac，macOS 14 以上 | `EzAccounting-macos-arm64.zip` |
-| Windows | Windows 11，x64（Intel 或 AMD 處理器） | `EzAccounting-windows-x64.zip` |
+| Windows | Windows 11，Intel、AMD 或 Arm 處理器都可以 | `EzAccounting-windows-x64.zip`（Arm 電腦也下載這一個） |
 
 **macOS**：解壓縮後把 `EzAccounting.app` 移到「應用程式」。本程式沒有經過 Apple 公證，第一次開啟會被 macOS 擋下。確認檔案是從上面的頁面下載後，到「系統設定」→「隱私權與安全性」，向下捲動按「強制打開」。說明見 [Apple 支援](https://support.apple.com/zh-tw/102445)。
 

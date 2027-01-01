@@ -10,7 +10,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，可以記錄�
 
 - 一台電腦，以下任一種：
   - **Mac**：Apple Silicon（M1 以後），macOS 14 以上。
-  - **Windows**：Windows 11，x64（Intel 或 AMD 處理器）。
+  - **Windows**：Windows 11，Intel、AMD 或 Arm 處理器都可以。
 - 使用 Mac 時，還要有 **Windows 電腦，或 Mac 上的 Windows 虛擬機**。財政部的申報軟體只支援 Windows，審核和上傳要在那裡完成。
 - 公司的**統一編號**與**稅籍編號**。
 - 上傳申報用的**工商憑證**，或報稅網站的密碼。
@@ -34,14 +34,14 @@ flowchart LR
 ### Windows
 
 1. 開啟[最新版本的下載頁面](https://github.com/doway/EzAccounting/releases/latest)。
-2. 下載 `EzAccounting-windows-x64.zip`。
+2. 下載 `EzAccounting-windows-x64.zip`。Arm 處理器的電腦也下載這一個，由 Windows 內建的相容功能執行。
 3. 在檔案按右鍵，選「解壓縮全部」。
 4. 把解壓縮後的資料夾移到固定的位置，例如「文件」，再開啟裡面的 `EzAccounting.exe`。
 
 不需要安裝。要更新版本時，先關閉程式，再用新的檔案取代舊的。帳務資料另外放在 `%APPDATA%\EzAccounting`，更換或刪除程式都不會影響。
 
 > [!NOTE]
-> 在 Mac 上的 Windows 11 虛擬機實際操作過記帳、報表、備份與還原，也用假資料在同一台虛擬機通過官方申報軟體的四個審核步驟，沒有實際上傳。Intel 與 AMD 處理器的電腦只做過自動測試。**沒有測試過** Windows 10。
+> 在 Mac 上的 Windows 11 虛擬機（Arm 版）實際操作過記帳、報表、備份與還原，也用假資料在同一台虛擬機通過官方申報軟體的四個審核步驟，沒有實際上傳。Intel 與 AMD 處理器的電腦只做過自動測試，實體的 Arm 電腦沒有測試過。**沒有測試過** Windows 10。
 
 ## 第一次開啟被擋下時
 
