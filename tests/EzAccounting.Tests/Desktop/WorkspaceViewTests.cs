@@ -327,7 +327,7 @@ public sealed class WorkspaceViewTests() : WindowTest("2026-03-10 09:00")
             shell.SelectedPage = page;
             Settle(window);
             Check("ManualLink", "操作手冊", "https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md");
-            Check("VideoLink", "教學影片", "https://www.youtube.com/watch?v=FHpYG_bzw7E");
+            Check("VideoLink", "教學影片", "https://www.youtube.com/watch?v=O2FMokQhqU4");
         }
 
         Snapshot(window, $"連結 {theme}");

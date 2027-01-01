@@ -2,7 +2,7 @@
 
 [← 上一章](02-setup.md)｜[目錄](README.md)｜[下一章：進銷項憑證 →](04-documents.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=170s)（從 2:50 開始）
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=170s)（從 2:50 開始）
 
 「傳票」用來記錄**沒有統一發票的收支**，例如保險費。有發票或收據的交易請到「憑證」頁輸入，見[第 4 章](04-documents.md)。
 

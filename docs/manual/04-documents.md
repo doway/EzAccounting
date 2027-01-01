@@ -2,7 +2,7 @@
 
 [← 上一章](03-vouchers.md)｜[目錄](README.md)｜[下一章：營業稅申報檔 →](05-vat-return.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=285s)（從 4:45 開始）
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=285s)（從 4:45 開始）
 
 開給客戶的發票（**銷項**），和買東西拿到的發票（**進項**），都要登錄在「憑證」。營業稅就是從這裡算出來的。
 

@@ -2,7 +2,7 @@
 
 對應 issue #32。影片共 9 章，另有一支接起來的完整版；操作手冊（#33）的截圖也從同一份錄製資料輸出。
 
-影片與截圖不放進 repo，這裡只有產生它們的程式。公開的影片在 [YouTube](https://www.youtube.com/watch?v=FHpYG_bzw7E)。
+影片與截圖不放進 repo，這裡只有產生它們的程式。公開的影片在 [YouTube](https://www.youtube.com/watch?v=O2FMokQhqU4)。
 
 ```mermaid
 flowchart LR
