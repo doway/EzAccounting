@@ -2,7 +2,7 @@
 
 [← 上一章](07-review.md)｜[目錄](README.md)｜[下一章：報表與備份 →](09-reports-backup.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=843s)（從 14:03 開始）
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=843s)（從 14:03 開始）
 
 ```mermaid
 flowchart LR

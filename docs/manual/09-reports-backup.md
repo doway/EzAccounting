@@ -2,7 +2,7 @@
 
 [← 上一章](08-finish.md)｜[目錄](README.md)｜[下一章：常見問題與錯誤訊息 →](10-troubleshooting.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=FHpYG_bzw7E&t=965s)（從 16:05 開始）
+▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=965s)（從 16:05 開始）
 
 ## 查看報表
 
