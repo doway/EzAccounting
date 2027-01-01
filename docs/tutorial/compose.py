@@ -2,6 +2,7 @@
 
 用法：python3 docs/tutorial/compose.py <錄製資料夾> <輸出資料夾> [--chapters 2,3] [--voice "Meijia (Premium)" | --voice-dir <資料夾>]
       加上 --join 把輸出資料夾裡的各章接成完整版；加上 --stills 輸出操作手冊用的截圖，不合成影片。
+      Windows 版的每一次執行都要加 --edition "Windows 版"，左側的標題與完整版的檔名才會標示。
 
 需要 Python 3.10 以上、Pillow、numpy、ffmpeg 與 macOS（字型與語音）。
 預設使用 macOS 內建的語音，公開影片前請自行確認 Apple 的授權條款。
@@ -108,14 +109,16 @@ def rounded(draw, box, radius, **style):
 
 
 @lru_cache
-def cursor_image():
+def cursor_image(windows=False):
+    """Mac 是黑色白邊的箭頭，Windows 是白色黑邊。"""
+    inside, edge = ((255, 255, 255, 255), (20, 20, 20, 255)) if windows else ((20, 20, 20, 255), (255, 255, 255, 255))
     scale, size = 4, 40
     image = Image.new("RGBA", (size * scale, size * scale))
     points = [(4, 3), (4, 29), (10.5, 23.2), (14.8, 33), (19.6, 31), (15.4, 21.4), (24, 21.4)]
     draw = ImageDraw.Draw(image)
     shape = [(x * scale, y * scale) for x, y in points]
-    draw.polygon(shape, fill=(20, 20, 20, 255))
-    draw.line(shape + [shape[0], shape[1]], fill=(255, 255, 255, 255), width=2 * scale + 1, joint="curve")
+    draw.polygon(shape, fill=inside)
+    draw.line(shape + [shape[0], shape[1]], fill=edge, width=2 * scale + 1 - windows * 3, joint="curve")
     shadow = Image.new("RGBA", image.size)
     shadow.paste((0, 0, 0, 90), (0, 0), image.split()[3])
     shadow = shadow.filter(ImageFilter.GaussianBlur(5))
@@ -123,6 +126,29 @@ def cursor_image():
     base.alpha_composite(shadow, (4, 6))
     base.alpha_composite(image)
     return base.resize((size, size), Image.LANCZOS)
+
+
+@lru_cache
+def app_icon(size):
+    return Image.open(ROOT / "src/EzAccounting.Desktop/Assets/AppIcon.png").convert("RGBA").resize((size, size), Image.LANCZOS)
+
+
+def windows_title_bar(image, width, bar, title, resizable=True):
+    """Windows 11 的標題列：左邊是圖示與標題，右邊是最小化、最大化與關閉；不能調整大小的視窗只有關閉。"""
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, width, bar - 1), fill=(243, 243, 243))
+    size, ink = round(bar * 0.5), (26, 26, 26)
+    image.paste(app_icon(size), (round(bar * 0.38), round((bar - size) / 2)), app_icon(size))
+    draw.text((bar * 1.14, bar / 2), title, font=font(round(bar * 0.42)), fill=ink, anchor="lm")
+    half, line, step = bar * 0.16, max(1, round(bar / 28)), bar * 1.44
+    x, y = width - step / 2, bar / 2
+    draw.line((x - half, y - half, x + half, y + half), fill=ink, width=line)
+    draw.line((x - half, y + half, x + half, y - half), fill=ink, width=line)
+    if resizable:
+        x -= step
+        draw.rounded_rectangle((x - half, y - half, x + half, y + half), bar * 0.04, outline=ink, width=line)
+        x -= step
+        draw.line((x - half, y, x + half, y), fill=ink, width=line)
 
 
 def ease(value):
@@ -133,9 +159,10 @@ def ease(value):
 class Layout:
     """一章共用的底圖：左側章節欄。"""
 
-    def __init__(self, chapter, demo_data):
+    def __init__(self, chapter, demo_data, edition):
         self.chapter = chapter
         self.demo_data = demo_data
+        self.edition = edition
         self.icon = Image.open(ROOT / "src/EzAccounting.Desktop/Assets/AppIcon.png").convert("RGBA")
 
     @lru_cache(maxsize=64)
@@ -148,7 +175,7 @@ class Layout:
         icon = self.icon.resize((72, 72), Image.LANCZOS)
         image.paste(icon, (32, 36), icon)
         draw.text((118, 42), "EzAccounting", font=font(28, "Semibold"), fill="white")
-        draw.text((118, 78), "操作教學", font=font(20), fill=(190, 220, 216))
+        draw.text((118, 78), f"{self.edition}操作教學", font=font(20), fill=(190, 220, 216))
         draw.line([(32, 142), (SIDE - 32, 142)], fill=(70, 130, 126), width=1)
         draw.text((32, 166), f"第 {self.chapter['number']} 章", font=font(22), fill=(190, 220, 216))
         y = 198
@@ -237,13 +264,13 @@ def draw_card(image, card, title=None):
         y += 20
 
 
-def draw_dialog(image, event):
+def draw_dialog(image, event, windows=False):
     layer = Image.new("RGBA", image.size)
     draw = ImageDraw.Draw(layer)
     width, height = 760, 190 + 58 * len(event["items"])
     x, y = stage_center() - width / 2, 470 - height / 2
     draw.rectangle((SIDE, 0, W, H), fill=(10, 30, 30, 90))
-    rounded(draw, (x, y, x + width, y + height), 18, fill=(255, 255, 255, 255))
+    rounded(draw, (x, y, x + width, y + height), 12 if windows else 18, fill=(255, 255, 255, 255))
     draw.text((x + 32, y + 24), event["title"], font=font(28, "Semibold"), fill=INK)
     draw.text((x + width - 32, y + 40), "系統的檔案視窗（示意）", font=font(18), fill=MUTED, anchor="rm")
     row = y + 78
@@ -254,8 +281,12 @@ def draw_dialog(image, event):
         row += 58
     label = event["button"]
     size = font(24, "Medium").getlength(label) + 56
-    rounded(draw, (x + width - 32 - size, y + height - 74, x + width - 32, y + height - 24), 10, fill=(10, 110, 215, 255), outline=(*ORANGE, 255), width=4)
-    draw.text((x + width - 32 - size / 2, y + height - 49), label, font=font(24, "Medium"), fill="white", anchor="mm")
+    right = x + width - 32 - (110 if windows else 0)
+    if windows:                             # Windows 的確定按鈕在「取消」的左邊
+        rounded(draw, (right + 12, y + height - 74, right + 110, y + height - 24), 8, fill=(251, 251, 251, 255), outline=(200, 204, 204, 255), width=2)
+        draw.text((right + 61, y + height - 49), "取消", font=font(24), fill=INK, anchor="mm")
+    rounded(draw, (right - size, y + height - 74, right, y + height - 24), 10, fill=(10, 110, 215, 255), outline=(*ORANGE, 255), width=4)
+    draw.text((right - size / 2, y + height - 49), label, font=font(24, "Medium"), fill="white", anchor="mm")
     image.paste(layer, (0, 0), layer)
 
 
@@ -265,7 +296,9 @@ class Composer:
     def __init__(self, directory, args, cache):
         self.directory = directory
         self.chapter = json.loads((directory / "timeline.json").read_text("utf-8"))
-        self.layout = Layout(self.chapter, self.chapter.get("demoData", True))
+        self.layout = Layout(self.chapter, self.chapter.get("demoData", True), args.edition)
+        # mac 與 windows 是程式自己的視窗；desktop 是裁切過的 Windows 桌面，視窗外框已經在畫面裡
+        self.platform = self.chapter.get("platform") or "mac"
         self.args, self.cache = args, cache
         self.frame = self.view = self.zoom = None
         self.cursor = None
@@ -286,8 +319,11 @@ class Composer:
         panel = Image.new("RGB", (w, h + bar), (236, 238, 238))
         panel.paste(image, (0, bar))
         draw = ImageDraw.Draw(panel)
-        draw.ellipse((bar * 0.55, bar * 0.28, bar * 0.99, bar * 0.72), fill=(255, 95, 87))
-        draw.text((w / 2, bar / 2), event["title"], font=font(round(13 * ratio), "Medium"), fill=(70, 80, 80), anchor="mm")
+        if self.platform == "windows":
+            windows_title_bar(panel, w, bar, event["title"], resizable=False)
+        else:
+            draw.ellipse((bar * 0.55, bar * 0.28, bar * 0.99, bar * 0.72), fill=(255, 95, 87))
+            draw.text((w / 2, bar / 2), event["title"], font=font(round(13 * ratio), "Medium"), fill=(70, 80, 80), anchor="mm")
         mask = Image.new("L", panel.size)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h + bar - 1), 20, fill=255)
         back.paste(panel, (x, y - bar), mask)
@@ -321,10 +357,15 @@ class Composer:
             shift += max(0.0, step["voice"] * anchor["part"] - 0.05 - anchor["time"] - shift)
         step["length"] += shift
 
+    def title(self):
+        """視窗標題；彈窗的標題另外畫，這裡是後面的主視窗。"""
+        return self.frame.get("window", "EzAccounting")
+
     def geometry(self):
         width, height = self.frame["width"], self.frame["height"]
-        scale = min(1440 / width, 900 / (height + TITLE_BAR))
-        w, h, bar = width * scale, height * scale, TITLE_BAR * scale
+        title_bar = TITLE_BAR if self.title() else 0        # 沒有標題時只顯示畫面
+        scale = min(1440 / width, 900 / (height + title_bar))
+        w, h, bar = width * scale, height * scale, title_bar * scale
         x, y = stage_center() - w / 2, 34 + (900 - h - bar) / 2
         return scale, round(x), round(y + bar), round(w), round(h), round(bar)
 
@@ -407,7 +448,11 @@ class Composer:
             max(0, view[0] * ratio), max(0, view[1] * ratio), min(picture.width, (view[0] + view[2]) * ratio), min(picture.height, (view[1] + view[3]) * ratio)))
         panel = Image.new("RGB", (w, h + bar), (236, 238, 238))
         draw = ImageDraw.Draw(panel)
-        if self.chapter.get("platform", "mac") == "mac":
+        if not bar:
+            pass
+        elif self.platform == "windows":
+            windows_title_bar(panel, w, bar, title)
+        elif self.platform == "mac":
             for index, colour in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
                 draw.ellipse((16 + index * 24, bar / 2 - 7, 30 + index * 24, bar / 2 + 7), fill=colour)
             draw.text((w / 2, bar / 2), title, font=font(18, "Medium"), fill=(70, 80, 80), anchor="mm")
@@ -483,7 +528,7 @@ class Composer:
             image = self.layout.base(step["section"]).copy()
             draw_card(image, step.get("card"), step.get("title"))
         else:
-            image = self.window(step["section"], self.frame["file"], tuple(self.view), self.geometry(), self.frame.get("window") or "EzAccounting").copy()
+            image = self.window(step["section"], self.frame["file"], tuple(self.view), self.geometry(), self.title()).copy()
             draw = ImageDraw.Draw(image, "RGBA")
             _, left, top, w, h, _ = self.geometry()
             if highlight:
@@ -498,10 +543,10 @@ class Composer:
                     radius = 10 + 34 * ripple
                     draw.ellipse((x - radius, y - radius, x + radius, y + radius), outline=(*ORANGE, round(255 * (1 - ripple))), width=6)
                 if left <= x <= left + w and top <= y <= top + h:
-                    pointer = cursor_image()
+                    pointer = cursor_image(self.platform != "mac")
                     image.paste(pointer, (round(x) - 4, round(y) - 3), pointer)
             else:
-                draw_dialog(image, dialog)
+                draw_dialog(image, dialog, self.platform == "windows")
         if caption:
             draw_caption(image, caption)
         return image.tobytes()
@@ -558,7 +603,7 @@ class Composer:
         print(f"第 {self.chapter['number']} 章：{count} 張截圖", flush=True)
 
 
-def join(output):
+def join(output, edition):
     """把各章接成完整版，字幕的時間一起往後移，並加上章節標記。"""
     videos = sorted(output.glob("0?-*.mp4"))
     listing, marks = output / ".cache" / "join.txt", output / ".cache" / "chapters.txt"
@@ -573,7 +618,7 @@ def join(output):
         print(stamp(start)[:8], path.stem)
         start += length
     marks.write_text("".join(metadata), "utf-8")
-    full = output / "EzAccounting 操作教學（完整版）.mp4"
+    full = output / f"EzAccounting {edition}操作教學（完整版）.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing), "-i", str(marks), "-map", "0", "-map_metadata", "1", "-map_chapters", "1",
                     "-c", "copy", "-movflags", "+faststart", str(full)], check=True)
     write_subtitles(full.with_suffix(".srt"), entries)
@@ -604,13 +649,14 @@ def main():
     parser.add_argument("--voice-dir", type=Path, help="改用這個資料夾裡的錄音")
     parser.add_argument("--list-lines", action="store_true", help="列出每句旁白的代碼與讀法")
     parser.add_argument("--stills", action="store_true", help="輸出操作手冊用的截圖，不合成影片")
+    parser.add_argument("--edition", default="", help="版本名稱，例如「Windows 版」；Mac 版留空")
     parser.add_argument("--join", action="store_true", help="把輸出資料夾裡的各章接成完整版")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     cache = args.output / ".cache"
     cache.mkdir(exist_ok=True)
     if args.join:
-        return join(args.output)
+        return join(args.output, args.edition)
     wanted = {int(value) for value in args.chapters.split(",")} if args.chapters else None
     for directory in sorted(args.recording.glob("chapter*")):
         if wanted is None or int(directory.name[-2:]) in wanted:

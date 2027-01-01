@@ -8,24 +8,45 @@ using EzAccounting.Desktop;
 
 namespace EzAccounting.Tests.Tutorial;
 
+/// <summary>Mac 版教學影片：只有官方申報軟體的第 6、7 章在 Windows。</summary>
+public sealed class MacChaptersTests() : TutorialChapters(HostSystem.Mac);
+
+/// <summary>Windows 版教學影片：從記帳到官方軟體審核都在同一台電腦，不提 Mac。</summary>
+public sealed class WindowsChaptersTests() : TutorialChapters(HostSystem.Windows);
+
 /// <summary>
-/// 教學影片裡在 Mac 上操作的章節。今天固定為 2026-11-03，正好在 115 年 9–10 月營業稅的申報期間。
-/// 各章依序操作同一間示範公司，第 5 章產生的申報檔會用在 Windows 的章節。
+/// 教學影片裡操作 EzAccounting 的章節。今天固定為 2026-11-03，正好在 115 年 9–10 月營業稅的申報期間。
+/// 各章依序操作同一間示範公司，第 5 章產生的申報檔會用在官方申報軟體的章節。
+/// 兩種系統用同一套步驟，只有說明的文字不同。
 /// </summary>
-public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), IDisposable
+public abstract class TutorialChapters(HostSystem host) : TutorialRecorder("2026-11-03 09:00", host), IDisposable
 {
     private const string Untested = "依官方說明整理，這部分沒有實際操作過";
 
     private readonly TestDirectory _outside = new();
 
     /// <summary>使用者自己的資料夾。路徑會出現在畫面上，錄製時用 <c>EZACCOUNTING_TUTORIAL_FILES</c> 指定適合公開的位置。</summary>
-    private string Folder => Environment.GetEnvironmentVariable("EZACCOUNTING_TUTORIAL_FILES") is { Length: > 0 } directory ? directory : _outside.Path;
+    private string Folder => Setting("EZACCOUNTING_TUTORIAL_FILES") ?? _outside.Path;
+
+    /// <summary>申報檔存放的位置。官方軟體的章節會從 <c>C:\申報檔</c> 開始，Windows 版錄製時要指定同一個位置。</summary>
+    private string ReturnFolder => Setting("EZACCOUNTING_TUTORIAL_RETURNS") ?? Path.Combine(Folder, "營業稅申報");
+
+    /// <summary>備份要放在另一顆硬碟，Windows 版錄製時指定另一個磁碟機。</summary>
+    private string BackupFolder => Setting("EZACCOUNTING_TUTORIAL_BACKUP") ?? Path.Combine(Folder, "EzAccounting 備份");
+
+    private bool IsWindows => Host == HostSystem.Windows;
+
+    private string OpenButton => IsWindows ? "開啟(O)" : "打開";
+
+    private string FolderButton => IsWindows ? "選擇資料夾" : "打開";
 
     [AvaloniaFact]
     public async Task 教學影片的每個操作都能完成()
     {
         Directory.CreateDirectory(Folder);
-        var window = await OpenAsync(setUp: false);
+        // Windows 版沒有系統通知，畫面要和實際使用時相同
+        Scheduler.Access = IsWindows ? ReminderAccess.Unavailable : ReminderAccess.NotAsked;
+        var window = await OpenAsync(setUp: false, isTestData: !IsWindows, host: Host);
         (window.Width, window.Height) = (1040, 660);
         Use(window);
         await Introduction(window);
@@ -44,20 +65,13 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         Dispose();
     }
 
+    private static string? Setting(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : null;
+
     private async Task Introduction(MainWindow window)
     {
         Chapter(1, "認識與安裝", "這套軟體能做什麼", "下載與安裝", "第一次開啟");
         string[] flow = ["收集發票", "整理憑證", "產生申報檔", "官方軟體\n審核上傳", "標示已申報"];
-        await Card(1, "EzAccounting 是給台灣一人公司使用的簡易會計系統，讓您自己記帳、自己報營業稅。", new TutorialCard(
-            "自己記帳，自己報營業稅", ["記錄收入、支出與統一發票", "計算營業稅 401，並產生申報檔", "提醒每一期的申報期限", "資料只存在您自己的電腦"]));
-        await Card(1, "營業稅每兩個月申報一次。前三個步驟在 Mac 上完成，審核和上傳要用財政部的申報軟體。", new TutorialCard(
-            "每兩個月申報一次的流程", ["EzAccounting：收集發票、整理憑證、產生申報檔", "財政部的申報軟體：審核並上傳", "上傳成功後，回到 EzAccounting 標示已申報"]) { Flow = flow });
-        await Card(1, "官方申報軟體只支援 Windows，所以除了 Mac，還需要一台 Windows 電腦，或是在 Mac 上安裝虛擬機。", new TutorialCard(
-            "開始之前，請先準備", ["Apple Silicon 的 Mac，macOS 14 以上", "Windows 電腦，或 Mac 上的 Windows 虛擬機", "公司的統一編號與稅籍編號", "上傳申報用的工商憑證，或報稅網站的密碼"]));
-        await Card(2, "請到 GitHub 的發佈頁面，下載檔名是 macos arm64 的壓縮檔，解壓縮之後，移到「應用程式」。", new TutorialCard(
-            "下載與安裝", ["開啟 github.com/doway/EzAccounting/releases/latest", "下載 EzAccounting-macos-arm64.zip", "解壓縮，把 EzAccounting 移到「應用程式」資料夾"]));
-        await Card(2, "第一次開啟會被 macOS 擋下，因為程式沒有經過 Apple 公證。請到「系統設定」的「隱私權與安全性」，按「強制打開」。", new TutorialCard(
-            "第一次開啟被擋下時", ["先開啟一次 EzAccounting，看到警告後關閉", "打開「系統設定」→「隱私權與安全性」", "往下捲動，按「強制打開」"], Untested));
+        await (IsWindows ? WindowsInstallation(flow) : MacInstallation(flow));
         await Say(3, "每次開啟程式，都會先看到「關於 EzAccounting」，裡面有版本、授權和作者資訊。", async () =>
         {
             AboutWindow.Open(window);
@@ -73,6 +87,38 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         });
         Assert.Empty(window.OwnedWindows);
         await Say(3, "接著就會進入公司設定。下一章，我們來填寫公司資料。");
+    }
+
+    private async Task WindowsInstallation(string[] flow)
+    {
+        await Card(1, "EzAccounting 是給台灣一人公司使用的簡易會計系統，讓您自己記帳、自己報營業稅。", new TutorialCard(
+            "自己記帳，自己報營業稅", ["記錄收入、支出與統一發票", "計算營業稅 401，並產生申報檔", "列出每一期的申報期限與步驟", "資料只存在您自己的電腦"]));
+        await Card(1, "營業稅每兩個月申報一次。從記帳、產生申報檔，到用財政部的申報軟體審核和上傳，都在同一台 Windows 電腦完成。", new TutorialCard(
+            "一台 Windows 電腦，從記帳做到申報", ["EzAccounting：收集發票、整理憑證、產生申報檔", "財政部的申報軟體：審核並上傳", "上傳成功後，回到 EzAccounting 標示已申報"]) { Flow = flow });
+        await Card(1, "開始之前，請準備一台 Windows 11 的電腦、公司的統一編號和稅籍編號，還有上傳申報用的憑證或密碼。", new TutorialCard(
+            "開始之前，請先準備", ["Windows 11 的電腦，Intel 或 AMD 處理器（x64）", "公司的統一編號與稅籍編號", "上傳申報用的工商憑證，或報稅網站的密碼"]));
+        await Card(2, "請到 GitHub 的發佈頁面，下載檔名是 windows x64 的壓縮檔。", new TutorialCard(
+            "下載", ["開啟 github.com/doway/EzAccounting/releases/latest", "下載 EzAccounting-windows-x64.zip"]));
+        await Card(2, "在壓縮檔按右鍵，選「解壓縮全部」，把資料夾放到固定的位置，再開啟裡面的 EzAccounting.exe。不需要安裝。", new TutorialCard(
+            "解壓縮，直接開啟", ["在檔案按右鍵，選「解壓縮全部」", "把解壓縮後的資料夾移到固定的位置，例如「文件」", "開啟裡面的 EzAccounting.exe"]));
+        await Card(2, "程式還沒有數位簽章，第一次開啟時，Windows 可能會警告。確認檔案是從發佈頁面下載的，再按「其他資訊」，選「仍要執行」。", new TutorialCard(
+            "出現「Windows 已保護您的電腦」時", ["先確認檔案是從 GitHub 的發佈頁面下載的", "按「其他資訊」，再按「仍要執行」"], Untested));
+        await Card(2, "電腦有開啟「智慧型應用程式控制」時，程式會直接被擋下，也沒辦法只放行這一個程式。不建議為了使用本程式，而關閉這項保護。", new TutorialCard(
+            "「智慧型應用程式控制」擋下時", ["Windows 不提供只放行單一程式的方法", "不建議為了使用本程式而關閉這項保護"], Untested));
+    }
+
+    private async Task MacInstallation(string[] flow)
+    {
+        await Card(1, "EzAccounting 是給台灣一人公司使用的簡易會計系統，讓您自己記帳、自己報營業稅。", new TutorialCard(
+            "自己記帳，自己報營業稅", ["記錄收入、支出與統一發票", "計算營業稅 401，並產生申報檔", "提醒每一期的申報期限", "資料只存在您自己的電腦"]));
+        await Card(1, "營業稅每兩個月申報一次。前三個步驟在 Mac 上完成，審核和上傳要用財政部的申報軟體。", new TutorialCard(
+            "每兩個月申報一次的流程", ["EzAccounting：收集發票、整理憑證、產生申報檔", "財政部的申報軟體：審核並上傳", "上傳成功後，回到 EzAccounting 標示已申報"]) { Flow = flow });
+        await Card(1, "官方申報軟體只支援 Windows，所以除了 Mac，還需要一台 Windows 電腦，或是在 Mac 上安裝虛擬機。", new TutorialCard(
+            "開始之前，請先準備", ["Apple Silicon 的 Mac，macOS 14 以上", "Windows 電腦，或 Mac 上的 Windows 虛擬機", "公司的統一編號與稅籍編號", "上傳申報用的工商憑證，或報稅網站的密碼"]));
+        await Card(2, "請到 GitHub 的發佈頁面，下載檔名是 macos arm64 的壓縮檔，解壓縮之後，移到「應用程式」。", new TutorialCard(
+            "下載與安裝", ["開啟 github.com/doway/EzAccounting/releases/latest", "下載 EzAccounting-macos-arm64.zip", "解壓縮，把 EzAccounting 移到「應用程式」資料夾"]));
+        await Card(2, "第一次開啟會被 macOS 擋下，因為程式沒有經過 Apple 公證。請到「系統設定」的「隱私權與安全性」，按「強制打開」。", new TutorialCard(
+            "第一次開啟被擋下時", ["先開啟一次 EzAccounting，看到警告後關閉", "打開「系統設定」→「隱私權與安全性」", "往下捲動，按「強制打開」"], Untested));
     }
 
     private async Task SetUpCompany(MainWindow window)
@@ -93,6 +139,18 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         await Say(2, "上方是目前的收入、支出、預估營業稅和銀行餘額，按一下就能查看明細。", () => Highlight(Find<ItemsControl>(window, "SummaryTiles")));
         await Say(2, "中間列出每一項稅務工作的期限。", () => Highlight(Find<ListBox>(window, "TaskList")));
         await Say(2, "右邊會一步一步告訴您，這一期要做哪些事。", () => Highlight(Find<ItemsControl>(window, "StepList")));
+        if (IsWindows)
+        {
+            await Say(2, "Windows 版目前沒有系統通知，請記得定期開啟程式，在這一頁查看期限。", async () =>
+            {
+                var status = Find<TextBlock>(window, "ReminderStatus");
+                Assert.Contains("Windows 版還沒有系統通知", status.Text, StringComparison.Ordinal);
+                await ScrollTo(status);
+                await Highlight(status);
+            });
+            await Say(2, "左下角有「操作手冊」、「教學影片」和「關於」，需要的時候隨時可以開啟。", () =>
+                Highlight(Find<HyperlinkButton>(window, "ManualLink"), Find<HyperlinkButton>(window, "VideoLink"), Find<HyperlinkButton>(window, "AboutLink")));
+        }
 
         await Say(3, "產生申報檔之前，還要補幾項申報人的資料。請切換到「公司」頁。", () => OpenPage("公司"));
         await Say(3, "選擇公司所在的縣市。", () => Pick<Choice>("CountyBox", county => county.Name.Contains("桃園", StringComparison.Ordinal)));
@@ -188,7 +246,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         {
             await OpenPage("憑證");
             await PressToPickFile("ImportButton");
-            await PickFile("選擇媒體申報檔（.TXT）", "打開", "12345675_11510.TXT", "12345675_11510.TXT");
+            await PickFile("選擇媒體申報檔（.TXT）", OpenButton, "12345675_11510.TXT", "12345675_11510.TXT");
             Page<DocumentsViewModel>(window).PreviewImport(media);
             await CaptureAsync();
         });
@@ -276,7 +334,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         {
             await ScrollTo(Find<Button>(window, "AddAttachmentButton"));
             await PressToPickFile("AddAttachmentButton");
-            await PickFile("選擇憑證的 PDF 或照片", "打開", "文具發票.pdf", "文具發票.pdf");
+            await PickFile("選擇憑證的 PDF 或照片", OpenButton, "文具發票.pdf", "文具發票.pdf");
             Page<DocumentsViewModel>(window).Attachments!.Add([photo]);
             await CaptureAsync();
         });
@@ -314,11 +372,11 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
             await Press("HideSourcesButton");
         });
 
-        var output = Directory.CreateDirectory(Path.Combine(Folder, "營業稅申報")).FullName;
+        var output = Directory.CreateDirectory(ReturnFolder).FullName;
         await Say(3, "核對無誤之後，按「產生申報檔」，選擇要存放的資料夾。", async () =>
         {
             await PressToPickFile("GenerateButton");
-            await PickFile("選擇存放申報檔的資料夾", "打開", "營業稅申報", "公司文件", "營業稅申報");
+            await PickFile("選擇存放申報檔的資料夾", FolderButton, Path.GetFileName(output), "公司文件", Path.GetFileName(output));
             Page<VatReturnViewModel>(window).Generate(output);
             await CaptureAsync();
             await Highlight(Find<SelectableTextBlock>(window, "NoticeText"));
@@ -326,10 +384,10 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         AssertNoError(window);
         var files = Directory.GetFiles(Path.Combine(output, "11510")).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(["12345675.TET_U", "12345675.TXT"], files);
-        await Card(3, "程式會建立一個資料夾，用民國年月命名，裡面有兩個檔案，接下來要拿到 Windows 使用。", new TutorialCard(
+        await Card(3, $"程式會建立一個資料夾，用民國年月命名，裡面有兩個檔案，接下來要{(IsWindows ? "放進官方申報軟體" : "拿到 Windows 使用")}。", new TutorialCard(
             "產生的申報檔", ["資料夾 11510：115 年 9–10 月這一期", "12345675.TXT：進項與銷項的憑證明細", "12345675.TET_U：401 申報書"]));
         await Card(3, "產生之後，如果又修改了這一期的憑證，舊的檔案就不能用了，請重新產生一次。", new TutorialCard(
-            "修改憑證之後，要重新產生", ["檔案的內容固定在產生的那一刻", "資料有變動時，「營業稅」頁會提醒您", "重新產生後，在 Windows 也要換成新的檔案"]));
+            "修改憑證之後，要重新產生", ["檔案的內容固定在產生的那一刻", "資料有變動時，「營業稅」頁會提醒您", IsWindows ? "重新產生後，官方軟體的資料夾也要換成新的檔案" : "重新產生後，在 Windows 也要換成新的檔案"]));
     }
 
     private async Task FileReturn(MainWindow window)
@@ -420,12 +478,12 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         });
         await Say(2, "需要列印或交給別人時，按「匯出 PDF」。要用試算表整理，就按「匯出 CSV」。", () => Highlight(Find<Button>(window, "PdfButton"), Find<Button>(window, "CsvButton")));
 
-        var folder = Directory.CreateDirectory(Path.Combine(Folder, "EzAccounting 備份")).FullName;
-        await Say(3, "資料只存在這台 Mac，硬碟損壞就會全部遺失，所以一定要設定備份。請到「備份」頁。", () => OpenPage("備份"));
+        var folder = Directory.CreateDirectory(BackupFolder).FullName;
+        await Say(3, $"資料只存在這台{(IsWindows ? "電腦" : " Mac")}，硬碟損壞就會全部遺失，所以一定要設定備份。請到「備份」頁。", () => OpenPage("備份"));
         await Say(3, "按「選擇備份位置」。建議選外接硬碟或雲端硬碟的資料夾，不要放在同一顆硬碟。", async () =>
         {
             await PressToPickFile("ChooseFolderButton");
-            await PickFile("選擇備份位置", "打開", "EzAccounting 備份", "EzAccounting 備份", "公司文件");
+            await PickFile("選擇備份位置", FolderButton, "EzAccounting 備份", "EzAccounting 備份", "公司文件");
             await Page<BackupViewModel>(window).ChooseFolderAsync(folder);
             await CaptureAsync();
         });
@@ -442,7 +500,7 @@ public sealed class MacChaptersTests() : TutorialRecorder("2026-11-03 09:00"), I
         {
             await ScrollTo(Find<Button>(window, "PickBackupButton"));
             await PressToPickFile("PickBackupButton");
-            await PickFile("選擇備份檔", "打開", Path.GetFileName(backup), Path.GetFileName(backup));
+            await PickFile("選擇備份檔", OpenButton, Path.GetFileName(backup), Path.GetFileName(backup));
             await Page<BackupViewModel>(window).Restore.SelectAsync(backup);
             await CaptureAsync();
         });

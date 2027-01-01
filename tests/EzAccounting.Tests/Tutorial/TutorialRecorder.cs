@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using EzAccounting.Application;
 using EzAccounting.Tests.Desktop;
 
 namespace EzAccounting.Tests.Tutorial;
@@ -22,7 +23,7 @@ namespace EzAccounting.Tests.Tutorial;
 /// 設定 <c>EZACCOUNTING_TUTORIAL_DIR</c> 時才會存成檔案，由 <c>docs/tutorial/compose.py</c> 合成影片；
 /// 平常執行測試時只確認每個步驟都能完成，介面改動而腳本沒有跟著改時會失敗。
 /// </summary>
-public abstract class TutorialRecorder(string now) : WindowTest(now)
+public abstract class TutorialRecorder(string now, HostSystem host) : WindowTest(now)
 {
     private const double FrameScale = 2;
     private static readonly JsonSerializerOptions Json = new()
@@ -32,6 +33,10 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+
+    /// <summary>教學影片用淺色；宣傳短片的畫面用深色，錄製時另外指定。</summary>
+    private static ThemeVariant Theme { get; } =
+        Environment.GetEnvironmentVariable("EZACCOUNTING_TUTORIAL_THEME") == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
 
     private readonly string? _output = Environment.GetEnvironmentVariable("EZACCOUNTING_TUTORIAL_DIR") is { Length: > 0 } directory ? directory : null;
     private readonly List<TutorialStep> _steps = [];
@@ -47,6 +52,29 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
 
     /// <summary>彈窗後面的主視窗畫面；操作主視窗時為 null。</summary>
     private (string File, Size Size)? _backdrop;
+
+    /// <summary>
+    /// 關帳後的訊息會顯示備份的完整位置。錄製時可以用 <c>EZACCOUNTING_TUTORIAL_DATA</c> 指定和實際使用時相同形式的位置，
+    /// 影片才不會出現測試用的暫存資料夾；已經有檔案的資料夾不可使用，避免動到真正的帳務資料。
+    /// </summary>
+    protected override string DataDirectory => _dataDirectory ?? base.DataDirectory;
+
+    private readonly string? _dataDirectory = NewDataDirectory(Environment.GetEnvironmentVariable("EZACCOUNTING_TUTORIAL_DATA"));
+
+    private static string? NewDataDirectory(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        return Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).Any()
+            ? throw new InvalidOperationException($"「{path}」已經有檔案，不可用來錄製。")
+            : Directory.CreateDirectory(path).FullName;
+    }
+
+    /// <summary>錄製哪一種系統的版本；畫面與說明依它改變。</summary>
+    protected HostSystem Host => host;
 
     protected Window Current => _window ?? throw new InvalidOperationException("還沒有指定要錄製的視窗。");
 
@@ -66,7 +94,7 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
         }
 
         (_window, _main) = (window, over ?? window);
-        window.RequestedThemeVariant = ThemeVariant.Light;
+        window.RequestedThemeVariant = Theme;
         window.SetRenderScaling(FrameScale);
 
         // 下拉清單預設是另一個視窗，擷取不到；改成畫在主視窗裡
@@ -82,7 +110,7 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
     protected void Chapter(int number, string title, params string[] sections)
     {
         FinishChapter();
-        _chapter = new TutorialChapter(number, title, sections, _steps);
+        _chapter = new TutorialChapter(number, title, sections, _steps, host == HostSystem.Windows ? "windows" : null);
         if (_output is not null)
         {
             _chapterDirectory = Path.Combine(_output, string.Create(CultureInfo.InvariantCulture, $"chapter{number:00}"));
@@ -363,7 +391,8 @@ public abstract class TutorialRecorder(string now) : WindowTest(now)
     }
 }
 
-public sealed record TutorialChapter(int Number, string Title, IReadOnlyList<string> Sections, IReadOnlyList<TutorialStep> Steps);
+/// <param name="Platform">視窗外框的樣子；省略時是 Mac。</param>
+public sealed record TutorialChapter(int Number, string Title, IReadOnlyList<string> Sections, IReadOnlyList<TutorialStep> Steps, string? Platform);
 
 public sealed record TutorialStep(int Section, string Caption, List<TutorialEvent> Events)
 {
