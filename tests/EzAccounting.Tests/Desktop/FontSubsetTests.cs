@@ -12,7 +12,7 @@ public sealed class FontSubsetTests
         using var source = SKFontManager.Default.MatchFamily("Arial");
         Assert.SkipWhen(source is null, "沒有 Arial");
         using var original = new SKFont(source, 1000);
-        using var subset = FontSubset.Create(source, original.GetGlyphs("Aé1,234"));
+        using var subset = FontSubset.Create(source, Characters(original, "Aé1,234"));
         Assert.NotNull(subset);
         using var kept = new SKFont(subset, 1000);
 
@@ -23,8 +23,9 @@ public sealed class FontSubsetTests
         }
 
         Assert.NotEqual("", Outline(original, "Z"));
-        Assert.Equal("", Outline(kept, "Z"));
-        Assert.Equal(original.MeasureText("Z"), kept.MeasureText("Z"));
+        using var unused = kept.GetGlyphPath(original.GetGlyph('Z'));
+        Assert.True(unused is null || unused.IsEmpty);
+        Assert.Equal(0, kept.GetGlyph('Z'));
     }
 
     [Fact]
@@ -34,8 +35,11 @@ public sealed class FontSubsetTests
         Assert.SkipWhen(emoji is null, "沒有表情符號的字型");
         using var font = new SKFont(emoji, 100);
 
-        Assert.Null(FontSubset.Create(emoji, font.GetGlyphs("😀")));
+        Assert.Null(FontSubset.Create(emoji, Characters(font, "😀")));
     }
+
+    private static Dictionary<int, ushort> Characters(SKFont font, string text) =>
+        text.EnumerateRunes().Select(rune => rune.Value).Distinct().ToDictionary(character => character, character => font.GetGlyph(character));
 
     private static string Outline(SKFont font, string text)
     {

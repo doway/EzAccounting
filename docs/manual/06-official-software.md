@@ -4,11 +4,11 @@
 
 ▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=514s)（從 8:34 開始）
 
-接下來的步驟要在 **Windows** 進行，可以用 Windows 電腦，也可以用 Mac 上的虛擬機。截圖使用 Parallels Desktop、Windows 11 與申報軟體 11600.00 版，改版後畫面可能不同。
+接下來的步驟要在 **Windows** 進行，可以用 Windows 電腦，也可以用 Mac 上的虛擬機。EzAccounting 也裝在這台 Windows 時，直接複製檔案就可以。截圖使用 Parallels Desktop、Windows 11 與申報軟體 11600.00 版，改版後畫面可能不同。
 
 ```mermaid
 flowchart LR
-    A[Mac<br/>11510 資料夾] -->|虛擬機的 Mac Files<br/>或隨身碟| B["Windows<br/>UpLoad 資料夾裡的 11510"] --> C[營業稅離線審核程式]
+    A[EzAccounting 產生的<br/>11510 資料夾] -->|同一台電腦、虛擬機的<br/>Mac Files 或隨身碟| B["Windows<br/>UpLoad 資料夾裡的 11510"] --> C[營業稅離線審核程式]
 ```
 
 ## 安裝官方申報軟體（第一次）
@@ -17,10 +17,11 @@ flowchart LR
 
 ## 把申報檔放進官方軟體的資料夾
 
-先把第 5 章產生的資料夾拿到 Windows：
+先找到第 5 章產生的資料夾：
 
+- **EzAccounting 也在這台 Windows**：開啟產生時選擇的資料夾。
 - **Parallels**：開啟 Windows 桌面的「Mac Files」，可以找到 Mac 上的檔案。
-- **Windows 電腦**：用隨身碟複製。申報檔有客戶與金額資料，用完請從隨身碟刪除。
+- **不同的電腦**：用隨身碟複製。申報檔有客戶與金額資料，用完請從隨身碟刪除。
 
 ![選取並複製兩個申報檔](images/06-copy.png)
 

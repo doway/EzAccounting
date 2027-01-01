@@ -39,9 +39,9 @@
 ```text
 src/EzAccounting.Data/          AttachmentStore（唯讀檔案）、LedgerDatabase（排隊寫入）
 src/EzAccounting.Application/   HostSystem（使用中的系統），申報步驟與備份的文字依系統改變
-src/EzAccounting.Desktop/       FontSubset、ReportPdf、輸入法樣式、「關於」入口、圖示
+src/EzAccounting.Desktop/       FontSubset、ReportPdf、輸入法樣式、「關於」入口、圖示（Assets/AppIcon.ico）
 src/EzAccounting.Desktop/Platform/   CurrentSystem（判斷系統）、SingleInstance（只開啟一份）
-packaging/windows/              圖示與產生圖示的腳本
+packaging/windows/              產生圖示的腳本、檢查發佈檔案的 check-app.ps1
 scripts/build-windows.sh        產生可以發佈的壓縮檔
 .github/workflows/build.yml     Windows 的測試、啟動檢查與發佈
 ```

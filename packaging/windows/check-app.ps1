@@ -70,5 +70,6 @@ finally {
             $process.WaitForExit()
         }
     }
-    if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
+    # 程式剛結束時，Windows 可能還沒釋放檔案
+    $null = WaitFor { Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path $folder) }
 }

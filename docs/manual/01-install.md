@@ -8,24 +8,44 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，可以記錄�
 
 ## 開始之前，請先準備
 
-- **Apple Silicon（M1 以後）的 Mac**，macOS 14 以上。
-- **Windows 電腦，或 Mac 上的 Windows 虛擬機**。財政部的申報軟體只支援 Windows，審核和上傳要在那裡完成。
+- 一台電腦，以下任一種：
+  - **Mac**：Apple Silicon（M1 以後），macOS 14 以上。
+  - **Windows**：Windows 11，x64（Intel 或 AMD 處理器）。
+- 使用 Mac 時，還要有 **Windows 電腦，或 Mac 上的 Windows 虛擬機**。財政部的申報軟體只支援 Windows，審核和上傳要在那裡完成。
 - 公司的**統一編號**與**稅籍編號**。
 - 上傳申報用的**工商憑證**，或報稅網站的密碼。
 
 ```mermaid
 flowchart LR
-    A[Mac<br/>EzAccounting] -->|申報檔| B[Windows<br/>官方申報軟體] -->|上傳| C[財政部]
+    A[EzAccounting<br/>Mac 或 Windows] -->|申報檔| B[官方申報軟體<br/>Windows] -->|上傳| C[財政部]
     B -->|回來標示已申報| A
 ```
 
+手冊的截圖是 macOS 版。Windows 版的內容與操作相同，只有視窗外框與字型不同。
+
 ## 下載與安裝
+
+### Mac
 
 1. 開啟[最新版本的下載頁面](https://github.com/doway/EzAccounting/releases/latest)。
 2. 下載 `EzAccounting-macos-arm64.zip`。
 3. 解壓縮，把 EzAccounting 移到「應用程式」資料夾。
 
+### Windows
+
+1. 開啟[最新版本的下載頁面](https://github.com/doway/EzAccounting/releases/latest)。
+2. 下載 `EzAccounting-windows-x64.zip`。
+3. 在檔案按右鍵，選「解壓縮全部」。
+4. 把解壓縮後的資料夾移到固定的位置，例如「文件」，再開啟裡面的 `EzAccounting.exe`。
+
+不需要安裝。要更新版本時，先關閉程式，再用新的檔案取代舊的。帳務資料另外放在 `%APPDATA%\EzAccounting`，更換或刪除程式都不會影響。
+
+> [!NOTE]
+> 在 Windows 11 測試過記帳、產生報表、備份與還原。**還沒有測試過**在同一台電腦接著用官方申報軟體審核，以及 Windows 10 和 ARM 處理器的電腦。
+
 ## 第一次開啟被擋下時
+
+### Mac
 
 > [!NOTE]
 > 這一段依 [Apple 的說明](https://support.apple.com/zh-tw/102445)整理，沒有實際操作過。
@@ -36,9 +56,19 @@ flowchart LR
 2. 打開「系統設定」→「隱私權與安全性」。
 3. 往下捲動，按「強制打開」。
 
+### Windows
+
+> [!NOTE]
+> 這一段依[微軟的說明](https://learn.microsoft.com/zh-tw/windows/apps/package-and-deploy/smartscreen-reputation)整理，沒有實際看過這些警告，畫面上的文字可能不同。
+
+程式還沒有數位簽章，系統無法確認是誰發佈的。請先確認檔案是從上面的頁面下載的。
+
+- **出現「Windows 已保護您的電腦」**：按「其他資訊」，再按「仍要執行」。
+- **「智慧型應用程式控制」擋下程式**：[微軟不提供只放行單一程式的方法](https://support.microsoft.com/zh-tw/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)，只能關閉整個功能，電腦就少了一層保護。**不建議只為了使用本程式而關閉**，可以改用 Mac 版，或等有數位簽章的版本。要確認有沒有開啟，請看「Windows 安全性」→「應用程式與瀏覽器控制」→「智慧型應用程式控制設定」。
+
 ## 關於 EzAccounting
 
-每次開啟程式，都會先看到這個視窗，裡面有版本、授權，以及作者 [DOWAY 多維科技](https://www.doway.com.tw/zh-tw/) 的介紹。右上角的「操作手冊」與「教學影片」會用瀏覽器開啟，按標誌、網址或產品名稱則會開啟網站。看完之後按「關閉」。
+每次開啟程式，都會先看到這個視窗，裡面有版本、授權，以及作者 [DOWAY 多維科技](https://www.doway.com.tw/zh-tw/) 的介紹。右上角的「操作手冊」與「教學影片」會用瀏覽器開啟，按標誌、網址或產品名稱則會開啟網站。看完之後按「關閉」。之後想再看一次時，在 Mac 從螢幕最上方的選單列「EzAccounting」開啟，在 Windows 按主畫面左下角的「關於」。
 
 <img src="images/01-about.png" width="560" alt="關於 EzAccounting 視窗，右上角有操作手冊與教學影片的連結，下方有版權與授權、作者標誌與產品連結，右下角有關閉按鈕">
 

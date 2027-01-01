@@ -216,8 +216,8 @@ internal static class ReportPdf
         private readonly Dictionary<(int Character, bool IsBold), SKTypeface> _others = [];
         private readonly Dictionary<(SKTypeface Typeface, float Size), SKFont> _fonts = [];
 
-        /// <summary>每種字型畫過的字形，以及只含這些字形的字型。</summary>
-        private readonly Dictionary<SKTypeface, HashSet<ushort>> _drawn = [];
+        /// <summary>每種字型畫過的字碼與字形，以及只含這些字形的字型。</summary>
+        private readonly Dictionary<SKTypeface, Dictionary<int, ushort>> _drawn = [];
         private readonly Dictionary<SKTypeface, SKTypeface> _subsets = [];
         private readonly SKPaint _paint = new() { Color = SKColors.Black, IsAntialias = true };
 
@@ -237,7 +237,11 @@ internal static class ReportPdf
                 var font = Font(typeface, size);
                 if (_subsets.Count == 0)
                 {
-                    (_drawn.TryGetValue(typeface, out var drawn) ? drawn : _drawn[typeface] = []).UnionWith(font.GetGlyphs(run));
+                    var drawn = _drawn.TryGetValue(typeface, out var found) ? found : _drawn[typeface] = [];
+                    foreach (var rune in run.EnumerateRunes())
+                    {
+                        drawn[rune.Value] = font.GetGlyph(rune.Value);
+                    }
                 }
 
                 canvas.DrawText(run, x, baseline, SKTextAlign.Left, Font(_subsets.GetValueOrDefault(typeface, typeface), size), _paint);
@@ -248,9 +252,9 @@ internal static class ReportPdf
         /// <summary>之後只用畫過的字形，寫出的檔案才不會嵌入整套字型。</summary>
         public void KeepDrawnOnly()
         {
-            foreach (var (typeface, glyphs) in _drawn)
+            foreach (var (typeface, characters) in _drawn)
             {
-                if (FontSubset.Create(typeface, glyphs) is { } subset)
+                if (FontSubset.Create(typeface, characters) is { } subset)
                 {
                     _subsets[typeface] = subset;
                 }

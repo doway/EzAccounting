@@ -11,17 +11,19 @@
 
 ## 章節
 
+EzAccounting 可以在 Mac 或 Windows 使用，官方軟體只能在 Windows 使用。
+
 | 章 | 內容 | 在哪裡操作 | 什麼時候做 |
 |---|---|---|---|
-| [1. 認識與安裝](01-install.md) | 需要準備什麼、下載與第一次開啟 | Mac | 第一次 |
-| [2. 公司設定](02-setup.md) | 公司資料、待辦頁、會計科目 | Mac | 第一次 |
-| [3. 傳票](03-vouchers.md) | 沒有發票的收支、更正錯誤 | Mac | 平常 |
-| [4. 進銷項憑證](04-documents.md) | 匯入發票、分類、過帳、紙本發票 | Mac | 平常 |
-| [5. 營業稅申報檔](05-vat-return.md) | 核對 401、產生申報檔 | Mac | 每兩個月 |
-| [6. 官方軟體準備](06-official-software.md) | 搬移檔案、建立公司資料 | Windows | 每兩個月 |
-| [7. 官方軟體審核](07-review.md) | 四個審核步驟 | Windows | 每兩個月 |
-| [8. 上傳與收尾](08-finish.md) | 繳稅、上傳、標示已申報、關帳 | Windows、Mac | 每兩個月 |
-| [9. 報表與備份](09-reports-backup.md) | 損益表、匯出、備份與還原 | Mac | 平常 |
+| [1. 認識與安裝](01-install.md) | 需要準備什麼、下載與第一次開啟 | EzAccounting | 第一次 |
+| [2. 公司設定](02-setup.md) | 公司資料、待辦頁、會計科目 | EzAccounting | 第一次 |
+| [3. 傳票](03-vouchers.md) | 沒有發票的收支、更正錯誤 | EzAccounting | 平常 |
+| [4. 進銷項憑證](04-documents.md) | 匯入發票、分類、過帳、紙本發票 | EzAccounting | 平常 |
+| [5. 營業稅申報檔](05-vat-return.md) | 核對 401、產生申報檔 | EzAccounting | 每兩個月 |
+| [6. 官方軟體準備](06-official-software.md) | 搬移檔案、建立公司資料 | 官方軟體 | 每兩個月 |
+| [7. 官方軟體審核](07-review.md) | 四個審核步驟 | 官方軟體 | 每兩個月 |
+| [8. 上傳與收尾](08-finish.md) | 繳稅、上傳、標示已申報、關帳 | 官方軟體、EzAccounting | 每兩個月 |
+| [9. 報表與備份](09-reports-backup.md) | 損益表、匯出、備份與還原 | EzAccounting | 平常 |
 | [10. 常見問題與錯誤訊息](10-troubleshooting.md) | 看到訊息時怎麼處理 | — | 需要時 |
 
 ## 整體流程
@@ -57,11 +59,11 @@ flowchart LR
 ```mermaid
 flowchart TD
     S1[步驟 1<br/>收集發票] --> S2[步驟 2<br/>檢查憑證] --> S3[步驟 3<br/>產生申報檔]
-    S3 -->|把檔案拿到 Windows| S4[步驟 4<br/>在官方軟體審核]
+    S3 -->|把檔案放進官方軟體| S4[步驟 4<br/>在官方軟體審核]
     S4 --> R{異常 0 家？}
-    R -->|否，回 Mac 更正| S2
+    R -->|否，回 EzAccounting 更正| S2
     R -->|是| S5[步驟 5<br/>繳稅] --> S6[步驟 6<br/>上傳並標示已申報]
-    S6 -->|回到 Mac| S7[步驟 7<br/>保存收執聯] --> S8[步驟 8<br/>關帳]
+    S6 -->|回到 EzAccounting| S7[步驟 7<br/>保存收執聯] --> S8[步驟 8<br/>關帳]
 ```
 
 ## 目前不支援

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using EzAccounting.Application;
@@ -36,19 +37,36 @@ public sealed partial class ReportPdfTests
         Assert.InRange(pdf.Length, 1_000, 3_000_000);
     }
 
-    /// <summary>TrueType 字型整套有數十 MB。Windows 的微軟正黑體也是這種字型；沒有黑體的系統會改用其他字型。</summary>
+    /// <summary>TrueType 字型整套有數十 MB。Windows 沒有這兩種字型，會改用同樣是 TrueType 的微軟正黑體。</summary>
     [Theory]
     [InlineData("Heiti TC")]
     [InlineData("Arial Unicode MS")]
-    [InlineData("Microsoft JhengHei")]
     public void TrueType字型也只嵌入用到的字(string family)
     {
-        var pdf = Encoding.Latin1.GetString(ReportPdf.Write(Sample([Row("營業稅申報　한국　😀　é", 1_234_567_890.12m)]), family));
+        var pdf = Encoding.Latin1.GetString(ReportPdf.Write(Sample([Row("科目　한국　😀　é", 1_234_567_890.12m)]), family));
 
+        Save($"字型 {family}", Encoding.Latin1.GetBytes(pdf));
         Assert.InRange(pdf.Length, 1_000, 3_000_000);
 
-        // 有這份對照表才能搜尋與複製文字
-        Assert.Contains("/ToUnicode", pdf, StringComparison.Ordinal);
+        // 搜尋與複製用的對照表要是「目」U+76EE，不可以是外觀相同的部首符號 U+2F6C
+        var maps = string.Concat(Stream().Matches(pdf).Select(match => Inflate(Encoding.Latin1.GetBytes(match.Groups[1].Value)))
+            .Where(text => text.Contains("beginbfchar", StringComparison.Ordinal) || text.Contains("beginbfrange", StringComparison.Ordinal)));
+        Assert.Contains("76EE", maps, StringComparison.Ordinal);
+        Assert.DoesNotContain("2F6C", maps, StringComparison.Ordinal);
+
+        static string Inflate(byte[] content)
+        {
+            try
+            {
+                using var stream = new ZLibStream(new MemoryStream(content), CompressionMode.Decompress);
+                using var reader = new StreamReader(stream, Encoding.Latin1);
+                return reader.ReadToEnd();
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException)
+            {
+                return "";
+            }
+        }
     }
 
     [Fact]
@@ -94,13 +112,17 @@ public sealed partial class ReportPdfTests
     private static string Write(string name, Report report)
     {
         var content = ReportPdf.Write(report);
+        Save(name, content);
+        return Encoding.Latin1.GetString(content);
+    }
+
+    private static void Save(string name, byte[] content)
+    {
         if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
         {
             Directory.CreateDirectory(directory);
             File.WriteAllBytes(Path.Combine(directory, $"PDF-{name}.pdf"), content);
         }
-
-        return Encoding.Latin1.GetString(content);
     }
 
     private static ReportRow Row(string text, decimal amount) => new(ReportRowStyle.Normal, [new(text), new(Report.Format(amount), amount)]);
@@ -108,6 +130,9 @@ public sealed partial class ReportPdfTests
     private static Report Sample(IEnumerable<ReportRow> rows) => new(
         new ReportRequest(ReportKind.Journal, "2026-01", "2026-01"), "日記帳_2026-01", "日記帳", "測試有限公司", "2026-01-01 至 2026-01-31",
         [new("摘要", ReportColumnKind.Text), new("金額", ReportColumnKind.Amount)], [.. rows], ["還有 1 張草稿沒有計入，過帳後才會出現在報表。"], null);
+
+    [GeneratedRegex(@"stream\r?\n(.*?)\r?\nendstream", RegexOptions.Singleline)]
+    private static partial Regex Stream();
 
     [GeneratedRegex(@"/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]")]
     private static partial Regex MediaBox();
