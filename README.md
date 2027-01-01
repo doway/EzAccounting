@@ -37,7 +37,7 @@
 
 ## Code signing policy（程式碼簽章政策）
 
-目前所有版本都還沒有數位簽章，正在準備向 [SignPath Foundation](https://signpath.org) 申請 Windows 版的免費簽章。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](docs/code-signing-policy.md)。
+目前所有版本都沒有數位簽章，還沒有決定申請的時間。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](docs/code-signing-policy.md)。
 
 ## 使用說明
 

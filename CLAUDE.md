@@ -64,7 +64,7 @@ flowchart TD
 - **外幣與 PayPal**：明細的解析在 `PayPalFile`（只接受英文版，日期順序與時區不明時由使用者選擇，不可猜測），流程在 `PayPalService`，成本與分錄在 `ExchangePosting`，`PayPalStore` 在過帳的同一個交易內讀取餘額並計算。PayPal 科目只能由這裡入帳，傳票與憑證頁都不列出；取消只能從最近一筆開始，移動平均成本才能重算。客戶付款一定要對應銷項憑證，還有沒處理的收款時不能產生申報檔，否則會漏報銷售額。
 - **年底評價**：在 `RevaluationService`，12 月 31 日過帳並在次年 1 月 1 日迴轉，用獨立的未實現科目，不影響成本；兌換損益計算表把已實現與未實現分開列示。
 - **備份與還原**：備份檔的寫出與核對在 `BackupArchive`，取代資料庫在 `DatabaseRestore`，設定、排程與清理在 `BackupService`（由 `StartupService` 持有，啟動失敗時也能使用）。還原一律先在暫存資料夾核對、升級並確認有公司資料，再整份取代；取代前保留目前的資料庫。`ZipArchive` 不檢查 CRC，讀出的內容都要核對指紋。新增存放資料的檔案或資料夾時，要一併放進備份。格式見 `specs/007-backup-restore/data-model.md`。
-- **PDF 字型**：macOS 用蘋方，Windows 用微軟正黑體。微軟正黑體是 TrueType，會嵌入整套字型而達數十 MB，所以由 `FontSubset` 先精簡成只有用到的字，並重做字碼對照表，否則搜尋與複製會得到部首符號（例如「目」變成 U+2F6C）。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
+- **PDF 字型**：macOS 用蘋方，Windows 用微軟正黑體。微軟正黑體是 TrueType，會嵌入整套字型而達數十 MB，所以由 `FontSubset` 先精簡成只有用到的字，並重做字碼對照表，否則搜尋與複製會得到部首符號（例如「目」變成 U+2F6C）。蘋方是 CFF 格式，只重做字碼對照表。介面用的蘋方（`.PingFang TC`，`hvgl` 格式）與彩色字型不能這樣處理，改由 `DrawMarked` 標記原文（ActualText），Firefox 不支援；沒有安裝完整蘋方的 Mac 可能會用到它，所以測試不可假設蘋方一定是 CFF。`SkiaSharp` 的版本必須和 Avalonia 相依的版本相同。
 - **附件**：複製到資料資料夾的 `Attachments/<SHA-256>.<副檔名>` 並設為唯讀，開啟前會核對內容。介面不可暗示附上檔案後就能銷毀紙本。
 - **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。公司介紹與產品說明取自官網，視窗高度不可超過 680（有測試）。標誌 `Assets/DowayLogo.png` 是官網的原檔，不可改比例或顏色；DOWAY 名稱與標誌不在 GPL-3.0 的授權範圍內，還沒有註冊商標，不可寫成「商標」。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。

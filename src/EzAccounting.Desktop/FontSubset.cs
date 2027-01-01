@@ -4,34 +4,49 @@ using SkiaSharp;
 namespace EzAccounting.Desktop;
 
 /// <summary>
-/// 從 TrueType 字型取出用到的字。SkiaSharp 寫 PDF 時會嵌入整套 TrueType 字型，微軟正黑體一種粗細就有十幾 MB。
-/// 只清空沒用到的字形，不改變字形編號，所以其他資料表可以照用。格式見 https://learn.microsoft.com/typography/opentype/spec/otff
+/// 為 PDF 準備只含用到的字的字型。重做字碼對照表，搜尋與複製才會得到正確的字；
+/// TrueType 字型另外清空沒用到的字形，因為 SkiaSharp 會嵌入整套，微軟正黑體一種粗細就有十幾 MB。
+/// 不改變字形編號，所以其他資料表可以照用。格式見 https://learn.microsoft.com/typography/opentype/spec/otff
 /// </summary>
 internal static class FontSubset
 {
     /// <summary>沒有用到的資料表（例如排版規則與點陣字）不放進去。</summary>
     private static readonly string[] Copied = ["OS/2", "cvt ", "fpgm", "hhea", "hmtx", "maxp", "name", "post", "prep"];
 
+    /// <summary>CFF 格式的字形。</summary>
+    private const string CompactOutlines = "CFF ";
+
     /// <summary>彩色的字（例如表情符號）不在一般的字形裡。</summary>
     private static readonly string[] Colored = ["CBDT", "COLR", "SVG ", "sbix"];
 
     /// <param name="characters">用到的字碼與字形編號。</param>
-    /// <returns>不是 TrueType 字型或是彩色字型時為 null：這些字型在 PDF 裡本來就只有用到的字。</returns>
+    /// <returns>彩色字型，或不是 TrueType 與 CFF 格式（例如 macOS 介面用的蘋方）時為 null。</returns>
     public static SKTypeface? Create(SKTypeface source, IReadOnlyDictionary<int, ushort> characters)
     {
-        if (Colored.Any(tag => Table(source, tag) is not null)
-            || Table(source, "glyf") is not { } outlines || Table(source, "loca") is not { } locations || Table(source, "head") is not { Length: >= 54 } head)
+        if (Colored.Any(tag => Table(source, tag) is not null) || Table(source, "head") is not { Length: >= 54 } head)
         {
             return null;
         }
 
-        var (newOutlines, newLocations) = Keep(outlines, Offsets(locations, isLong: head[51] != 0), characters.Values);
+        var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal) { ["head"] = head, ["cmap"] = CharacterMap(characters) };
+        if (Table(source, "glyf") is { } outlines && Table(source, "loca") is { } locations)
+        {
+            // 位置一律用 4 個位元組
+            (tables["glyf"], tables["loca"]) = Keep(outlines, Offsets(locations, isLong: head[51] != 0), characters.Values);
+            BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(50), 1);
+        }
+        else if (Table(source, CompactOutlines) is { } compact)
+        {
+            // 蘋方是這種格式，在 PDF 裡本來就只有用到的字形，不必清空
+            tables[CompactOutlines] = compact;
+        }
+        else
+        {
+            return null;
+        }
 
-        // 檢查碼最後一起計算；位置一律用 4 個位元組
+        // 檢查碼最後一起計算
         head.AsSpan(8, 4).Clear();
-        BinaryPrimitives.WriteInt16BigEndian(head.AsSpan(50), 1);
-
-        var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal) { ["glyf"] = newOutlines, ["loca"] = newLocations, ["head"] = head, ["cmap"] = CharacterMap(characters) };
         foreach (var tag in Copied)
         {
             if (Table(source, tag) is { } table)
@@ -148,7 +163,7 @@ internal static class FontSubset
         var file = new byte[HeaderSize + (EntrySize * tables.Count) + tables.Values.Sum(table => Padded(table.Length))];
         var selector = (int)Math.Log2(tables.Count);
         var searchRange = (1 << selector) * EntrySize;
-        BinaryPrimitives.WriteUInt32BigEndian(file, 0x00010000);
+        BinaryPrimitives.WriteUInt32BigEndian(file, tables.ContainsKey(CompactOutlines) ? 0x4F54544Fu : 0x00010000u);
         Write16(4, tables.Count);
         Write16(6, searchRange);
         Write16(8, selector);

@@ -219,6 +219,7 @@ internal static class ReportPdf
         /// <summary>每種字型畫過的字碼與字形，以及只含這些字形的字型。</summary>
         private readonly Dictionary<SKTypeface, Dictionary<int, ushort>> _drawn = [];
         private readonly Dictionary<SKTypeface, SKTypeface> _subsets = [];
+        private bool _isFinal;
         private readonly SKPaint _paint = new() { Color = SKColors.Black, IsAntialias = true };
 
         public FontSet(params string[] families)
@@ -235,7 +236,7 @@ internal static class ReportPdf
             foreach (var (typeface, run) in Runs(text, isBold))
             {
                 var font = Font(typeface, size);
-                if (_subsets.Count == 0)
+                if (!_isFinal)
                 {
                     var drawn = _drawn.TryGetValue(typeface, out var found) ? found : _drawn[typeface] = [];
                     foreach (var rune in run.EnumerateRunes())
@@ -244,14 +245,55 @@ internal static class ReportPdf
                     }
                 }
 
-                canvas.DrawText(run, x, baseline, SKTextAlign.Left, Font(_subsets.GetValueOrDefault(typeface, typeface), size), _paint);
+                if (_isFinal && !_subsets.ContainsKey(typeface))
+                {
+                    DrawMarked(canvas, run, x, baseline, font);
+                }
+                else
+                {
+                    canvas.DrawText(run, x, baseline, SKTextAlign.Left, Font(_subsets.GetValueOrDefault(typeface, typeface), size), _paint);
+                }
+
                 x += font.MeasureText(run);
             }
         }
 
-        /// <summary>之後只用畫過的字形，寫出的檔案才不會嵌入整套字型。</summary>
+        /// <summary>
+        /// 不能更換字碼對照表的字型，把原文一起交給 SkiaSharp，由它在 PDF 標記對照表不正確的字（ActualText）。
+        /// 「預覽程式」、Chrome 與 Edge 會使用這個標記，Firefox 不會。
+        /// </summary>
+        private void DrawMarked(SKCanvas canvas, string text, float x, float baseline, SKFont font)
+        {
+            // 空白的格子
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            var glyphs = font.GetGlyphs(text);
+            var content = Encoding.UTF8.GetBytes(text);
+            var starts = new uint[glyphs.Length];
+            var start = 0;
+            foreach (var (index, rune) in text.EnumerateRunes().Index())
+            {
+                starts[index] = (uint)start;
+                start += rune.Utf8SequenceLength;
+            }
+
+            using var builder = new SKTextBlobBuilder();
+            var run = builder.AllocateHorizontalTextRun(font, glyphs.Length, 0, content.Length);
+            run.SetGlyphs(glyphs);
+            run.SetPositions(font.GetGlyphOffsets(text));
+            run.SetText(content);
+            run.SetClusters(starts);
+            using var blob = builder.Build();
+            canvas.DrawText(blob, x, baseline, _paint);
+        }
+
+        /// <summary>之後只用畫過的字，寫出的檔案才不會嵌入整套字型，文字也才能搜尋。</summary>
         public void KeepDrawnOnly()
         {
+            _isFinal = true;
             foreach (var (typeface, characters) in _drawn)
             {
                 if (FontSubset.Create(typeface, characters) is { } subset)
