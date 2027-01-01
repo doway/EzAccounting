@@ -74,7 +74,7 @@ public sealed class AboutWindowTests : IDisposable
         Assert.Equal(
             [
                 ("操作手冊", "https://github.com/doway/EzAccounting/blob/main/docs/manual/README.md"),
-                ("教學影片", "https://www.youtube.com/watch?v=O2FMokQhqU4"),
+                ("教學影片", OperatingSystem.IsWindows() ? "https://www.youtube.com/watch?v=6Z5QsY2J8ao" : "https://www.youtube.com/watch?v=O2FMokQhqU4"),
             ],
             links.Select(link => ((string)link.Content!, link.NavigateUri!.AbsoluteUri)));
     }

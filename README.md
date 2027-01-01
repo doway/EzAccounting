@@ -43,7 +43,7 @@
 
 **[操作手冊](docs/manual/README.md)**：從安裝、記帳到用官方軟體審核營業稅申報，附有截圖與流程圖。
 
-**[操作教學影片](https://www.youtube.com/watch?v=O2FMokQhqU4)**：約 18 分鐘，共 9 章，有繁體中文字幕。旁白為電腦合成語音。
+**操作教學影片**：[Mac 版](https://www.youtube.com/watch?v=O2FMokQhqU4)、[Windows 版](https://www.youtube.com/watch?v=6Z5QsY2J8ao)，各約 18 分鐘，共 9 章，有繁體中文字幕。旁白為電腦合成語音。
 
 ## 從原始碼建置
 

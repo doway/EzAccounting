@@ -2,7 +2,7 @@
 
 [← 上一章](05-vat-return.md)｜[目錄](README.md)｜[下一章：官方軟體審核 →](07-review.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=514s)（從 8:34 開始）
+▶ 觀看這一章的影片：[Mac 版](https://www.youtube.com/watch?v=O2FMokQhqU4&t=514s)（從 8:34 開始）、[Windows 版](https://www.youtube.com/watch?v=6Z5QsY2J8ao&t=556s)（從 9:16 開始）
 
 接下來的步驟要在 **Windows** 進行，可以用 Windows 電腦，也可以用 Mac 上的虛擬機。EzAccounting 也裝在這台 Windows 時，直接複製檔案就可以。截圖使用 Parallels Desktop、Windows 11 與申報軟體 11600.00 版，改版後畫面可能不同。
 

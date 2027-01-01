@@ -81,6 +81,8 @@ public sealed partial class SetupViewModel(Workspace workspace, RestoreViewModel
 {
     public override string Title => "開始使用 EzAccounting";
 
+    public HostSystem Host => workspace.Host;
+
     /// <summary>換新電腦時不必重新設定。</summary>
     public RestoreViewModel Restore { get; } = restore;
 

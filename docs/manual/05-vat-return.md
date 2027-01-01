@@ -2,7 +2,7 @@
 
 [← 上一章](04-documents.md)｜[目錄](README.md)｜[下一章：官方軟體準備 →](06-official-software.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=445s)（從 7:25 開始）
+▶ 觀看這一章的影片：[Mac 版](https://www.youtube.com/watch?v=O2FMokQhqU4&t=445s)（從 7:25 開始）、[Windows 版](https://www.youtube.com/watch?v=6Z5QsY2J8ao&t=486s)（從 8:06 開始）
 
 ## 核對金額
 

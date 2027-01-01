@@ -69,7 +69,7 @@ flowchart TD
 - **關於**：`AboutWindow` 由 `App` 在每次開啟程式時以強制回應的方式顯示，不是由 `MainWindow` 顯示，所以測試開啟主視窗時不會出現。版權文字只寫在 `src/Directory.Build.props`。公司介紹與產品說明取自官網，視窗高度不可超過 680（有測試）。標誌 `Assets/DowayLogo.png` 是官網的原檔，不可改比例或顏色；DOWAY 名稱與標誌不在 GPL-3.0 的授權範圍內，還沒有註冊商標，不可寫成「商標」。
 - **新增畫面**：繼承 `PageViewModel`，加進 `ShellViewModel` 的頁面清單，並在 `ShellView.axaml` 註冊樣板。設定 `EZACCOUNTING_SNAPSHOT_DIR` 後執行 `WorkspaceViewTests`，會把每一頁存成圖片供檢查版面。
 - **外觀**：「淺色、深色、跟隨系統」存在資料資料夾的 `appearance.json`（`AppearanceSettings`），不放進備份。`AppearanceViewModel` 由 `MainWindowViewModel` 在視窗出現前建立並套用，否則會閃過另一種外觀；「公司」頁與選單列共用它。所有顏色集中在 `App.axaml`，深色不用純黑與純白，畫面裡不可寫死顏色（有測試）。`WindowTest.Snapshot` 會在兩種外觀檢查文字對比（4.5 以上），新增畫面時要呼叫它。
-- **操作手冊與教學影片的連結**：網址只寫在 `HelpLinks`，主畫面、「開始使用」與「關於」共用。已安裝的舊版會一直連到原本的網址，更換影片時不可刪除原影片。
+- **操作手冊與教學影片的連結**：網址只寫在 `HelpLinks`，主畫面、「開始使用」與「關於」共用；教學影片依系統開啟 Mac 版或 Windows 版。已安裝的舊版會一直連到原本的網址，更換影片時不可刪除原影片。
 - **系統的差異**：使用中的系統由 `HostSystem` 從 `StartupService` 傳入，文字依它改變，測試可以在 Mac 檢查 Windows 的文字與畫面；判斷實際系統的程式只放在 `EzAccounting.Desktop/Platform/`。
 - **輸入法**：只有數字、英文或密碼的輸入框要加 `Classes="plain"`，否則 Windows 在注音中文模式時輸入不進去；可以輸入中文的欄位不加。新增輸入框時要同時更新 `WindowsVersionTests` 的分類。
 - **同一份資料只開啟一個程式**（Windows）：`Platform/SingleInstance` 依資料位置判斷，再次開啟時切換到原本的視窗。

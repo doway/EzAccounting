@@ -2,7 +2,7 @@
 
 [← 上一章](01-install.md)｜[目錄](README.md)｜[下一章：傳票 →](03-vouchers.md)
 
-▶ [觀看這一章的影片](https://www.youtube.com/watch?v=O2FMokQhqU4&t=74s)（從 1:14 開始）
+▶ 觀看這一章的影片：[Mac 版](https://www.youtube.com/watch?v=O2FMokQhqU4&t=74s)（從 1:14 開始）、[Windows 版](https://www.youtube.com/watch?v=6Z5QsY2J8ao&t=100s)（從 1:40 開始）
 
 ## 填寫公司資料
 

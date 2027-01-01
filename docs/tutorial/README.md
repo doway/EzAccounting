@@ -2,7 +2,7 @@
 
 對應 issue #32 與 #55。影片分成 Mac 版與 Windows 版，各有 9 章，另有一支接起來的完整版；操作手冊（#33）的截圖從 Mac 版的錄製資料輸出。
 
-影片與截圖不放進 repo，這裡只有產生它們的程式。公開的影片在 [YouTube](https://www.youtube.com/watch?v=O2FMokQhqU4)，目前只有 Mac 版。
+影片與截圖不放進 repo，這裡只有產生它們的程式。公開的影片在 YouTube：[Mac 版](https://www.youtube.com/watch?v=O2FMokQhqU4)、[Windows 版](https://www.youtube.com/watch?v=6Z5QsY2J8ao)。
 
 ```mermaid
 flowchart LR
