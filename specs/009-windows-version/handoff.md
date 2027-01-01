@@ -6,10 +6,11 @@
 - [x] clarify：兩輪共 10 題，見 `clarify-log.md`
 - [x] plan：憲章檢查通過，研究結果見 `research.md`
 - [x] tasks：18 項
+- [x] analyze：沒有違反憲章，修正 4 處（FR-005 的對應、附件被占用的情況、判斷系統的位置、T006 的相依）
 
 ## 下一步
 
-1. analyze
+1. implement，依 `tasks.md` 的順序
 
 ## 已定案的決策與原因
 

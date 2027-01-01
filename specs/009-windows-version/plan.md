@@ -50,13 +50,13 @@ scripts/build-windows.sh        產生可以發佈的壓縮檔
 
 ```mermaid
 flowchart LR
-    P[Platform/CurrentSystem<br/>唯一判斷系統的地方] --> S[StartupService]
+    P[Platform/CurrentSystem<br/>判斷使用中的系統] --> S[StartupService]
     S --> B[BackupService<br/>備份位置的文字]
     S --> W[Workspace] --> T[TaskService<br/>申報步驟的文字]
     S --> V[畫面模型<br/>提醒、關於入口]
 ```
 
-測試可以指定任何一種系統，所以在 Mac 就能檢查 Windows 的文字與畫面。
+測試可以指定任何一種系統，所以在 Mac 就能檢查 Windows 的文字與畫面。樣式（輸入法、右鍵選單）由 `App.axaml` 依系統設定，在兩種系統各自測試。
 
 ## 發佈流程
 

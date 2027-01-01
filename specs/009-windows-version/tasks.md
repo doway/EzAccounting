@@ -13,7 +13,7 @@
 
 **獨立測試**：注音中文模式下輸入一張傳票並過帳；唯讀檔案附兩次；申報案例逐位元組相同。
 
-- [ ] T003 [P] [US1] `src/EzAccounting.Data/AttachmentStore.cs`：唯讀檔案重複附上、取代損毀的附件、不留下暫存檔（FR-002）
+- [ ] T003 [P] [US1] `src/EzAccounting.Data/AttachmentStore.cs`：唯讀檔案重複附上、取代損毀的附件、被占用時顯示原因、不留下暫存檔（FR-002）
 - [ ] T004 [US1] `src/EzAccounting.Desktop/App.axaml` 與 `Views/*.axaml`：數字、英文與密碼欄位在 Windows 不使用輸入法；測試檢查每個輸入框都已分類（FR-001）
 
 ## 階段 3：使用者故事 3，備份與換電腦（P1）
@@ -21,7 +21,7 @@
 **獨立測試**：兩種系統的備份互相還原；連續寫入時備份會完成。
 
 - [ ] T005 [P] [US3] `src/EzAccounting.Data/LedgerDatabase.cs`：同一個程式內的寫入依序排隊，並以連續寫入的測試驗證（FR-003）
-- [ ] T006 [US3] `tests/EzAccounting.Tests/Data/`：在 macOS 與 Windows 各產生一份備份（有加密與中文檔名的附件），在兩種系統都要能還原（FR-004、SC-004）
+- [ ] T006 [US3] `tests/EzAccounting.Tests/Data/`：在 macOS 與 Windows 各產生一份備份（有加密與中文檔名的附件），在兩種系統都要能還原；Windows 的備份在虛擬機產生（FR-004、SC-004）
 
 ## 階段 4：使用者故事 2，下載並第一次開啟（P1）
 
@@ -41,7 +41,7 @@
 
 ## 階段 6：發佈與收尾
 
-- [ ] T013 `.github/workflows/build.yml`：Windows 的全部測試、啟動要發佈的壓縮檔、兩種系統都通過才發佈（FR-013、SC-001、SC-006）
+- [ ] T013 `.github/workflows/build.yml`：Windows 的全部測試、啟動要發佈的壓縮檔、兩種系統都通過才發佈（FR-005、FR-013、SC-001、SC-006）
 - [ ] T014 `README.md`、`packaging/release-notes.md`、`docs/manual/`：Windows 的需求、安裝與第一次開啟，以及沒有測過的部分（FR-014）
 - [ ] T015 在「Windows 11 精簡版」虛擬機執行 `quickstart.md` 的 1～10 項，結果寫回該檔（SC-002～SC-005）
 - [ ] T016 更新 `CLAUDE.md`；macOS 的全部測試與打包通過，逐頁截圖和修改前比對（FR-015）
