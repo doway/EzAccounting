@@ -33,6 +33,12 @@
 
 **Windows**：解壓縮後開啟 `EzAccounting.exe`，不需要安裝。本程式還沒有數位簽章，第一次開啟時系統可能會警告；電腦有開啟「智慧型應用程式控制」時會直接擋下，[而且不能只放行單一程式](https://support.microsoft.com/zh-tw/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)。做法見[操作手冊](docs/manual/01-install.md#第一次開啟被擋下時)。
 
+不再使用時，移除的方法見[操作手冊](docs/manual/01-install.md#移除-ezaccounting)。
+
+## Code signing policy（程式碼簽章政策）
+
+目前所有版本都還沒有數位簽章，正在準備向 [SignPath Foundation](https://signpath.org) 申請 Windows 版的免費簽章。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](docs/code-signing-policy.md)。
+
 ## 使用說明
 
 **[操作手冊](docs/manual/README.md)**：從安裝、記帳到用官方軟體審核營業稅申報，附有截圖與流程圖。

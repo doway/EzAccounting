@@ -21,6 +21,10 @@
 
 要確認下載的檔案完整，把 `.sha256` 放在同一個資料夾，在 macOS 執行 `shasum -a 256 -c EzAccounting-macos-arm64.zip.sha256`；在 Windows 的 PowerShell 執行 `Get-FileHash EzAccounting-windows-x64.zip`，再和 `.sha256` 裡的文字比對，不分大小寫。
 
+### Code signing policy
+
+目前所有版本都還沒有數位簽章，正在準備申請。負責的人員、簽章的範圍與隱私政策，見 [Code signing policy](https://github.com/doway/EzAccounting/blob/main/docs/code-signing-policy.md)；移除程式的方法見[操作手冊](https://github.com/doway/EzAccounting/blob/main/docs/manual/01-install.md#移除-ezaccounting)。
+
 ### 授權
 
 採用 GPL-3.0，原始碼就是本頁標籤對應的內容。第三方軟體的授權在 `THIRD-PARTY-NOTICES.txt`：macOS 版在程式內的 `Contents/Resources`，Windows 版在壓縮檔裡。
