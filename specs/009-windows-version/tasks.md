@@ -45,8 +45,8 @@
 - [X] T014 `README.md`、`packaging/release-notes.md`、`docs/manual/`：Windows 的需求、安裝與第一次開啟，以及沒有測過的部分（FR-014）
 - [X] T015 在「Windows 11 精簡版」虛擬機執行 `quickstart.md` 的 1～10 項，結果寫回該檔（SC-002～SC-005）
 - [X] T016 更新 `CLAUDE.md`；macOS 的全部測試與打包通過，逐頁截圖和修改前比對（FR-015）
-- [ ] T017 `src/Directory.Build.props`：升版 0.16.0.0（獨立 commit）
-- [ ] T018 推送、在 GitHub 執行 Windows 檢查，全部通過後建立 PR
+- [X] T017 `src/Directory.Build.props`：升版 0.16.0.0（獨立 commit）
+- [X] T018 推送、在 GitHub 執行 Windows 檢查，全部通過後建立 PR
 
 **相依**：T001、T002 → 其他工作；T002 → T009、T012；T007～T012 → T013 → T015；T016 → T017 → T018。
 
