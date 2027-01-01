@@ -167,6 +167,14 @@ gh api graphql -f query='mutation($p:ID!,$i:ID!){updateProjectV2ItemPosition(inp
 5. PR 指派給使用者、加入看板，Status 設為 In review；合併後才是 Done。
 6. approve 與 merge 只由使用者做。PR 的自動檢查要通過，使用者要求合併時才合併，成功後刪除遠端與本機的功能分支。有升版時，確認 Release 已自動建立。
 
+### 影片、圖片的上傳與發文
+
+使用者要求（2027-01-01）：影片、圖片對外的上傳與發文（YouTube、Facebook、LinkedIn 等）都由 doway-home 的 agent 負責，不論用哪個 Claude 帳號。這個 repo 的 agent 只製作素材，不自己上傳或發文，直接交給它，不必為此詢問使用者。
+
+- 用 SendMessage 交付：檔案的絕對路徑、語言、標題、說明與貼文文案、要放的連結，以及不能寫的內容。
+- doway-home 發佈後會回覆網址。它不在線上時先保留素材，等它上線再交。
+- README、操作手冊、GitHub Release 與程式裡的圖片不在此限，照原本的流程處理。
+
 ### Spec Kit 檔案
 
 `.specify/` 與 `.claude/skills/speckit-*` 的範本、腳本與 skills 由 `specify` CLI 管理。
