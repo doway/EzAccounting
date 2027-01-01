@@ -27,4 +27,4 @@
 
 ### 授權
 
-採用 GPL-3.0，原始碼就是本頁標籤對應的內容。第三方軟體的授權在 `THIRD-PARTY-NOTICES.txt`：macOS 版在程式內的 `Contents/Resources`，Windows 版在壓縮檔裡。
+採用 GPL-3.0，原始碼就是本頁標籤對應的內容。第三方軟體的授權在 `THIRD-PARTY-NOTICES.txt`：macOS 版在程式內的 `Contents/Resources`，Windows 版在壓縮檔裡。Windows 版內附的 .NET 執行環境適用微軟的 [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm)，使用或轉散布這個執行環境時要遵守；著作權人依 GPL-3.0 第 7 條加上[附加許可](https://github.com/doway/EzAccounting/blob/main/packaging/gpl-additional-permission.txt)，允許 EzAccounting 和它一起散布。0.16.0.0 的聲明漏了這份授權，從 0.16.1.0 起補上。

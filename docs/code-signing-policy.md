@@ -24,7 +24,7 @@
 ## 簽章的範圍
 
 - 只簽本專案的 `EzAccounting.exe`，而且必須是由 [GitHub Actions](https://github.com/doway/EzAccounting/blob/main/.github/workflows/build.yml) 從這個 repo 的原始碼自動產生的檔案。在個人電腦打包的檔案不會簽章。
-- 執行檔內含第三方元件，清單與授權全文在壓縮檔裡的 `THIRD-PARTY-NOTICES.txt`。這些元件不會另外用本專案的名義簽章。
+- 執行檔內含第三方元件，清單與授權全文在壓縮檔裡的 `THIRD-PARTY-NOTICES.txt`。這些元件不會另外用本專案的名義簽章。內附的 .NET 執行環境適用微軟的 [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm)，其他第三方元件都是開放原始碼授權。
 
 ## Privacy policy（隱私政策）
 

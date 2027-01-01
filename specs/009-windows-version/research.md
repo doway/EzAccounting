@@ -69,13 +69,13 @@
 - **決定**：`win-x64`、自帶執行環境、單一執行檔，原生函式庫也放進去（`IncludeNativeLibrariesForSelfExtract`），第一次開啟時由 .NET 取出到使用者的暫存資料夾。壓縮檔包含 `EzAccounting.exe`、`LICENSE.txt`、`THIRD-PARTY-NOTICES.txt`。
 - **理由**：直接在壓縮檔裡開啟時，Windows 只取出被點的檔案。
 - 原生函式庫的 `.pdb` 約 105 MB，打包時排除。
-- **授權**：和 macOS 相比，只多了 5 個套件，套件本身都附有授權檔。
+- **授權**：和 macOS 相比，只多了 5 個套件，套件本身都附有授權檔。Windows 版的 .NET 執行環境另外適用 .NET Library License，套件裡沒有附上（2027-01-01 更正，#52）。
 
   | 套件 | 授權 |
   |---|---|
   | `Avalonia.Angle.Windows.Natives` | BSD 3-Clause（ANGLE） |
   | `HarfBuzzSharp.NativeAssets.Win32`、`SkiaSharp.NativeAssets.Win32` | MIT，另附第三方聲明 |
-  | `Microsoft.NETCore.App.Runtime.win-x64`、`Microsoft.NETCore.App.Host.win-x64` | MIT，另附第三方聲明 |
+  | `Microsoft.NETCore.App.Runtime.win-x64`、`Microsoft.NETCore.App.Host.win-x64` | 單一執行檔內含的執行環境適用 [.NET Library License](https://github.com/dotnet/core/blob/main/license-information-windows.md)，其他部分是 MIT，另附第三方聲明 |
 
 ## R7：自動檢查
 
