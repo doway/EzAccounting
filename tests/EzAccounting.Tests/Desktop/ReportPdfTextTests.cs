@@ -9,10 +9,12 @@ namespace EzAccounting.Tests.Desktop;
 /// <summary>匯出的 PDF 可以搜尋與複製（#50）。</summary>
 public sealed class ReportPdfTextTests : PayPalTestBase
 {
+    /// <summary>「.PingFang TC」是介面用的蘋方。沒有安裝完整蘋方的 Mac（例如 GitHub 的 macOS 26 主機）會用到，格式不同，不能更換字碼對照表。</summary>
     [Theory]
     [MemberData(nameof(Kinds))]
-    public void 每種報表都能搜尋到畫面上的字(ReportKind kind)
+    public void 每種報表都能搜尋到畫面上的字(ReportKind kind, string family)
     {
+        SkipWithout(family);
         Fund(1_000, 30);
         Import(Row("FEE", "09/28/2026", "-10.00", ("Type", "General Payment")));
         Post("FEE", Rate(31) with { AccountId = AccountId("6135") });
@@ -23,20 +25,20 @@ public sealed class ReportPdfTextTests : PayPalTestBase
         }
 
         var report = Workspace.Reports.Create(new ReportRequest(kind, "2026-09", "2026-11", AccountId: kind == ReportKind.GeneralLedger ? AccountId("1113") : null));
-        var pdf = ReportPdf.Write(report);
+        var pdf = family.Length == 0 ? ReportPdf.Write(report) : ReportPdf.Write(report, family);
         if (Environment.GetEnvironmentVariable("EZACCOUNTING_SNAPSHOT_DIR") is { Length: > 0 } directory)
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllBytes(Path.Combine(directory, $"PDF-報表-{kind}.pdf"), pdf);
+            File.WriteAllBytes(Path.Combine(directory, $"PDF-報表-{kind}{family}.pdf"), pdf);
         }
 
         string[] texts = [report.CompanyName, report.Title, report.PeriodText, Report.UnitText, "第 1 頁，共 1 頁",
             .. report.Columns.Select(column => column.Name), .. report.Rows.SelectMany(row => row.Cells).Select(cell => cell.Text), .. report.Notes];
         AssertSearchable(pdf, string.Concat(texts));
-        Assert.InRange(pdf.Length, 1_000, 300_000);
+        // 介面用的蘋方約 340 KB，完整的蘋方約 200 KB；嵌入整套字型會超過 10 MB
+        Assert.InRange(pdf.Length, 1_000, 600_000);
     }
 
-    /// <summary>「.PingFang TC」是介面用的蘋方，格式不同，不能更換字碼對照表；沒有安裝完整蘋方的 Mac 可能會用到。</summary>
     [Theory]
     [InlineData("PingFang TC")]
     [InlineData(".PingFang TC")]
@@ -44,21 +46,21 @@ public sealed class ReportPdfTextTests : PayPalTestBase
     [InlineData("Microsoft JhengHei")]
     public void 各種字型都能搜尋(string family)
     {
-        using (var typeface = SKFontManager.Default.MatchFamily(family))
-        {
-            Assert.SkipWhen(typeface is null, $"沒有「{family}」");
-            TestContext.Current.TestOutputHelper!.WriteLine($"{family}：{string.Join(' ', typeface.GetTableTags().Select(Name))}");
-        }
-
+        SkipWithout(family);
         const string Text = "會計科目一月二日水電瓦斯文具用品子公司行銷戶支毛方生至自金頁";
         var report = Workspace.Reports.Create(new ReportRequest(ReportKind.Journal, "2026-09", "2026-09")) with { Notes = [Text] };
 
         AssertSearchable(ReportPdf.Write(report, family), Text + report.Title);
-
-        static string Name(uint tag) => string.Concat((char)(tag >> 24), (char)((tag >> 16) & 0xFF), (char)((tag >> 8) & 0xFF), (char)(tag & 0xFF));
     }
 
-    public static TheoryData<ReportKind> Kinds => [.. Enum.GetValues<ReportKind>()];
+    /// <summary>空字串是程式自己選擇的字型。</summary>
+    public static TheoryData<ReportKind, string> Kinds => new(Enum.GetValues<ReportKind>().SelectMany(kind => new[] { (kind, ""), (kind, ".PingFang TC") }));
+
+    private static void SkipWithout(string family)
+    {
+        using var typeface = SKFontManager.Default.MatchFamily(family);
+        Assert.SkipWhen(family.Length > 0 && typeface is null, $"沒有「{family}」");
+    }
 
     private static void AssertSearchable(byte[] pdf, string expected)
     {
