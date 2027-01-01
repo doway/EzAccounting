@@ -5,10 +5,11 @@
 - [x] specify
 - [x] clarify：兩輪共 10 題，見 `clarify-log.md`
 - [x] plan：憲章檢查通過，研究結果見 `research.md`
+- [x] tasks：18 項
 
 ## 下一步
 
-1. tasks
+1. analyze
 
 ## 已定案的決策與原因
 
