@@ -13,8 +13,10 @@ LICENSES = Path(__file__).resolve().parent.parent / "packaging" / "licenses"
 DOTNET_PACKS = ("Microsoft.NETCore.App.Runtime.", "Microsoft.NETCore.App.Host.")
 # 取自官方的 dotnet-runtime-10.0.16-win-x64.zip
 DOTNET_LIBRARY_LICENSE = (LICENSES / "dotnet-library-license.txt").read_text(encoding="utf-8").strip()
-DOTNET_WINDOWS_NOTE = """EzAccounting.exe 內含 .NET 執行環境。這個部分適用下列的 MICROSOFT .NET LIBRARY 授權條款，使用或轉散布 Windows 版時也要遵守；其他部分適用接在後面的 MIT 授權與第三方聲明。
+DOTNET_WINDOWS_NOTE = """EzAccounting.exe 內含 .NET 執行環境。執行環境適用下列的 MICROSOFT .NET LIBRARY 授權條款，使用或轉散布執行環境時要遵守；這些套件的其他部分適用接在後面的 MIT 授權與第三方聲明。
 微軟的說明：https://github.com/dotnet/core/blob/main/license-information-windows.md"""
+# 允許和上述執行環境一起散布，由著作權人加上
+GPL_PERMISSION = (LICENSES.parent / "gpl-additional-permission.txt").read_text(encoding="utf-8").strip()
 
 
 def shipped_packages(assets, runtime):
@@ -41,7 +43,7 @@ def license_text(name, version, folders):
         sys.exit(f"套件 {name} {version} 沒有授權檔，請從原始專案取得並放進 packaging/licenses/")
     parts = [path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").strip() for path in texts]
     if name.startswith(tuple(pack + "win-" for pack in DOTNET_PACKS)):
-        parts = [DOTNET_WINDOWS_NOTE, DOTNET_LIBRARY_LICENSE, *parts]
+        parts = [DOTNET_WINDOWS_NOTE, GPL_PERMISSION, DOTNET_LIBRARY_LICENSE, *parts]
     return "\n\n".join(parts)
 
 

@@ -1,0 +1,5 @@
+EzAccounting 採用 GPL-3.0。著作權人多維科技有限公司對 EzAccounting 的全部原始碼，依 GPL-3.0 第 7 條加上下列附加許可：明文允許把 EzAccounting 和微軟的 .NET 執行環境結合後一起散布。中文是說明，以英文為準。
+
+Additional permission under GNU GPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining it with the Microsoft .NET runtime (or a modified version of that library), containing parts covered by the terms of the Microsoft .NET Library License, the licensors of this Program grant you additional permission to convey the resulting work.

@@ -16,7 +16,7 @@ EzAccounting 是給台灣一人公司使用的簡易會計系統，為 macOS 與
 - **Windows 版**：使用者於 2027-01-01 決定正式支援（#47），0.16.0.0 起和 macOS 版一起發佈，只支援 Windows 11 x64。沒有程式碼簽章（開啟「智慧型應用程式控制」的電腦會直接擋下），也沒有系統通知。和官方申報軟體在同一台電腦的流程，已用假資料通過四個審核步驟，沒有實際上傳。取得免費簽章的做法見 #49。
 - **官方報稅軟體只支援 Windows**：查不到公開的申報 API，因此本專案只產生申報檔，檢核與上傳交給官方軟體。不要模擬官方的上傳協定，也不要保存報稅密碼或工商憑證 PIN 碼。申報檔格式見 `docs/vat-filing/README.md`。
 - **會計原則**：見憲章原則 III～V。進銷項憑證的欄位、期別與扣抵規則已依官方文件訂定，出處見 `specs/003-vat-documents/research.md`；營業稅 401 的欄位、留抵、退稅與結轉見 `specs/004-vat-return/research.md`，零稅率與免稅還不支援；外幣成本、匯率與兌換損益見 `specs/008-foreign-income/research.md`；各項申報期限見 `specs/005-filing-guide/research.md`。其他稅務規則尚未訂定，不可自行假設，需先與使用者確認。
-- **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。打包時由 `scripts/third-party-notices.py` 附上所有套件的授權全文；套件本身沒有附授權檔時會停止打包，要從原始專案取得並放進 `packaging/licenses/`。Windows 版內附的 .NET 執行環境適用 .NET Library License，NuGet 套件卻只標示 MIT，所以由腳本另外加上（#52）；不可只看套件標示的授權。
+- **授權**：GPL-3.0。引入相依套件或外部程式碼時，須確認其授權與 GPL-3.0 相容。打包時由 `scripts/third-party-notices.py` 附上所有套件的授權全文；套件本身沒有附授權檔時會停止打包，要從原始專案取得並放進 `packaging/licenses/`。Windows 版內附的 .NET 執行環境適用 .NET Library License，NuGet 套件卻只標示 MIT，所以由腳本另外加上（#52）；著作權人依 GPL-3.0 第 7 條加上附加許可（`packaging/gpl-additional-permission.txt`，使用者 2027-01-01 核准），它是對外的授權，不可自行修改，引入其他人的 GPL 程式碼前要先確認是否仍然成立；不可只看套件標示的授權。
 
 ## 常用指令
 
